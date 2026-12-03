@@ -96,7 +96,7 @@ built, in order. Errors and debugging are left out. For the game overview see `d
 - Upgrades should be *visible* on the character, not just numbers.
 
 ## 10. What's next
-1. Finish and sign off the title menu and loading screen.
+1. ✅ Title menu and loading screen (built by Sonnet, signed off by Opus).
 2. **Part 4 — water:** fall in, swim, take damage (later a monster pulls you under).
 3. The money loop and the shop.
 4. Stations, rings and the planet meter.

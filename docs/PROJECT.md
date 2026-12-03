@@ -41,12 +41,13 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
 - **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers.
 
-**Being built right now:** a title menu with a painted island picture (instead of the live game behind it) and a
-loading screen with a flipping hourglass.
+- **Title menu and loading screen:**
+  - The title menu has a painted island picture behind it (not the live game).
+  - While the world builds, a loading screen shows an hourglass whose sand runs through, then flips over.
 
 ## 3. The plan (in order)
 1. ✅ Stage 1 core, part 1 / 1b fixes, part 2 (hands and hotbar), part 5 (workbench and skill tree) with the follow-up polish.
-2. ▶ Title menu and loading screen (in progress).
+2. ✅ Title menu and loading screen.
 3. **Part 4 — Water:**
    - You can fall into the water and swim, and you take damage while in it.
    - Later, with the monsters: a monster grabs you and pulls you under if you stay in too long.
@@ -108,7 +109,7 @@ loading screen with a flipping hourglass.
 
 ## 7. Every file
 **Root:**
-- `index.html`: the page.
+- `index.html`: the page, including the loading screen.
 - `package.json`: the package manifest (sandfall 0.1.0, npm scripts).
 - `vite.config.js`: build and test config.
 - `README.md`: how to run, the controls.
@@ -118,6 +119,7 @@ loading screen with a flipping hourglass.
 **`src/`** (about 2,700 lines)
 | File | What it does |
 |---|---|
+| `boot.js` | Shows the loading screen, then loads the game |
 | `main.js` | Wires everything together: world, rendering, player, UI, save, the frame loop |
 | `config.js` | Tuning numbers (planet size, grid, speeds, thirst, sand rates…) |
 | `game/sand.js` | Pile growth, scooping, where a throw lands, throwing |

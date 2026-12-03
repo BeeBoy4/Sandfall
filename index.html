@@ -4,10 +4,47 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sandfall</title>
-  <style>html,body{margin:0;height:100%;overflow:hidden;background:#8fd3f4}#game{display:block;width:100%;height:100%}</style>
+  <style>
+    html,body{margin:0;height:100%;overflow:hidden;background:#8fd3f4}#game{display:block;width:100%;height:100%}
+    /* Loading screen: inline so it paints before any JS. Only transform/opacity animate, so it keeps
+       running on the compositor while the main thread builds the world. */
+    #loading{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+      background:linear-gradient(180deg,#8fd3f4 0%,#cfe9ea 55%,#f3dfa6 100%);font-family:"Trebuchet MS",system-ui,sans-serif;color:#5a4320;transition:opacity .4s ease}
+    #loading.done{opacity:0;pointer-events:none}
+    #loading .hg{position:relative;width:120px;height:200px;animation:ld-flip 4s ease-in-out infinite}
+    #loading .hg>*{position:absolute;left:0;top:0;width:120px;height:200px}
+    #loading .clipT{clip-path:polygon(16px 22px,104px 22px,104px 46px,66px 90px,66px 100px,54px 100px,54px 90px,16px 46px)}
+    #loading .clipB{clip-path:polygon(54px 100px,66px 100px,66px 110px,104px 154px,104px 178px,16px 178px,16px 154px,54px 110px)}
+    #loading .sand{width:100%;height:100%;background:#f2c964;transform-origin:50% 100%}
+    #loading .clipT .sand{animation:ld-top 4s linear infinite}
+    #loading .clipB .sand{animation:ld-bottom 4s linear infinite}
+    #loading .stream{left:58px;top:98px;width:4px;height:82px;background:#f2c964;transform-origin:50% 0;animation:ld-stream 4s linear infinite}
+    #loading p{margin:0;font-size:22px;font-weight:600;letter-spacing:1px}
+    @keyframes ld-top{0%{transform:scaleY(1)}70%,100%{transform:scaleY(0)}}
+    @keyframes ld-bottom{0%{transform:scaleY(0)}70%,100%{transform:scaleY(1)}}
+    @keyframes ld-stream{0%{opacity:1}68%{opacity:1}70%,100%{opacity:0}}
+    /* Both bulbs are full at the end of the drain, so the 180 degree flip snaps back to the start unseen. */
+    @keyframes ld-flip{0%,78%{transform:rotate(0)}94%,100%{transform:rotate(180deg)}}
+  </style>
 </head>
 <body>
+  <div id="loading">
+    <div class="hg">
+      <div class="clipT"><div class="sand"></div></div>
+      <div class="clipB"><div class="sand"></div></div>
+      <div class="stream"></div>
+      <svg viewBox="0 0 120 200" fill="none" aria-hidden="true">
+        <polygon points="16,22 104,22 104,46 66,90 66,100 54,100 54,90 16,46" fill="#dff4fb" fill-opacity=".35" stroke="#7a5a2a" stroke-width="3" stroke-linejoin="round"/>
+        <polygon points="54,100 66,100 66,110 104,154 104,178 16,178 16,154 54,110" fill="#dff4fb" fill-opacity=".35" stroke="#7a5a2a" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="6" y="8" width="108" height="14" rx="3" fill="#a9772f"/>
+        <rect x="6" y="178" width="108" height="14" rx="3" fill="#a9772f"/>
+        <rect x="8" y="22" width="6" height="156" fill="#8a5f22"/>
+        <rect x="106" y="22" width="6" height="156" fill="#8a5f22"/>
+      </svg>
+    </div>
+    <p>Loading…</p>
+  </div>
   <canvas id="game"></canvas>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/boot.js"></script>
 </body>
 </html>

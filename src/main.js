@@ -165,6 +165,8 @@ if (playing) menu.hide();
 canvas.addEventListener('click', () => { if (!input.locked && playing) input.requestLock(); });
 addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+let readySent = false;
+function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 let slurpTimer = 0;
 window.__debug = { player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
@@ -217,13 +219,17 @@ function frame(now) {
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
-  if (!playing) { hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false); requestAnimationFrame(frame); return; }
+  if (!playing) {
+    hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera);
+    if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
+    signalReady(); requestAnimationFrame(frame); return;
+  }
   if (benchOpen) {
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
     if (inp.interact) closeBench();
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
-    requestAnimationFrame(frame); return;
+    signalReady(); requestAnimationFrame(frame); return;
   }
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
@@ -315,6 +321,7 @@ function frame(now) {
   terrain.update(camera);
   hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut);
+  signalReady();
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   window.__stats.drawCalls = renderer.info.render.calls;
