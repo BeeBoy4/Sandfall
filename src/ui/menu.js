@@ -23,10 +23,10 @@ export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu })
       <button data-a="new">New game</button>
       <ul>
         <li><b>WASD</b> move · <b>Shift</b> run · <b>Mouse</b> look</li>
-        <li><b>E</b> scoop sand at the hourglass (hands) / fill your mug at the pond (mug) / open the workbench</li>
+        <li><b>E</b> scoop sand at the hourglass (hands) / fill your mug at the pond (mug) / open the workbench · <b>F</b> put sand in the workbench</li>
         <li><b>1 / 2 / 3</b> or <b>wheel</b> hands / mug / tool · <b>Click</b> throw sand or drink</li>
         <li><b>Space</b> jump</li>
-        <li><b>F3</b> admin view · <b>Esc</b> pause / continue</li>
+        <li><b>F3</b> admin view · <b>Esc</b> pause · <b>click</b> or <b>Enter</b> continue</li>
       </ul>
     </div>`;
   document.body.append(el);
@@ -34,7 +34,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu })
   let started = false; // false = main menu, true = paused in a running game
   function render() {
     const save = hasSave();
-    el.querySelector('.sub').textContent = started ? 'Paused' : 'Turn an ocean world into land.';
+    el.querySelector('.sub').textContent = started ? 'Paused — click anywhere or press Enter to continue' : 'Turn an ocean world into land.';
     btn('resume').hidden = !started;
     btn('main').hidden = !started;
     btn('continue').hidden = started || !save;
@@ -42,6 +42,13 @@ export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu })
     btn('new').textContent = save ? 'New game' : 'Start';
   }
   btn('continue').onclick = () => { started = true; onContinue(); };
+  // Paused: a click anywhere (not just on Resume), Enter or Space continues. These can grab the mouse again;
+  // browsers never let the Esc key do that (Esc always frees the mouse), so after Esc you'd still need a click.
+  const isPaused = () => started && el.style.display !== 'none';
+  el.addEventListener('click', (e) => { if (isPaused() && !e.target.closest('button')) onResume(); });
+  addEventListener('keydown', (e) => {
+    if (isPaused() && !e.repeat && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); onResume(); }
+  });
   btn('resume').onclick = () => onResume();
   btn('main').onclick = () => { onMainMenu(); started = false; render(); };
   btn('new').onclick = () => {

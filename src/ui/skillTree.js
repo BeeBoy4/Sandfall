@@ -58,7 +58,7 @@ export function createSkillTree({ onBuy, onClose }) {
     <header><h2>Workbench</h2><div class="bank">${GRAIN}<span class="n">0</span>&nbsp;sand</div></header>
     <div class="msg"></div>
     <div class="cols"></div>
-    <footer><span>Bring sand here to pay for upgrades. Sand in your hand goes into the bench when you open it.</span>
+    <footer><span>Bring sand here to pay for upgrades: press F at the bench to put in the sand you're holding.</span>
       <button class="close">Back to work (E)</button></footer>
   </div>`;
   document.body.append(el);
@@ -90,9 +90,9 @@ export function createSkillTree({ onBuy, onClose }) {
 
   return {
     get open() { return el.style.display !== 'none' && el.style.display !== ''; },
-    show(upgrades, deposited) {
+    show(upgrades) {
       up = upgrades; el.style.display = 'grid'; render();
-      say(deposited > 0 ? `You put ${Math.round(deposited)} sand into the bench.` : up.bank < 3 ? 'Scoop sand at the hourglass and bring it here.' : '');
+      say(up.bank < 3 ? 'Scoop sand at the hourglass, bring it here and press F to put it in.' : '');
     },
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw, or shake the bank when there isn't enough sand. */

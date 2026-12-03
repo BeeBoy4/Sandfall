@@ -108,6 +108,7 @@ glowing outlines appear where water stations can be built there.
 ### 7.1 Survival: heat and thirst
 - The player has a **water meter**. It drains while outside shade; faster on
   sand/desert, and faster the further from home.
+- On the home island's green grass the drain is halved (designer request).
 - Shade (under the hourglass, at stations with shade) stops the drain but does **not** refill it;
   only drinking (pond, mug) refills.
 - You drink from your **mug** (carried water). Fill the mug at the pond or at
@@ -207,8 +208,8 @@ cost sand instead.)
 Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too.
 
 ### 7.14 Workbench and skill tree (part 5, designer request)
-A workbench stands on the home island, 15 m from the hourglass, a little left of where you wake up. Walk up
-and press E: the sand in your hand goes into the bench (the "bank") and the skill tree opens. You pay for
+A workbench stands on the home island, 15 m from the hourglass, a little left of where you wake up. Walk up:
+F puts the sand in your hand into the bench (the "bank"), E opens the skill tree. You pay for
 upgrades with banked sand for now; money from the steam loop (7.5) replaces this later.
 While the screen is open you don't move or get thirsty, but the hourglass keeps dripping.
 Five branches, each a ladder (first step cheap, then steadily more expensive):

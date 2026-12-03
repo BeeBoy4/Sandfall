@@ -24,11 +24,12 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **Shift** | Run |
 | **Mouse** | Look |
 | **1 / 2 / 3** or **mouse wheel** | Hands / mug / sand tool (made at the workbench) — one thing in your hand at a time (you can't switch while holding sand) |
-| **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades, paid with the sand you bring) |
+| **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades) |
+| **F** | At the workbench: put the sand you're holding into it (that sand pays for upgrades) |
 | **Click** | Throw sand (hands — the ring shows where it lands) · drink (mug) |
 | **Space** | Jump |
 | **F3** | Admin view: green = walk, blue = wade, yellow = almost land, red = water, plus the numbers |
-| **Esc** | Pause (the game saves) · Esc again to continue · **Main menu** button → Continue / New game |
+| **Esc** | Pause (the game saves) · continue with a **click anywhere**, **Enter** or **Space** (Esc also continues, but then click once to look around — browsers don't let Esc grab the mouse) · **Main menu** button → Continue / New game |
 
 The game saves automatically every 30 seconds, when you pause, and when you close the tab.
 

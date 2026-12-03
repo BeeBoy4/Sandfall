@@ -93,8 +93,7 @@ const skillTree = createSkillTree({
   onClose: () => closeBench(),
 });
 function openBench() {
-  const n = deposit(upgrades, sand);
-  benchOpen = true; skillTree.show(upgrades, n);
+  benchOpen = true; skillTree.show(upgrades);
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
 }
 function closeBench() {
@@ -254,6 +253,13 @@ function frame(now) {
         else { usePond(surv, player.pos, stats.mugSips); hands.scoopWater(); }
       }
     }
+    // F at the workbench: put the sand you're holding into it
+    if (inp.deposit && nearBench) {
+      const n = deposit(upgrades, sand);
+      flashText = n > 0 ? `+${Math.round(n)} sand in the workbench (${Math.floor(upgrades.bank + 1e-6)} total)` : 'Nothing to put in — bring sand from the hourglass';
+      flashTimer = 1.8;
+      if (n > 0) { hands.throwFlick(); save(); }
+    }
     const ctx = survivalContext(player.pos, heightfield);
     tickSurvival(surv, ctx, dt);
 
@@ -281,7 +287,7 @@ function frame(now) {
     let hintText = '';
     if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
     else if (flashTimer > 0) hintText = flashText;
-    else if (nearBench) hintText = sand.carried > 0 ? 'E — put your sand in the workbench' : 'E — open the workbench';
+    else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
     else if (atPond && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';

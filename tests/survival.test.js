@@ -4,7 +4,7 @@ import { drainRate, tickSurvival, drink, usePond, respawn, newSurvival, survival
 import { POND_DIR, dirFromPole } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState } from '../src/player/controller.js';
-import { WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, MUG_SIPS, SIP_RESTORE, MAX_DT, PLANET_RADIUS as R, POND_RADIUS, SHADE_RADIUS } from '../src/config.js';
+import { GRASS_MULT, WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, MUG_SIPS, SIP_RESTORE, MAX_DT, PLANET_RADIUS as R, POND_RADIUS, SHADE_RADIUS } from '../src/config.js';
 
 const sun = { inShade: false, onPlayerSand: false, angleFromHome: 0 };
 
@@ -60,4 +60,17 @@ test('huge dt is clamped', () => {
   const s = newSurvival();
   tickSurvival(s, { ...sun, onPlayerSand: true, angleFromHome: Math.PI }, 60);
   expect(WATER_MAX - s.water).toBeLessThanOrEqual(DRAIN_BASE * PLAYER_SAND_MULT * 3 * MAX_DT + 1e-9);
+});
+
+test('on the green grass of the island you get thirsty slower', () => {
+  const sun = { inShade: false, onPlayerSand: false, angleFromHome: 0 };
+  expect(drainRate({ ...sun, onGrass: true })).toBeCloseTo(DRAIN_BASE * GRASS_MULT);
+  expect(drainRate({ ...sun, onGrass: true })).toBeLessThan(drainRate(sun));
+});
+test('survivalContext: the middle of the island is grass, thrown sand is not', async () => {
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const { dirFromPole } = await import('../src/world/landmarks.js');
+  const hf = new Heightfield();
+  expect(survivalContext(dirFromPole(15, 0.4), hf).onGrass).toBe(true);
+  expect(survivalContext(dirFromPole(200, 0), hf).onGrass).toBe(false); // open sea
 });

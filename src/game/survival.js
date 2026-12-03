@@ -1,6 +1,6 @@
 // Heat and thirst: a water meter that drains in the sun, a mug to drink from, the pond and shade to recover.
 import {
-  WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_RADIUS, POND_RADIUS, INTERACT_RANGE,
+  WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, GRASS_MULT, GRASS_HEIGHT, SHADE_RADIUS, POND_RADIUS, INTERACT_RANGE,
   MUG_SIPS, SIP_RESTORE, MAX_DT,
 } from '../config.js';
 import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
@@ -10,16 +10,20 @@ import { spawnState } from '../player/controller.js';
 export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, passedOut: false }; }
 
 export function survivalContext(playerPos, heightfield) {
+  const cell = heightfield.cellAt(playerPos), onPlayerSand = heightfield.isPlayerSand(cell);
   return {
     inShade: groundDistance(playerPos, HOURGLASS_DIR) <= SHADE_RADIUS,
-    onPlayerSand: heightfield.isPlayerSand(heightfield.cellAt(playerPos)),
+    onPlayerSand,
+    // the green part of the island (same rule as the terrain colour)
+    onGrass: !onPlayerSand && heightfield.height(cell) > GRASS_HEIGHT,
     angleFromHome: angleFromPole(playerPos),
   };
 }
 
-export function drainRate({ inShade, onPlayerSand, angleFromHome }) {
+export function drainRate({ inShade, onPlayerSand, onGrass = false, angleFromHome }) {
   if (inShade) return 0;
-  return DRAIN_BASE * (onPlayerSand ? PLAYER_SAND_MULT : 1) * (1 + angleFromHome / (Math.PI / 2));
+  const ground = onPlayerSand ? PLAYER_SAND_MULT : onGrass ? GRASS_MULT : 1;
+  return DRAIN_BASE * ground * (1 + angleFromHome / (Math.PI / 2));
 }
 
 export function tickSurvival(surv, ctx, dt) {

@@ -12,7 +12,7 @@ export function filterLook(dx, dy, prev = { dx: 0, dy: 0 }) {
 export function createInput(canvas) {
   const keys = new Set();
   let lastMove = { dx: 0, dy: 0 };
-  let dx = 0, dy = 0, interact = false, throwing = false, admin = false, slot = -1, wheel = 0;
+  let dx = 0, dy = 0, interact = false, deposit = false, throwing = false, admin = false, slot = -1, wheel = 0;
   const lockCbs = [], escCbs = [];
   const api = {
     locked: false,
@@ -26,9 +26,9 @@ export function createInput(canvas) {
         sprint: k('ShiftLeft') || k('ShiftRight'),
         jump: k('Space'),
         lookDX: dx * SENSITIVITY, lookDY: dy * SENSITIVITY,
-        interact, throw: throwing, admin, slot, slotDelta: wheel,
+        interact, deposit, throw: throwing, admin, slot, slotDelta: wheel,
       };
-      dx = dy = 0; interact = throwing = admin = false; slot = -1; wheel = 0;
+      dx = dy = 0; interact = deposit = throwing = admin = false; slot = -1; wheel = 0;
       return out;
     },
     onLockChange(cb) { lockCbs.push(cb); },
@@ -49,6 +49,7 @@ export function createInput(canvas) {
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;
+    if (e.code === 'KeyF' && !e.repeat) deposit = true;
     if (!e.repeat && /^Digit[1-3]$/.test(e.code)) slot = Number(e.code[5]) - 1;
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
