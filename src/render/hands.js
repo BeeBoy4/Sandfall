@@ -22,7 +22,8 @@ const POSES = {
   open: { fingers: [[-0.05, 0], [-0.05, 0], [0, 0], [0.05, 0]], thumb: [-0.1, 0] },
   // reaching for the pile: fingers just slightly opened and relaxed (not stretched flat)
   reach: { fingers: [[0.3, 0.3], [0.32, 0.32], [0.38, 0.36], [0.42, 0.4]], thumb: [0.1, 0.15] },
-  grip: { fingers: [[0.95, 0.9], [1.0, 0.9], [1.05, 0.95], [1.1, 1.0]], thumb: [0.55, 0.35] },
+  // fist through the mug handle, thumb resting on top of the handle
+  grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.95, 0.55] },
 };
 
 function capsule(r, len, mat) {
@@ -197,16 +198,18 @@ export function createHands() {
       }
       if (shown === 'mug') {
         // mug held by its handle, hand to the right of it; drinking lifts it to the mouth
-        x = 0.19; z = -0.4; rx = 0.1; ry = 0.55; rz = -1.35;
-        mugTilt = 0;
+        // upright fist, knuckles up and forward (like holding a real mug in front of you); mug tipped a bit
+        // toward you so you see into it
+        x = 0.17; y -= 0.01; z = -0.4; rx = 0.95; ry = -0.1; rz = -1.4;
+        mugTilt = 0.35;
         if (fillT < 1) {
           // dip into the pond: down and forward, rim tipped away so water runs in
           const k = bell(fillT, 0.35, 0.65);
-          y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; mugTilt = -0.8 * k;
+          y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; mugTilt = lerp(0.35, -0.7, k);
         }
         if (drinkT < 1) {
           const t = drinkT, k = t < 0.3 ? ease(t / 0.3) : t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
-          x = lerp(x, 0.1, k); y = lerp(y, -0.05, k); z = lerp(z, -0.33, k); mugTilt = 0.9 * k;
+          x = lerp(x, 0.1, k); y = lerp(y, -0.05, k); z = lerp(z, -0.33, k); mugTilt = lerp(0.35, 1.05, k);
         }
       }
       rig.position.set(x, y, z);
@@ -221,7 +224,8 @@ export function createHands() {
         // put the mug so its handle sits right in the curled fingers (between the middle joints of the
         // middle and ring fingers): mug position = grip point − (handle loop centre, turned like the mug)
         rig.updateMatrixWorld(true);
-        fingers[1].mid.getWorldPosition(_tipA); fingers[2].mid.getWorldPosition(_tipB);
+        // grip point: inside the curl of the middle finger (between its middle joint and fingertip)
+        fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
         mug.position.copy(grip).sub(_v.set(0.056, 0.0, 0).applyQuaternion(mug.quaternion));
         const f = mugSips / MUG_SIPS;
