@@ -129,13 +129,17 @@ function buildMug(kind = 'mug') {
     offset = new THREE.Vector3(0, 0.08, 0);
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
-    // round flask with a cloth cover, metal rim and cap, and a loop to hold it by
-    add(new THREE.CylinderGeometry(0.05, 0.05, 0.032, 16), CANVAS, 0, 0, 0, Math.PI / 2);
-    add(new THREE.TorusGeometry(0.05, 0.0045, 4, 20), METAL, 0, 0, 0);
-    add(new THREE.CylinderGeometry(0.01, 0.012, 0.02, 10), METAL, 0, 0.058, 0);
-    add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.013, 10), METAL, 0, 0.072, 0);
-    add(new THREE.TorusGeometry(0.018, 0.0055, 5, 10, Math.PI), ROPE, 0.047, 0.012, 0, 0, 0, -Math.PI / 2);
-    offset = new THREE.Vector3(0.06, 0.014, 0);
+    // round flask with a cloth cover and a metal rim, held by its neck (the fist closes round the neck, the cap shows
+    // above the fist, the flask hangs below); turned a little so you see it's a flat flask, not a disc
+    const R0 = 0.04, T = 0.026;
+    add(new THREE.CylinderGeometry(R0, R0, T, 18), CANVAS, 0, 0, 0, Math.PI / 2);
+    add(new THREE.TorusGeometry(R0, 0.004, 4, 22), METAL, 0, 0, 0);
+    // stitched cloth seam across the face
+    add(new THREE.TorusGeometry(R0 * 0.72, 0.0018, 3, 22), new THREE.MeshLambertMaterial({ color: '#a3b06a', flatShading: true }), 0, 0, T / 2 + 0.0005);
+    add(new THREE.CylinderGeometry(0.0085, 0.011, 0.022, 10), METAL, 0, R0 + 0.009, 0);
+    add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 10), METAL, 0, R0 + 0.025, 0);
+    g.rotation.y = 0.55;
+    offset = new THREE.Vector3(0, R0 + 0.012, 0);
   }
   return { mug, offset, setFill, kind };
 }
