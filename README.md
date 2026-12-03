@@ -12,6 +12,8 @@ npm install
 npm run dev
 ```
 
+On Windows PowerShell, if you get *"running scripts is disabled"*, use `npm.cmd install` and `npm.cmd run dev`.
+
 Open the address Vite prints (usually http://localhost:5173) and click **Start**.
 
 ## Controls
@@ -24,6 +26,8 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **E** | Scoop sand at the hourglass · fill your mug at the pond |
 | **Click** | Throw sand (the ring shows where it lands) |
 | **F** | Drink from your mug |
+| **Space** | Jump |
+| **F3** | Admin view: green = walkable, yellow = almost land, red = water, plus the numbers |
 | **Esc** | Pause (the game saves) |
 
 The game saves automatically every 30 seconds, when you pause, and when you close the tab.

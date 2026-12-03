@@ -22,7 +22,8 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       <ul>
         <li><b>WASD</b> move · <b>Shift</b> run · <b>Mouse</b> look</li>
         <li><b>E</b> scoop sand at the hourglass / fill your mug at the pond</li>
-        <li><b>Click</b> throw sand · <b>F</b> drink · <b>Esc</b> pause</li>
+        <li><b>Click</b> throw sand · <b>F</b> drink · <b>Space</b> jump</li>
+        <li><b>F3</b> admin view · <b>Esc</b> pause</li>
       </ul>
     </div>`;
   document.body.append(el);
