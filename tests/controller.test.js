@@ -205,3 +205,18 @@ test('walking straight into deep water just stops (no jitter)', () => {
   run(s, { ...idle, moveZ: 1 }, 1, hf, undefined, []);
   expect(s.pos.distanceTo(p0)).toBeLessThan(0.3);
 });
+test('following the real (wiggly) island coast, angled 15° into the water, keeps sliding', () => {
+  const s = spawnState(hf);
+  run(s, { ...idle, moveZ: 1 }, 10, hf, undefined, []); // at the coast
+  let travelled = 0; const prev = s.pos.clone();
+  for (let t = 0; t < 60 * 20; t++) {
+    const up = s.pos.clone().normalize();
+    const out = new THREE.Vector3(0, 1, 0).projectOnPlane(up).normalize().negate();
+    const tang = out.clone().cross(up).normalize(), a = (15 * Math.PI) / 180;
+    s.forward.copy(tang).multiplyScalar(Math.cos(a)).addScaledVector(out, Math.sin(a)).normalize();
+    stepPlayer(s, { ...idle, moveZ: 1 }, 1 / 60, hf, []);
+    expect(hf.walkable(s.pos)).toBe(true);
+    travelled += s.pos.distanceTo(prev); prev.copy(s.pos);
+  }
+  expect(travelled).toBeGreaterThan(50); // the old slide got ~30 m, then stuck on a wiggle for good
+});

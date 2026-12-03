@@ -18,7 +18,7 @@ import { classifyPoint } from './game/admin.js';
 import { PILE_RATE } from './config.js';
 import { createMenu } from './ui/menu.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
-import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT } from './config.js';
+import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
 
@@ -65,14 +65,27 @@ if (params.has('debugFill')) {
   }
   heightfield.emit(list);
 }
-const save = () => { if (!resetting) saveGame(game); };
+// Only save once a game is actually running (Continue / New game pressed). Saving from the title menu would write
+// the fresh, not-yet-loaded world over the player's real save (e.g. reloading the page at the menu).
+let gameStarted = playing;
+const save = () => { if (gameStarted && !resetting) saveGame(game); };
 function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   Object.assign(sand, l.sand); Object.assign(surv, l.surv);
+  sand.carried = Math.min(sand.carried, CARRY_MAX); // older saves allowed more
 }
 const menu = createMenu({
   hasSave: hasSave(),
-  onContinue() { const l = loadGame(heightfield); if (l) applyLoaded(l); start(); },
+  onContinue() {
+    const l = loadGame(heightfield);
+    if (l) applyLoaded(l);
+    else {
+      // Couldn't read the save: keep a copy before the fresh game overwrites it.
+      try { localStorage.setItem(SAVE_KEY + '.backup', localStorage.getItem(SAVE_KEY)); } catch { /* storage unavailable */ }
+      alert('Your save could not be loaded, so a new game starts. A backup copy of the old save was kept.');
+    }
+    start();
+  },
   onNew() {
     if (hasSave()) { resetting = true; clearSave(); location.reload(); return; }
     start();
@@ -80,7 +93,7 @@ const menu = createMenu({
   onResume: () => start(),
 });
 let pausedAt = 0;
-function start() { menu.hide(); input.requestLock(); playing = true; input.keysWithoutLock = true; }
+function start() { gameStarted = true; menu.hide(); input.requestLock(); playing = true; input.keysWithoutLock = true; }
 function pause() { playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show(); }
 input.onLockChange((locked) => { if (!locked && playing) pause(); });
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,

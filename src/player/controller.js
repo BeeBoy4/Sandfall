@@ -30,36 +30,38 @@ function tryMove(state, delta, hf, obstacles) {
   return true;
 }
 
-const _probe = new THREE.Vector3(), _n = new THREE.Vector3(), _slide = new THREE.Vector3();
-/** Direction (tangent, unit) pointing from the player into non-walkable water, or null if none is near. */
-function waterNormal(state, hf, reach) {
-  _n.set(0, 0, 0);
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
-    _probe.copy(state.forward).multiplyScalar(Math.cos(a)).addScaledVector(_right, Math.sin(a));
-    _cand.copy(state.pos).addScaledVector(_probe, reach).normalize();
-    if (!hf.walkable(_cand)) _n.add(_probe);
-  }
-  return _n.lengthSq() > 1e-9 ? _n.normalize() : null;
-}
-/** Slide along the edge of deep water: drop the part of the move that goes into it.
- *  Head-on (within ~15°) you just stop — no jitter. Otherwise you slide toward the side you are angled to,
- *  turning the move up to 75° that way if the straight slide snags on the edge; never toward the other side. */
-const _rot = new THREE.Vector3();
+const _f = new THREE.Vector3(), _side = new THREE.Vector3(), _target = new THREE.Vector3(), _p = new THREE.Vector3(), _best = new THREE.Vector3();
+/** Slide along the edge of deep water (any coast shape): if the step would land in the water, step instead to the
+ *  walkable spot nearest to where you wanted to go — as long as it still takes you forward. Rings of growing size
+ *  around the wanted spot are searched; the first ring with a valid spot wins, so you hug the shore.
+ *  Walking head-on into the water nothing goes forward enough, so you simply stop (no jitter). */
 function slideAlongWater(state, move, hf, obstacles) {
   const len = move.length();
-  const n = waterNormal(state, hf, len + 0.3);
-  if (!n || move.dot(n) <= 0) return false;
-  _slide.copy(move).addScaledVector(n, -move.dot(n));
-  if (_slide.length() < 0.25 * len) return false; // nearly head-on: stop
-  if (tryMove(state, _slide.clone(), hf, obstacles)) return true;
   _up.copy(state.pos).normalize();
-  // which way to turn: the side the slide goes to
-  const sgn = Math.sign(_rot.crossVectors(move, _slide).dot(_up)) || 1;
-  for (let deg = 15; deg <= 75; deg += 15) {
-    const a = (deg * Math.PI) / 180;
-    _rot.copy(move).applyAxisAngle(_up, sgn * a).setLength(len * Math.cos(a));
-    if (tryMove(state, _rot.clone(), hf, obstacles)) return true;
+  _f.copy(move).divideScalar(len);
+  _side.crossVectors(_f, _up);
+  _target.copy(state.pos).add(move);
+  for (const r of [0.03, 0.06, 0.1, 0.15, 0.25, 0.4]) { // metres around the wanted spot
+    let bestProg = 0.1 * len;
+    let found = false;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      _p.copy(_target).addScaledVector(_f, Math.cos(a) * r).addScaledVector(_side, Math.sin(a) * r);
+      const prog = _p.clone().sub(state.pos).dot(_f);
+      if (prog <= bestProg) continue;
+      _cand.copy(_p).normalize();
+      if (!hf.walkable(_cand)) continue;
+      bestProg = prog; _best.copy(_p); found = true;
+    }
+    if (found) {
+      const step = _best.sub(state.pos);
+      step.addScaledVector(_up, -step.dot(_up));
+      // normally a step of the usual length toward that spot; if that still lands in the water (a sharp corner),
+      // step right onto the spot itself (at most 3 normal steps — a tiny hop you won't notice)
+      const full = step.length();
+      if (full > len && tryMove(state, step.clone().setLength(len), hf, obstacles)) return true;
+      if (full <= 3 * len && tryMove(state, step.clone(), hf, obstacles)) return true;
+    }
   }
   return false;
 }
