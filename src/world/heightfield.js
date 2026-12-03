@@ -5,6 +5,33 @@ import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N } from '../config.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
 
+/** Cells within `radius` metres of dir (sampled on the tangent plane, seam-safe) → Map(cell → weight 0..1). */
+export function cellsInDisc(dir, radius) {
+  const l = Math.hypot(dir.x, dir.y, dir.z);
+  const n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
+  // tangent basis
+  const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+  let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
+  const tl = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / tl, y: t1.y / tl, z: t1.z / tl };
+  const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
+
+  const step = CELL_SIZE / 2;
+  const falloff = radius + step;
+  const weights = new Map();
+  const steps = Math.ceil(radius / step);
+  const p = { x: 0, y: 0, z: 0 };
+  for (let a = -steps; a <= steps; a++) for (let b = -steps; b <= steps; b++) {
+    const ox = a * step, oy = b * step, d = Math.hypot(ox, oy);
+    if (d > radius) continue;
+    p.x = n.x + (ox * t1.x + oy * t2.x) / PLANET_RADIUS;
+    p.y = n.y + (ox * t1.y + oy * t2.y) / PLANET_RADIUS;
+    p.z = n.z + (ox * t1.z + oy * t2.z) / PLANET_RADIUS;
+    const c = dirToCell(p), w = 1 - d / falloff;
+    if (!(weights.get(c) >= w)) weights.set(c, w);
+  }
+  return weights;
+}
+
 let sharedSeabed = null;
 function buildSeabed() {
   if (sharedSeabed) return sharedSeabed;
@@ -78,28 +105,7 @@ export class Heightfield {
   /** Spread `amount` sand around `dir` within `radius` metres. Returns amount actually used. */
   addSand(dir, amount, radius) {
     if (!(amount > 0)) return 0;
-    const l = Math.hypot(dir.x, dir.y, dir.z);
-    const n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
-    // tangent basis
-    const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
-    let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
-    const tl = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / tl, y: t1.y / tl, z: t1.z / tl };
-    const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
-
-    const step = CELL_SIZE / 2;
-    const falloff = radius + step;
-    const weights = new Map();
-    const steps = Math.ceil(radius / step);
-    const p = { x: 0, y: 0, z: 0 };
-    for (let a = -steps; a <= steps; a++) for (let b = -steps; b <= steps; b++) {
-      const ox = a * step, oy = b * step, d = Math.hypot(ox, oy);
-      if (d > radius) continue;
-      p.x = n.x + (ox * t1.x + oy * t2.x) / PLANET_RADIUS;
-      p.y = n.y + (ox * t1.y + oy * t2.y) / PLANET_RADIUS;
-      p.z = n.z + (ox * t1.z + oy * t2.z) / PLANET_RADIUS;
-      const c = dirToCell(p), w = 1 - d / falloff;
-      if (!(weights.get(c) >= w)) weights.set(c, w);
-    }
+    const weights = cellsInDisc(dir, radius);
 
     let remaining = amount, used = 0;
     const touched = new Set();

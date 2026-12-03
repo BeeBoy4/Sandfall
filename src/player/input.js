@@ -3,7 +3,7 @@ const SENSITIVITY = 0.0022;
 
 export function createInput(canvas) {
   const keys = new Set();
-  let dx = 0, dy = 0, interact = false, drink = false, throwing = false;
+  let dx = 0, dy = 0, interact = false, drink = false, throwing = false, admin = false;
   const lockCbs = [];
   const api = {
     locked: false,
@@ -15,15 +15,16 @@ export function createInput(canvas) {
         sprint: k('ShiftLeft') || k('ShiftRight'),
         jump: k('Space'),
         lookDX: dx * SENSITIVITY, lookDY: dy * SENSITIVITY,
-        interact, drink, throw: throwing,
+        interact, drink, throw: throwing, admin,
       };
-      dx = dy = 0; interact = drink = throwing = false;
+      dx = dy = 0; interact = drink = throwing = admin = false;
       return out;
     },
     onLockChange(cb) { lockCbs.push(cb); },
     requestLock() { canvas.requestPointerLock?.(); },
   };
   addEventListener('keydown', (e) => {
+    if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) admin = true; return; }
     if (!api.locked) return;
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
