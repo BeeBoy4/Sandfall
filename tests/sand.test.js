@@ -9,7 +9,7 @@ const atAngle = (a, h = 0) => new THREE.Vector3(0, Math.cos(a), Math.sin(a)).mul
 test('pile grows and caps', () => {
   const s = newSandState();
   tickPile(s, 2); expect(s.pile).toBeCloseTo(Math.min(PILE_MAX, PILE_START + 2 * PILE_RATE));
-  tickPile(s, 1000); expect(s.pile).toBe(PILE_MAX);
+  tickPile(s, PILE_MAX / PILE_RATE + 10); expect(s.pile).toBe(PILE_MAX);
 });
 test('scoop only near hourglass', () => {
   const far = { pile: 100, carried: 0 };
@@ -29,11 +29,11 @@ test('only the hourglass is a sand source', () => {
 });
 test('throw into shallows raises land', () => {
   const hf = new Heightfield();
-  const s = { pile: 0, carried: CARRY_MAX };
+  const s = { pile: 0, carried: 20 };
   const d = atAngle(0.15).normalize();
-  for (let k = 0; k < 3; k++) throwSand(s, d, hf);
+  for (let k = 0; k < 20; k++) throwSand(s, d, hf);
   expect(hf.isLand(hf.cellAt(d))).toBe(true);
-  expect(s.carried).toBeLessThan(CARRY_MAX);
+  expect(s.carried).toBeLessThan(20);
 });
 test('throw onto capped land keeps sand in hand', () => {
   const hf = new Heightfield();
@@ -92,4 +92,11 @@ test('a throw never uses more than was thrown, even at a cube corner', () => {
   const { used } = throwSand(s, c, hf);
   expect(used).toBeLessThanOrEqual(THROW_AMOUNT);
   expect(s.carried).toBeGreaterThanOrEqual(0);
+});
+
+test('the start is slow: the pile starts empty, gives 2 sand in 15 s, and you carry 2', () => {
+  const s = newSandState();
+  expect(s.pile).toBe(0);
+  tickPile(s, 15); expect(s.pile).toBeCloseTo(2, 5);
+  expect(CARRY_MAX).toBe(2);
 });

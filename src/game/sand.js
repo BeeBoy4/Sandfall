@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PILE_RATE, PILE_MAX, CARRY_MAX, SCOOP_RANGE, THROW_AMOUNT, THROW_RADIUS, THROW_RANGE, PLANET_RADIUS as R } from '../config.js';
 
-export const PILE_START = 60;
+export const PILE_START = 0;
 const POLE = new THREE.Vector3(0, 1, 0);
 
 export function newSandState() { return { pile: PILE_START, carried: 0 }; }

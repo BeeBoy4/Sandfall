@@ -1,6 +1,6 @@
 // Heat and thirst: a water meter that drains in the sun, a mug to drink from, the pond and shade to recover.
 import {
-  WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_RADIUS, SHADE_REFILL, POND_RADIUS, INTERACT_RANGE,
+  WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_RADIUS, POND_RADIUS, INTERACT_RANGE,
   MUG_SIPS, SIP_RESTORE, MAX_DT,
 } from '../config.js';
 import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
@@ -25,7 +25,6 @@ export function drainRate({ inShade, onPlayerSand, angleFromHome }) {
 export function tickSurvival(surv, ctx, dt) {
   dt = Math.min(dt, MAX_DT);
   if (surv.passedOut) return surv;
-  if (ctx.inShade) surv.water = Math.min(WATER_MAX, surv.water + SHADE_REFILL * dt);
   else surv.water = Math.max(0, surv.water - drainRate(ctx) * dt);
   if (surv.water <= 0) surv.passedOut = true;
   return surv;

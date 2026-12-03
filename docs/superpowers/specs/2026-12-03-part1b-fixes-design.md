@@ -33,3 +33,11 @@ them and pulls them under. Add with the night/monster stage (stage 4).
 - **Esc** in the pause menu continues (keyboard works at once; a click recaptures the mouse if the browser refuses from a key press).
 - **Jumping over water:** in the air you can move over any water; landing in non-walkable water puts you back at the last place you stood (until swimming/damage in part 4).
 - **Admin (F3):** colours each quarter-cell by the real surface: green walk, blue wade, yellow almost, red water.
+
+## Playtest 4 changes
+
+- Slow start: pile starts at 0 and grows 2 sand / 15 s; you carry 2 (hourglass and tool upgrades speed this up).
+- Wading only WADE_DIST = 0.6 m past the dry shoreline (measured on the real sloped surface); boots upgrade will extend it.
+- Hourglass shade stops the drain but no longer refills water.
+- Hourglass has a flat wooden base platform flush with the ground (walk across it).
+- Landing in deep water after a jump puts you back where you last stood — placeholder until part 4 (fall in, swim out, take damage).

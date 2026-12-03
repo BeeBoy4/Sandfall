@@ -4,15 +4,15 @@ import { drainRate, tickSurvival, drink, usePond, respawn, newSurvival, survival
 import { POND_DIR, dirFromPole } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState } from '../src/player/controller.js';
-import { WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_REFILL, MUG_SIPS, SIP_RESTORE, MAX_DT, PLANET_RADIUS as R, POND_RADIUS, SHADE_RADIUS } from '../src/config.js';
+import { WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, MUG_SIPS, SIP_RESTORE, MAX_DT, PLANET_RADIUS as R, POND_RADIUS, SHADE_RADIUS } from '../src/config.js';
 
 const sun = { inShade: false, onPlayerSand: false, angleFromHome: 0 };
 
-test('no drain in shade, refills', () => {
+test('shade stops the drain but does not refill', () => {
   expect(drainRate({ ...sun, inShade: true })).toBe(0);
   const s = { ...newSurvival(), water: 50 };
-  tickSurvival(s, { ...sun, inShade: true }, 0.1);
-  expect(s.water).toBeCloseTo(50 + SHADE_REFILL * 0.1);
+  tickSurvival(s, { ...sun, inShade: true }, 5);
+  expect(s.water).toBe(50);
   s.water = WATER_MAX; tickSurvival(s, { ...sun, inShade: true }, 0.1);
   expect(s.water).toBe(WATER_MAX);
 });

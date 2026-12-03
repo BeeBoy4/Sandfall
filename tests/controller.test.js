@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnState, stepPlayer, cameraFromPlayer } from '../src/player/controller.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { angleFromPole } from '../src/world/seabed.js';
-import { WALK_SPEED, PLANET_RADIUS, EYE_HEIGHT, ISLAND_ANGLE, WADE_DEPTH, WADE_CELLS, GRID_N } from '../src/config.js';
+import { WALK_SPEED, PLANET_RADIUS, EYE_HEIGHT, ISLAND_ANGLE, WADE_DEPTH, WADE_DIST, GRID_N } from '../src/config.js';
 import { CELL_SIZE, cellsInDisc } from '../src/world/heightfield.js';
 import { dirFromPole } from '../src/world/landmarks.js';
 
@@ -33,17 +33,17 @@ test('cannot walk onto open water (only wade a little)', () => {
   run(s, { ...idle, moveZ: 1 }, 20, hf, (p) => expect(hf.walkable(p.pos)).toBe(true));
   expect(angleFromPole(s.pos)).toBeLessThan(ISLAND_ANGLE + 0.01);
 });
-test('can wade into shallow water, about 2 cells from land', () => {
+test('can wade only a little way (WADE_DIST) into the water next to land', () => {
   const s = spawnState(hf);
   run(s, { ...idle, moveZ: 1 }, 20, hf);
   // walked past the dry shore into the water...
   expect(hf.groundHeight(s.pos)).toBeLessThan(0);
   expect(hf.groundHeight(s.pos)).toBeGreaterThanOrEqual(-WADE_DEPTH);
-  // ...but not further than WADE_CELLS cells (+1 for the sloped shore cell) from dry land
+  // ...but at most WADE_DIST past the dry shore
   let shore = angleFromPole(s.pos);
-  while (hf.groundHeight({ x: 0, y: Math.cos(shore), z: Math.sin(shore) }) < 0) shore -= 0.1 / PLANET_RADIUS;
-  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeLessThan((WADE_CELLS + 1) * CELL_SIZE);
-  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeGreaterThan(0.5);
+  while (hf.groundHeight({ x: 0, y: Math.cos(shore), z: Math.sin(shore) }) < 0) shore -= 0.02 / PLANET_RADIUS;
+  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeLessThanOrEqual(WADE_DIST + 0.05);
+  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeGreaterThan(0.05);
 });
 test('cannot wade into deep water even next to land', () => {
   const h = new Heightfield();

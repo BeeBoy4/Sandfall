@@ -108,7 +108,8 @@ glowing outlines appear where water stations can be built there.
 ### 7.1 Survival: heat and thirst
 - The player has a **water meter**. It drains while outside shade; faster on
   sand/desert, and faster the further from home.
-- Shade (under the hourglass, at stations with shade) and the pond stop/refill it.
+- Shade (under the hourglass, at stations with shade) stops the drain but does **not** refill it;
+  only drinking (pond, mug) refills.
 - You drink from your **mug** (carried water). Fill the mug at the pond or at
   water stations.
 - Running out of water → you pass out and wake at home (relaxing-friendly
@@ -159,6 +160,9 @@ new things (islands, wrecks, ruins to explore/loot).
 1. T-shirt + cap → 2. Sun hat + light clothes → 3. Cooling vest →
 4. Desert suit → 5. Desert suit with canteen belt →
 6. **Water tank on your back** (final; lets you go much further).
+
+**Boots (designer addition, playtest 4):** an upgrade line that lets you wade further out from
+the shore (starts at 0.6 m past dry land; each boots level adds more).
 
 ### 7.7 Mug (water carried)
 Small mug → big mug → water bottle → canteen. After that the suit's back tank

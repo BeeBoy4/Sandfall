@@ -39,7 +39,7 @@ test('classifyPoint: shallow water right next to land is wade', () => {
   const h = new Heightfield();
   // walk out from the island along phi = 0 until the surface is just under water
   let a = 0.03; while (h.groundHeight(at(a)) >= 0) a += 0.05 / R;
-  a += 0.3 / R;
+  a += 0.2 / R;
   expect(classifyPoint(h, at(a))).toBe('wade');
   expect(classifyPoint(h, at(0.5))).toBe('water');
 });

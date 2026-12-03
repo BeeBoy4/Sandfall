@@ -1,7 +1,7 @@
 // Height of every grid cell, relative to sea level. Sand can raise cells up to BEACH_HEIGHT.
 import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
-import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N, WADE_DEPTH, WADE_CELLS } from '../config.js';
+import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N, WADE_DEPTH, WADE_DIST } from '../config.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
 
@@ -91,19 +91,23 @@ export class Heightfield {
       ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
       : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
   }
-  /** Is there a land cell whose centre is within (cells + 0.5) cell sizes of dir? Measured as a real distance, so
-   *  the wading zone has a smooth rounded edge instead of a staircase of whole cells (which you'd snag on). */
-  nearLand(dir, cells = WADE_CELLS) {
-    const reach = (cells + 0.5) * CELL_SIZE, l = Math.hypot(dir.x, dir.y, dir.z);
-    const cosMax = Math.cos(reach / PLANET_RADIUS), c = { x: 0, y: 0, z: 0 };
-    for (const i of cellsInDisc(dir, reach + CELL_SIZE).keys()) {
-      if (this.heights[i] < 0) continue;
-      cellToDir(i, c);
-      if ((c.x * dir.x + c.y * dir.y + c.z * dir.z) / (l * Math.hypot(c.x, c.y, c.z)) >= cosMax) return true;
+  /** Is there dry ground within `dist` metres of dir? Checked on two rings of points around it, measured from the
+   *  real (sloped) shoreline, so the wading zone hugs the shore smoothly. */
+  nearLand(dir, dist = WADE_DIST) {
+    const l = Math.hypot(dir.x, dir.y, dir.z), n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
+    const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+    let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
+    const tl = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / tl, y: t1.y / tl, z: t1.z / tl };
+    const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
+    const p = { x: 0, y: 0, z: 0 };
+    for (const r of [dist, dist * 0.5]) for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, ox = Math.cos(a) * r / PLANET_RADIUS, oy = Math.sin(a) * r / PLANET_RADIUS;
+      p.x = n.x + ox * t1.x + oy * t2.x; p.y = n.y + ox * t1.y + oy * t2.y; p.z = n.z + ox * t1.z + oy * t2.z;
+      if (this.groundHeight(p) >= 0) return true;
     }
     return false;
   }
-  /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within WADE_CELLS cells of land. */
+  /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within WADE_DIST metres of land. */
   walkable(dir) {
     const g = this.groundHeight(dir);
     if (g >= 0) return true;
