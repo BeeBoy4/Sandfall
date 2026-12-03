@@ -12,6 +12,7 @@ export function filterLook(dx, dy, prev = { dx: 0, dy: 0 }) {
 export function createInput(canvas) {
   const keys = new Set();
   let lastMove = { dx: 0, dy: 0 };
+  let fireHeld = false; // left mouse button is being held down (drinking keeps going while held)
   let dx = 0, dy = 0, interact = false, deposit = false, throwing = false, admin = false, slot = -1, wheel = 0;
   const lockCbs = [], escCbs = [];
   const api = {
@@ -26,7 +27,7 @@ export function createInput(canvas) {
         sprint: k('ShiftLeft') || k('ShiftRight'),
         jump: k('Space'),
         lookDX: dx * SENSITIVITY, lookDY: dy * SENSITIVITY,
-        interact, deposit, throw: throwing, admin, slot, slotDelta: wheel,
+        interact, deposit, throw: throwing, fireHeld, admin, slot, slotDelta: wheel,
       };
       dx = dy = 0; interact = deposit = throwing = admin = false; slot = -1; wheel = 0;
       return out;
@@ -61,10 +62,12 @@ export function createInput(canvas) {
     dx += f.dx; dy += f.dy;
   });
   addEventListener('wheel', (e) => { if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY); }, { passive: true });
-  addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) throwing = true; });
+  addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) { throwing = true; fireHeld = true; } });
+  addEventListener('mouseup', (e) => { if (e.button === 0) fireHeld = false; });
+  addEventListener('blur', () => { fireHeld = false; });
   document.addEventListener('pointerlockchange', () => {
     api.locked = document.pointerLockElement === canvas;
-    if (!api.locked) keys.clear();
+    if (!api.locked) { keys.clear(); fireHeld = false; }
     lockCbs.forEach((cb) => cb(api.locked));
   });
   return api;

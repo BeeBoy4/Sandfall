@@ -39,7 +39,7 @@ export function deserialize(str, heightfield) {
   }
   const p = d.player, s = d.sand, w = d.surv;
   if (!p || !vec3(p.pos) || !vec3(p.forward) || !fin(p.pitch)) return null;
-  if (!s || !fin(s.pile) || !fin(s.carried) || !w || !fin(w.water) || !Number.isInteger(w.mugSips)) return null;
+  if (!s || !fin(s.pile) || !fin(s.carried) || !w || !fin(w.water) || !fin(w.mugSips) || w.mugSips < 0) return null;
   const pos = new THREE.Vector3().fromArray(p.pos), forward = new THREE.Vector3().fromArray(p.forward);
   if (pos.lengthSq() === 0 || forward.lengthSq() === 0) return null;
 

@@ -129,17 +129,18 @@ function buildMug(kind = 'mug') {
     offset = new THREE.Vector3(0, 0.08, 0);
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
-    // round flask with a cloth cover and a metal rim, held by its neck (the fist closes round the neck, the cap shows
-    // above the fist, the flask hangs below); turned a little so you see it's a flat flask, not a disc
-    const R0 = 0.04, T = 0.026;
-    add(new THREE.CylinderGeometry(R0, R0, T, 18), CANVAS, 0, 0, 0, Math.PI / 2);
-    add(new THREE.TorusGeometry(R0, 0.004, 4, 22), METAL, 0, 0, 0);
-    // stitched cloth seam across the face
-    add(new THREE.TorusGeometry(R0 * 0.72, 0.0018, 3, 22), new THREE.MeshLambertMaterial({ color: '#a3b06a', flatShading: true }), 0, 0, T / 2 + 0.0005);
+    // round flask with a cloth cover and a metal rim, its flat side pressed into the palm (the hand is on its +x
+    // side), held up beside the fist; turned a little toward you so you see its round face
+    const R0 = 0.04, T = 0.026, TURN = 0.6;
+    add(new THREE.CylinderGeometry(R0, R0, T, 18), CANVAS, 0, 0, 0, 0, 0, Math.PI / 2);
+    add(new THREE.TorusGeometry(R0, 0.004, 4, 22), METAL, 0, 0, 0, 0, Math.PI / 2, 0);
+    // stitched cloth seam on the face you see
+    add(new THREE.TorusGeometry(R0 * 0.72, 0.0018, 3, 22), new THREE.MeshLambertMaterial({ color: '#a3b06a', flatShading: true }), -T / 2 - 0.0005, 0, 0, 0, Math.PI / 2, 0);
     add(new THREE.CylinderGeometry(0.0085, 0.011, 0.022, 10), METAL, 0, R0 + 0.009, 0);
     add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 10), METAL, 0, R0 + 0.025, 0);
-    g.rotation.y = 0.55;
-    offset = new THREE.Vector3(0, R0 + 0.012, 0);
+    g.rotation.y = TURN;
+    // grip point = the middle of the flat side the palm presses on (turned with the flask)
+    offset = new THREE.Vector3(T / 2 + 0.016, -0.004, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), TURN);
   }
   return { mug, offset, setFill, kind };
 }
@@ -297,7 +298,8 @@ export function createHands() {
 
   let shown = 'hands', want = 'hands';
   let switchT = 1; // 0..1: drop down then up
-  let throwT = 1, drinkT = 1; // 0..1 animation progress
+  let throwT = 1; // 0..1 animation progress
+  let drinking = false, drinkK = 0, slurpT = 1; // mug at the mouth (0..1, eased) and a little pulse per slurp
   let bobT = 0, trickleT = 0, mugTilt = 0, scoopT = 1, fillT = 1;
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
@@ -338,7 +340,11 @@ export function createHands() {
     /** Item in hand changed ('hands' | 'mug' | 'tool'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     throwFlick() { throwT = 0; },
-    drinkSip() { drinkT = 0; },
+    /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
+    setDrinking(on) { drinking = on; },
+    /** One slurp: a small extra tip of the mug. */
+    slurp() { slurpT = 0; },
+    drinkSip() { slurpT = 0; },
     /** E at the hourglass: reach down with open fingers, pinch, lift. */
     scoopSand() { scoopT = 0; },
     /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
@@ -349,7 +355,8 @@ export function createHands() {
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
       throwT = Math.min(1, throwT + dt / 0.38);
-      drinkT = Math.min(1, drinkT + dt / 0.9);
+      drinkK += ((drinking && shown === 'mug' ? 1 : 0) - drinkK) * Math.min(1, dt * 7);
+      slurpT = Math.min(1, slurpT + dt / 0.4);
       scoopT = Math.min(1, scoopT + dt / 0.7);
       fillT = Math.min(1, fillT + dt / 0.95);
       // 0 → 1 → 0 bell curve over an animation (holds at the bottom in the middle)
@@ -390,9 +397,12 @@ export function createHands() {
           const k = bell(fillT, 0.35, 0.65);
           y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; mugTilt = lerp(0.35, -0.7, k);
         }
-        if (drinkT < 1) {
-          const t = drinkT, k = t < 0.3 ? ease(t / 0.3) : t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
-          x = lerp(x, 0.1, k); y = lerp(y, -0.05, k); z = lerp(z, -0.33, k); mugTilt = lerp(0.35, 1.05, k);
+        if (drinkK > 0.001) {
+          // at the mouth: tipped further the emptier it is, with a little extra tip on each slurp
+          const k = ease(drinkK), full = Math.min(1, mugSips / (mugMax || MUG_SIPS));
+          const pulse = Math.sin(Math.min(1, slurpT) * Math.PI);
+          x = lerp(x, 0.1, k); y = lerp(y, -0.05, k) + 0.006 * pulse; z = lerp(z, -0.33, k);
+          mugTilt = lerp(0.35, 0.85 + 0.4 * (1 - full) + 0.15 * pulse, k);
         }
       }
       // tool: same upright fist as the mug; scooping dips the blade into the pile, throwing swings it forward

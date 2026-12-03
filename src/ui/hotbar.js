@@ -89,7 +89,12 @@ export function createHotbar() {
       const c = Math.floor(carried + 1e-6);
       // the sand count shows on whatever is holding the sand (the selected hands or tool slot)
       counts.forEach((el) => { el.textContent = carried > 0 && el.parentElement === slots[slot] ? String(Math.max(1, c)) : ''; });
-      sips.forEach((b, i) => b.classList.toggle('full', i < mugSips));
+      // a dot per sip; a half-drunk sip shows as a fainter dot
+      sips.forEach((b, i) => {
+        const part = Math.max(0, Math.min(1, mugSips - i));
+        b.classList.toggle('full', part > 0);
+        b.style.opacity = part > 0 && part < 1 ? String(0.35 + 0.65 * part) : '';
+      });
     },
     /** Little shake of the selected slot when a switch is refused. */
     shake() {

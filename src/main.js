@@ -10,7 +10,7 @@ import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS } from './config.js';
-import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
+import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
 import { createHands } from './render/hands.js';
@@ -166,6 +166,7 @@ canvas.addEventListener('click', () => { if (!input.locked && playing) input.req
 addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 const _view = new THREE.Vector3();
+let slurpTimer = 0;
 window.__debug = { player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 function syncCamera() {
@@ -266,12 +267,21 @@ function frame(now) {
 
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
-    // click: throw sand (hands) or take a sip (mug)
-    if (inp.throw) {
-      if (held(inv) === 'mug') {
-        if (surv.mugSips > 0) { drink(surv); hands.drinkSip(); }
-        else { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
-      } else if (sand.carried > 0) {
+    // mug: hold the mouse button to drink — the mug stays at your mouth and you take a slurp now and then
+    if (held(inv) === 'mug') {
+      const thirsty = surv.water < WATER_MAX - 0.5;
+      const drinking = !!inp.fireHeld && surv.mugSips > 0 && thirsty;
+      hands.setDrinking(drinking);
+      if (drinking) {
+        slurpTimer -= dt;
+        if (slurpTimer <= 0) { slurpTimer = 0.55; if (slurp(surv) > 0) hands.slurp(); }
+      } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
+      if (inp.throw && surv.mugSips <= 0) { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
+      else if (inp.throw && !thirsty) { flashText = "You're not thirsty"; flashTimer = 1.4; }
+    } else hands.setDrinking(false);
+    // click: throw sand (hands or tool)
+    if (inp.throw && held(inv) !== 'mug') {
+      if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
         const { used } = throwSand(sand, target, heightfield, ...throwPower());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
@@ -293,7 +303,7 @@ function frame(now) {
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
     else if (atPond && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
-    else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
+    else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Hold click — drink from your mug' : 'Thirsty — take out your mug (2)';
     else if (surv.water < 25) hintText = 'You need water! Head to the pond';
     hud.update({ surv, hintText });
     hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool,

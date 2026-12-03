@@ -105,3 +105,12 @@ test('upgrades (levels and banked sand) survive save and load; old saves get non
   const old = JSON.parse(str); delete old.upgrades;
   expect(deserialize(JSON.stringify(old), new Heightfield()).upgrades).toEqual(_newUp());
 });
+
+test('a mug that is partly drunk (quarter sips) saves and loads', async () => {
+  const { serialize, deserialize } = await import('../src/game/save.js');
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const { spawnState } = await import('../src/player/controller.js');
+  const hf = new Heightfield();
+  const str = serialize({ heightfield: hf, player: spawnState(hf), sand: { pile: 1, carried: 0 }, surv: { water: 40, mugSips: 2.25 } });
+  expect(deserialize(str, new Heightfield()).surv.mugSips).toBe(2.25);
+});

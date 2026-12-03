@@ -34,6 +34,18 @@ export function tickSurvival(surv, ctx, dt) {
   return surv;
 }
 
+/** Drinking a little at a time (hold the mouse button): each slurp takes a quarter of a sip. */
+export const SLURP = 0.25;
+/** One slurp from the mug. Nothing happens when the mug is empty or you aren't thirsty. Returns how much was drunk. */
+export function slurp(surv, amount = SLURP) {
+  if (surv.mugSips <= 1e-6 || surv.water >= WATER_MAX - 1e-6) return 0;
+  const take = Math.min(amount, surv.mugSips);
+  surv.mugSips -= take;
+  if (surv.mugSips < 1e-6) surv.mugSips = 0;
+  surv.water = Math.min(WATER_MAX, surv.water + SIP_RESTORE * take);
+  return take;
+}
+
 export function drink(surv) {
   if (surv.mugSips <= 0) return surv;
   surv.mugSips--;

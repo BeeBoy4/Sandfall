@@ -24,7 +24,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu })
       <ul>
         <li><b>WASD</b> move · <b>Shift</b> run · <b>Mouse</b> look</li>
         <li><b>E</b> scoop sand at the hourglass (hands) / fill your mug at the pond (mug) / open the workbench · <b>F</b> put sand in the workbench</li>
-        <li><b>1 / 2 / 3</b> or <b>wheel</b> hands / mug / tool · <b>Click</b> throw sand or drink</li>
+        <li><b>1 / 2 / 3</b> or <b>wheel</b> hands / mug / tool · <b>Click</b> throw sand · <b>hold click</b> drink</li>
         <li><b>Space</b> jump</li>
         <li><b>F3</b> admin view · <b>Esc</b> pause · <b>click</b> or <b>Enter</b> continue</li>
       </ul>

@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
-import { drainRate, tickSurvival, drink, usePond, respawn, newSurvival, survivalContext } from '../src/game/survival.js';
+import { drainRate, tickSurvival, drink, slurp, SLURP, usePond, respawn, newSurvival, survivalContext } from '../src/game/survival.js';
 import { POND_DIR, dirFromPole } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState } from '../src/player/controller.js';
@@ -73,4 +73,15 @@ test('survivalContext: the middle of the island is grass, thrown sand is not', a
   const hf = new Heightfield();
   expect(survivalContext(dirFromPole(15, 0.4), hf).onGrass).toBe(true);
   expect(survivalContext(dirFromPole(200, 0), hf).onGrass).toBe(false); // open sea
+});
+
+test('slurp: a quarter sip at a time; stops when the mug is empty or you are not thirsty', () => {
+  const s = { water: 10, mugSips: 1, passedOut: false };
+  expect(slurp(s)).toBe(SLURP);
+  expect(s.mugSips).toBeCloseTo(1 - SLURP); expect(s.water).toBeCloseTo(10 + SIP_RESTORE * SLURP);
+  for (let i = 0; i < 10; i++) slurp(s);
+  expect(s.mugSips).toBe(0); expect(s.water).toBeCloseTo(10 + SIP_RESTORE);
+  expect(slurp(s)).toBe(0); // empty
+  const full = { water: WATER_MAX, mugSips: 2, passedOut: false };
+  expect(slurp(full)).toBe(0); expect(full.mugSips).toBe(2); // not thirsty: water stays in the mug
 });
