@@ -9,7 +9,9 @@ import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourgl
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
-import { PLANET_RADIUS, SCOOP_RANGE } from './config.js';
+import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX } from './config.js';
+import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
+import { createHud } from './ui/hud.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -28,8 +30,16 @@ const sand = newSandState();
 const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
 createProps(scene, heightfield);
 const throwFx = createThrowFx(scene);
+const surv = newSurvival();
+const hud = createHud();
+let faintTimer = 0;
+// Ring showing where thrown sand will land.
+const marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.5, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+marker.renderOrder = 2;
+scene.add(marker);
+const _Y = new THREE.Vector3(0, 0, 1);
 const _view = new THREE.Vector3();
-window.__debug = { player, heightfield, sand, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { player, heightfield, sand, surv, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 function syncCamera() {
   const c = cameraFromPlayer(player);
@@ -55,18 +65,41 @@ function frame(now) {
   const inp = input.sample();
   if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
   if (window.__debug.autoWalk) { inp.moveZ = 1; inp.lookDX = 0.6 * dt; }
-  stepPlayer(player, inp, dt, heightfield);
-  syncCamera();
-
   tickPile(sand, dt);
-  if (inp.interact && distanceToHourglass(player.pos) <= SCOOP_RANGE) scoop(sand, player.pos);
-  if (inp.throw && sand.carried > 0) {
+  if (surv.passedOut) {
+    // Fade out, then wake up at home.
+    hud.setFaint(true);
+    faintTimer += dt;
+    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); faintTimer = 0; hud.setFaint(false); }
+  } else {
+    stepPlayer(player, inp, dt, heightfield);
+    const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
+    if (inp.interact) { if (nearGlass) scoop(sand, player.pos); else if (atPond) usePond(surv, player.pos); }
+    if (inp.drink) drink(surv);
+    const ctx = survivalContext(player.pos, heightfield);
+    tickSurvival(surv, ctx, dt);
+
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
-    const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
-    const { used } = throwSand(sand, target, heightfield);
-    if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
+    if (inp.throw && sand.carried > 0) {
+      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
+      const { used } = throwSand(sand, target, heightfield);
+      if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
+    }
+    marker.visible = sand.carried > 0;
+    if (marker.visible) {
+      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)) + 0.08);
+      marker.quaternion.setFromUnitVectors(_Y, target);
+    }
+    let hintText = '';
+    if (nearGlass && sand.carried < CARRY_MAX) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug and drink';
+    else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
+    else if (surv.water < 25 && surv.mugSips > 0) hintText = 'F — drink from your mug';
+    else if (surv.water < 25) hintText = 'You need water! Head to the pond or the hourglass shade';
+    hud.update({ surv, sand, hintText, inShade: ctx.inShade });
   }
+  syncCamera();
   hourglass.update(dt, sand.pile);
   throwFx.update(dt);
   terrain.update(camera);

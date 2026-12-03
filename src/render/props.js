@@ -1,14 +1,15 @@
 // Island decorations: palm trees and the fresh-water pond.
 import * as THREE from 'three';
-import { POND_OFFSET, POND_RADIUS } from '../config.js';
-import { placeOnPlanet, dirFromPole } from './place.js';
+import { POND_RADIUS } from '../config.js';
+import { placeOnPlanet } from './place.js';
+import { dirFromPole, POND_DIR } from '../world/landmarks.js';
 
 const TRUNK = new THREE.MeshLambertMaterial({ color: '#8b5a2b' });
 const LEAF = new THREE.MeshLambertMaterial({ color: '#2f9e44', side: THREE.DoubleSide });
 const POND = new THREE.MeshPhongMaterial({ color: '#5fd3ff', shininess: 90 });
 const RIM = new THREE.MeshLambertMaterial({ color: '#e7cf94' });
 
-export const POND_DIR = dirFromPole(POND_OFFSET, 0);
+export { POND_DIR };
 
 function palm(seed) {
   const g = new THREE.Group();

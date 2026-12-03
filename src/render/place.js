@@ -11,8 +11,4 @@ export function placeOnPlanet(obj, dir, h, spin = 0) {
   return obj;
 }
 
-/** Direction `metres` away from the north pole, toward compass angle phi. */
-export function dirFromPole(metres, phi = 0) {
-  const a = metres / R;
-  return new THREE.Vector3(Math.sin(a) * Math.sin(phi), Math.cos(a), Math.sin(a) * Math.cos(phi));
-}
+export { dirFromPole } from '../world/landmarks.js';
