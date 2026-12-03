@@ -88,11 +88,16 @@ function matchingCorners(f, i, j) {
   return out;
 }
 
-test('cornerHeight is the mean of the 4 touching cells (interior)', () => {
+test('cornerHeight is the mean of the 4 touching cells when all are under water', () => {
   const h = new Heightfield();
-  h.setHeight(cidx(2, 99, 99), 0.4); h.setHeight(cidx(2, 100, 99), -0.2);
+  h.setHeight(cidx(2, 99, 99), -0.4); h.setHeight(cidx(2, 100, 99), -2);
   const mean = (h.height(cidx(2, 99, 99)) + h.height(cidx(2, 100, 99)) + h.height(cidx(2, 99, 100)) + h.height(cidx(2, 100, 100))) / 4;
   expect(h.cornerHeight(2, 100, 100)).toBeCloseTo(mean, 5);
+});
+test('cornerHeight takes the highest cell when any touching cell is land', () => {
+  const h = new Heightfield();
+  h.setHeight(cidx(2, 99, 99), 0.4); h.setHeight(cidx(2, 100, 99), -0.2);
+  expect(h.cornerHeight(2, 100, 100)).toBeCloseTo(0.4, 5);
 });
 test('seam corner is identical from both faces', () => {
   const h = new Heightfield();

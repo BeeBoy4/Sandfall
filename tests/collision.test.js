@@ -28,11 +28,7 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 1);
-});
-test('ring blocks on the ground but not above its top', () => {
-  expect(blocked(dirFromPole(6.2, 1), 0)).toBe(true);
-  expect(blocked(dirFromPole(6.2, 1), 0.8)).toBe(false);
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length);
 });
 test('slides around a palm', () => {
   const [m, phi] = PALM_SPOTS[0];
@@ -45,21 +41,6 @@ test('slides around a palm', () => {
     run(t, { ...idle, moveZ: 1 }, 3, (p) => expect(blocked(p.pos, 0)).toBe(false));
     expect(t.pos.distanceTo(start)).toBeGreaterThan(8);
   }
-});
-test('can jump into and out of the ring', () => {
-  const s = standAt(8, 0.3);
-  run(s, { ...idle, moveZ: 1 }, 2);
-  expect(fromPole(s)).toBeGreaterThan(6.6);
-  run(s, { ...idle, moveZ: 1, jump: true }, 0.5);
-  run(s, { ...idle, moveZ: 1 }, 0.3);
-  run(s, idle, 1);
-  expect(fromPole(s)).toBeLessThan(5.8);
-  s.forward.negate();
-  run(s, { ...idle, moveZ: 1 }, 0.2);
-  run(s, { ...idle, moveZ: 1, jump: true }, 0.5);
-  run(s, { ...idle, moveZ: 1 }, 0.5);
-  expect(fromPole(s)).toBeGreaterThan(6.6);
-  expect(feet(s)).toBeLessThan(1e-6);
 });
 test('spawn is not inside any obstacle', () => {
   expect(blocked(spawnState(hf).pos, 0)).toBe(false);
@@ -77,9 +58,14 @@ test('a player stuck inside a pillar (old save) can walk out', () => {
   run(s, { ...idle, moveZ: 1 }, 1);
   expect(blocked(s.pos, 0)).toBe(false);
 });
-test('landing on the ring band still lets you walk off it', () => {
-  const s = standAt(6.3, 0.3); // feet inside the ring band, facing the pole
-  expect(blocked(s.pos, 0)).toBe(true);
-  run(s, { ...idle, moveZ: 1 }, 1);
-  expect(blocked(s.pos, 0)).toBe(false);
+
+test('the hourglass base has no ring: you can walk straight in between the pillars', () => {
+  const s = standAt(8, 0.3);
+  run(s, { ...idle, moveZ: 1 }, 1.2);
+  expect(fromPole(s)).toBeLessThan(2);
+});
+test('a ring obstacle (generic) can be jumped but blocks on the ground', () => {
+  const ring = [{ kind: 'ring', inner: 5.8, outer: 6.6, top: 0.75 }];
+  expect(blocked(dirFromPole(6.2, 1), 0, ring)).toBe(true);
+  expect(blocked(dirFromPole(6.2, 1), 0.8, ring)).toBe(false);
 });

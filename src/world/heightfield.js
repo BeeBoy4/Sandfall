@@ -61,18 +61,20 @@ export class Heightfield {
     for (const a of [-e, e]) for (const b of [-e, e]) out.add(dirToCell(faceUVToDir(face, u + a, v + b, d)));
     return [...out];
   }
-  /** Ground surface height at a grid corner: the mean of the cells touching it. */
+  /** Ground surface height at a grid corner. If any touching cell is land, the corner takes the highest one
+   *  (so every land cell is fully walkable, even a 1-cell-wide strip); under water it is the mean (smooth seabed). */
   cornerHeight(face, i, j) {
-    const cells = this.cornerCells(face, i, j);
-    let s = 0;
-    for (const c of cells) s += this.heights[c];
-    return s / cells.length;
+    return this.cornerInfo(face, i, j).h;
   }
   cornerInfo(face, i, j) {
     const cells = this.cornerCells(face, i, j);
-    let s = 0, ps = false;
-    for (const c of cells) { s += this.heights[c]; if (this.isPlayerSand(c)) ps = true; }
-    const h = s / cells.length;
+    let s = 0, max = -Infinity, ps = false;
+    for (const c of cells) {
+      const h = this.heights[c];
+      s += h; if (h > max) max = h;
+      if (this.isPlayerSand(c)) ps = true;
+    }
+    const h = max >= 0 ? max : s / cells.length;
     return { h, playerSand: ps && h >= 0 };
   }
   /** Continuous ground surface through the grid corners — exactly the surface the terrain mesh draws. */

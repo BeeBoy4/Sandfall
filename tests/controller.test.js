@@ -64,6 +64,7 @@ test('camera sits at eye height and looks along forward', () => {
 
 // ---- Part 1: jump + shared surface ----
 import { JUMP_SPEED, GRAVITY } from '../src/config.js';
+import * as require_cs from '../src/world/cubeSphere.js';
 const elev = (s) => s.pos.length() - PLANET_RADIUS;
 
 test('jump rises about 0.9 m and lands within 1.2 s', () => {
@@ -109,4 +110,23 @@ test('walks through a sunken cell inside new land', () => {
   const s = spawnState(h);
   run(s, { ...idle, moveZ: 1 }, 20, h);
   expect(angleFromPole(s.pos)).toBeGreaterThan(0.09);
+});
+
+test('can walk along a one-cell-wide strip of sand', () => {
+  const { faceUVToDir } = require_cs;
+  const N = 640, uc = ((320.5) / N) * 2 - 1;
+  const h = new Heightfield();
+  // column 320 on the +Y face, from inside the island outward (v decreasing = +z)
+  const vIsland = -(30 / PLANET_RADIUS) / (Math.PI / 4); // ~30 m from the pole
+  for (let k = 0; k < 40; k++) {
+    const v = vIsland - (k * 2) / N;
+    const c = h.cellAt(faceUVToDir(2, uc, v));
+    if (h.seabed(c) < 0) h.setHeight(c, 0.5);
+  }
+  const s = spawnState(h);
+  const d = faceUVToDir(2, uc, vIsland);
+  s.pos.set(d.x, d.y, d.z).multiplyScalar(PLANET_RADIUS + h.groundHeight(d));
+  s.forward.set(0, 0, 1).addScaledVector(s.pos.clone().normalize(), -s.pos.clone().normalize().z).normalize();
+  run(s, { ...idle, moveZ: 1 }, 20, h, undefined, []);
+  expect(angleFromPole(s.pos) * PLANET_RADIUS).toBeGreaterThan(80);
 });

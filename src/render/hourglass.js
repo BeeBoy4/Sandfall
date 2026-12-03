@@ -11,7 +11,6 @@ export function createHourglass(scene, groundH) {
   const g = new THREE.Group();
   const H = 16, NECK = 8, BULB = 5.5;
   const top = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 6.5, 0.8, 8), WOOD); top.position.y = H; g.add(top);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.35, 6, 8), WOOD); ring.rotation.x = Math.PI / 2; ring.position.y = 0.4; g.add(ring);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, H, 6), WOOD);
