@@ -37,10 +37,14 @@ test('ring blocks on the ground but not above its top', () => {
 test('slides around a palm', () => {
   const [m, phi] = PALM_SPOTS[0];
   const s = standAt(m + 3, phi);
-  s.forward.applyAxisAngle(s.pos.clone().normalize(), 0.5); // approach at an angle
-  const start = s.pos.clone();
-  run(s, { ...idle, moveZ: 1 }, 3, (p) => expect(blocked(p.pos, 0)).toBe(false));
-  expect(s.pos.distanceTo(start)).toBeGreaterThan(2);
+  // aim slightly off-centre so the trunk is hit (contact radius 0.8 m), holding only W
+  for (const off of [0.05, 0.15, 0.25]) {
+    const t = standAt(m + 3, phi);
+    t.forward.applyAxisAngle(t.pos.clone().normalize(), off);
+    const start = t.pos.clone();
+    run(t, { ...idle, moveZ: 1 }, 3, (p) => expect(blocked(p.pos, 0)).toBe(false));
+    expect(t.pos.distanceTo(start)).toBeGreaterThan(8);
+  }
 });
 test('can jump into and out of the ring', () => {
   const s = standAt(8, 0.3);
@@ -64,4 +68,18 @@ test('scoop works from outside the ring', () => {
   const s = { pile: 50, carried: 0 };
   scoop(s, dirFromPole(7, 0).multiplyScalar(R));
   expect(s.carried).toBeGreaterThan(0);
+});
+
+test('a player stuck inside a pillar (old save) can walk out', () => {
+  const [pm, pphi] = HOURGLASS_PILLARS[1];
+  const s = standAt(pm + 0.2, pphi, false); // inside the pillar's contact circle, facing away from the pole
+  expect(blocked(s.pos, 0)).toBe(true);
+  run(s, { ...idle, moveZ: 1 }, 1);
+  expect(blocked(s.pos, 0)).toBe(false);
+});
+test('landing on the ring band still lets you walk off it', () => {
+  const s = standAt(6.3, 0.3); // feet inside the ring band, facing the pole
+  expect(blocked(s.pos, 0)).toBe(true);
+  run(s, { ...idle, moveZ: 1 }, 1);
+  expect(blocked(s.pos, 0)).toBe(false);
 });

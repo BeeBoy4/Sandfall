@@ -1,6 +1,6 @@
 // First-person movement on a sphere. Pure math: no DOM, no rendering.
 import * as THREE from 'three';
-import { blocked, OBSTACLES } from '../world/collision.js';
+import { blocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
 import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY } from '../config.js';
 
 const R = PLANET_RADIUS;
@@ -21,7 +21,9 @@ function tryMove(state, delta, hf, obstacles) {
   const e = state.pos.length() - R;
   _cand.copy(state.pos).add(delta).normalize();
   if (!hf.standable(_cand)) return false;
-  if (obstacles.length && blocked(_cand, e - hf.groundHeight(_cand), obstacles)) return false;
+  // Blocked by a solid thing — unless we're already inside one (old save, landing on the ring): then walk out freely.
+  if (obstacles.length && blocked(_cand, e - hf.groundHeight(_cand), obstacles)
+    && !blocked(state.pos, e - hf.groundHeight(state.pos), obstacles)) return false;
   state.pos.copy(_cand).multiplyScalar(R + e);
   return true;
 }
@@ -41,7 +43,17 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
       // slide: try forward part and sideways part separately
       const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
       const r = _right.clone().multiplyScalar(_move.dot(_right));
-      if (!tryMove(state, f, hf, obstacles)) tryMove(state, r, hf, obstacles);
+      // (a zero-length part would "succeed" without moving, so skip those)
+      const try_ = (v) => v.lengthSq() > 1e-12 && tryMove(state, v, hf, obstacles);
+      if (!try_(f) && !try_(r) && obstacles.length) {
+        // Slide around a trunk/pillar/ring: drop the part of the move that pushes into it.
+        // Normal measured where we stand (just outside the obstacle), so the slide stays outside it.
+        const n = obstacleNormal(state.pos, state.pos.length() - R - hf.groundHeight(state.pos), obstacles, _move.length() + 0.05);
+        if (n && _move.dot(n) < 0) {
+          const slide = _move.clone().addScaledVector(n, -_move.dot(n));
+          if (slide.lengthSq() > 1e-12) tryMove(state, slide.setLength(_move.length()), hf, obstacles);
+        }
+      }
     }
   }
   // Vertical: jump, gravity, landing. Grounded players follow the ground surface.
