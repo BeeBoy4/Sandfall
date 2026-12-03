@@ -34,4 +34,4 @@ export const JUMP_SPEED = 4.2; // m/s → ~0.9 m jump
 export const GRAVITY = 10;
 export const ADMIN_RADIUS = 20;
 export const WADE_DEPTH = 0.6; // you can wade into water this shallow...
-export const WADE_CELLS = 2; // ...up to this many cells from land
+export const WADE_CELLS = 1; // ...up to this many cells from land

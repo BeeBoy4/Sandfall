@@ -174,3 +174,34 @@ test('can walk along a one-cell-wide strip of sand', () => {
   run(s, { ...idle, moveZ: 1 }, 20, h, undefined, []);
   expect(angleFromPole(s.pos) * PLANET_RADIUS).toBeGreaterThan(80);
 });
+
+test('walking at an angle into deep water slides along a straight edge, without jitter', () => {
+  // dig a deep lake into the island: everything more than 20 m from the pole along +z (|x| < 18 m)
+  const h = new Heightfield();
+  for (let z = 19; z < 40; z += 0.5) for (let x = -18; x <= 18; x += 0.5) {
+    const d = new THREE.Vector3(x / PLANET_RADIUS, 1, z / PLANET_RADIUS).normalize();
+    if (z >= 20) h.setHeight(h.cellAt(d), -2);
+  }
+  const s = spawnState(h); // 11 m out along +z, facing +z
+  run(s, { ...idle, moveZ: 1 }, 3, h, undefined, []); // stops at the lake edge
+  const z0 = s.pos.z;
+  s.forward.applyAxisAngle(s.pos.clone().normalize(), Math.PI / 4); // 45° into the lake
+  const start = s.pos.clone();
+  let back = 0, prev = s.pos.clone(), prevStep = null;
+  run(s, { ...idle, moveZ: 1 }, 2, h, (p) => {
+    expect(h.walkable(p.pos)).toBe(true);
+    const step = p.pos.clone().sub(prev); prev.copy(p.pos);
+    if (prevStep && step.dot(prevStep) < 0) back++; // direction reversed = jitter
+    if (step.lengthSq() > 0) prevStep = step;
+  }, []);
+  expect(s.pos.distanceTo(start)).toBeGreaterThan(WALK_SPEED * 2 * 0.5); // kept sliding along the shore
+  expect(Math.abs(s.pos.z - z0)).toBeLessThan(1.5); // stayed at the edge
+  expect(back).toBeLessThan(3);
+});
+test('walking straight into deep water just stops (no jitter)', () => {
+  const s = spawnState(hf);
+  run(s, { ...idle, moveZ: 1 }, 20, hf, undefined, []);
+  const p0 = s.pos.clone();
+  run(s, { ...idle, moveZ: 1 }, 1, hf, undefined, []);
+  expect(s.pos.distanceTo(p0)).toBeLessThan(0.3);
+});

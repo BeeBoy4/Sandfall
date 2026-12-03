@@ -13,9 +13,11 @@ export function createInput(canvas) {
   const keys = new Set();
   let lastMove = { dx: 0, dy: 0 };
   let dx = 0, dy = 0, interact = false, drink = false, throwing = false, admin = false;
-  const lockCbs = [];
+  const lockCbs = [], escCbs = [];
   const api = {
     locked: false,
+    /** Set by the game while playing without pointer lock (resumed with Esc): keys work, mouse look needs a click. */
+    keysWithoutLock: false,
     sample() {
       const k = (c) => keys.has(c);
       const out = {
@@ -30,6 +32,8 @@ export function createInput(canvas) {
       return out;
     },
     onLockChange(cb) { lockCbs.push(cb); },
+    /** Esc pressed while the mouse is free (with pointer lock on, the browser uses Esc to release it). */
+    onEscape(cb) { escCbs.push(cb); },
     requestLock() {
       // Raw mouse input avoids OS acceleration jumps; fall back where unsupported.
       try {
@@ -40,7 +44,8 @@ export function createInput(canvas) {
   };
   addEventListener('keydown', (e) => {
     if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) admin = true; return; }
-    if (!api.locked) return;
+    if (e.code === 'Escape') { if (!e.repeat) escCbs.forEach((cb) => cb()); return; }
+    if (!api.locked && !api.keysWithoutLock) return;
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;

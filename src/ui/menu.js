@@ -23,7 +23,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
         <li><b>WASD</b> move · <b>Shift</b> run · <b>Mouse</b> look</li>
         <li><b>E</b> scoop sand at the hourglass / fill your mug at the pond</li>
         <li><b>Click</b> throw sand · <b>F</b> drink · <b>Space</b> jump</li>
-        <li><b>F3</b> admin view · <b>Esc</b> pause</li>
+        <li><b>F3</b> admin view · <b>Esc</b> pause / continue</li>
       </ul>
     </div>`;
   document.body.append(el);
@@ -46,5 +46,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       btn('new').hidden = started;
     },
     hide() { el.style.display = 'none'; },
+    /** The pause menu (not the title screen) is showing. */
+    get paused() { return started && el.style.display !== 'none'; },
   };
 }

@@ -91,10 +91,16 @@ export class Heightfield {
       ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
       : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
   }
-  /** Where the player can stand: the drawn ground is above the water. */
-  /** Any land cell within `cells` cells of dir? */
+  /** Is there a land cell whose centre is within (cells + 0.5) cell sizes of dir? Measured as a real distance, so
+   *  the wading zone has a smooth rounded edge instead of a staircase of whole cells (which you'd snag on). */
   nearLand(dir, cells = WADE_CELLS) {
-    for (const c of cellsInDisc(dir, cells * CELL_SIZE).keys()) if (this.heights[c] >= 0) return true;
+    const reach = (cells + 0.5) * CELL_SIZE, l = Math.hypot(dir.x, dir.y, dir.z);
+    const cosMax = Math.cos(reach / PLANET_RADIUS), c = { x: 0, y: 0, z: 0 };
+    for (const i of cellsInDisc(dir, reach + CELL_SIZE).keys()) {
+      if (this.heights[i] < 0) continue;
+      cellToDir(i, c);
+      if ((c.x * dir.x + c.y * dir.y + c.z * dir.z) / (l * Math.hypot(c.x, c.y, c.z)) >= cosMax) return true;
+    }
     return false;
   }
   /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within WADE_CELLS cells of land. */
@@ -103,6 +109,7 @@ export class Heightfield {
     if (g >= 0) return true;
     return g >= -WADE_DEPTH && this.nearLand(dir);
   }
+  /** Dry ground: the drawn ground is above the water. */
   standable(dir) { return this.groundHeight(dir) >= 0; }
   isPlayerSand(i) { return this.seabedArr[i] < 0 && this.heights[i] >= 0; }
   changedCells() { return this.changed.values(); }

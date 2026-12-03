@@ -79,8 +79,17 @@ const menu = createMenu({
   },
   onResume: () => start(),
 });
-function start() { menu.hide(); input.requestLock(); playing = true; }
-input.onLockChange((locked) => { if (!locked && playing) { playing = false; save(); menu.show(); } });
+let pausedAt = 0;
+function start() { menu.hide(); input.requestLock(); playing = true; input.keysWithoutLock = true; }
+function pause() { playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show(); }
+input.onLockChange((locked) => { if (!locked && playing) pause(); });
+// Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
+// so the game runs with the keyboard and asks for a click to look around.
+// (Ignore an Esc right after pausing: some browsers also deliver the Esc that released the mouse.)
+input.onEscape(() => {
+  if (performance.now() - pausedAt < 400) return;
+  if (menu.paused) start(); else if (playing) pause();
+});
 if (playing) menu.hide();
 canvas.addEventListener('click', () => { if (!input.locked && playing) input.requestLock(); });
 addEventListener('beforeunload', save);
@@ -151,7 +160,8 @@ function frame(now) {
       marker.quaternion.setFromUnitVectors(_Y, target);
     }
     let hintText = '';
-    if (nearGlass && sand.carried < CARRY_MAX) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
+    else if (nearGlass && sand.carried < CARRY_MAX) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
     else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug and drink';
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
     else if (surv.water < 25 && surv.mugSips > 0) hintText = 'F — drink from your mug';

@@ -30,6 +30,40 @@ function tryMove(state, delta, hf, obstacles) {
   return true;
 }
 
+const _probe = new THREE.Vector3(), _n = new THREE.Vector3(), _slide = new THREE.Vector3();
+/** Direction (tangent, unit) pointing from the player into non-walkable water, or null if none is near. */
+function waterNormal(state, hf, reach) {
+  _n.set(0, 0, 0);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    _probe.copy(state.forward).multiplyScalar(Math.cos(a)).addScaledVector(_right, Math.sin(a));
+    _cand.copy(state.pos).addScaledVector(_probe, reach).normalize();
+    if (!hf.walkable(_cand)) _n.add(_probe);
+  }
+  return _n.lengthSq() > 1e-9 ? _n.normalize() : null;
+}
+/** Slide along the edge of deep water: drop the part of the move that goes into it.
+ *  Head-on (within ~15°) you just stop — no jitter. Otherwise you slide toward the side you are angled to,
+ *  turning the move up to 75° that way if the straight slide snags on the edge; never toward the other side. */
+const _rot = new THREE.Vector3();
+function slideAlongWater(state, move, hf, obstacles) {
+  const len = move.length();
+  const n = waterNormal(state, hf, len + 0.3);
+  if (!n || move.dot(n) <= 0) return false;
+  _slide.copy(move).addScaledVector(n, -move.dot(n));
+  if (_slide.length() < 0.25 * len) return false; // nearly head-on: stop
+  if (tryMove(state, _slide.clone(), hf, obstacles)) return true;
+  _up.copy(state.pos).normalize();
+  // which way to turn: the side the slide goes to
+  const sgn = Math.sign(_rot.crossVectors(move, _slide).dot(_up)) || 1;
+  for (let deg = 15; deg <= 75; deg += 15) {
+    const a = (deg * Math.PI) / 180;
+    _rot.copy(move).applyAxisAngle(_up, sgn * a).setLength(len * Math.cos(a));
+    if (tryMove(state, _rot.clone(), hf, obstacles)) return true;
+  }
+  return false;
+}
+
 export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   dt = Math.min(dt, MAX_DT);
   _up.copy(state.pos).normalize();
@@ -41,7 +75,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   const len = _move.length();
   if (len > 0) {
     _move.multiplyScalar(((input.sprint ? SPRINT_SPEED : WALK_SPEED) * dt) / Math.max(1, len));
-    if (!tryMove(state, _move, hf, obstacles)) {
+    if (!tryMove(state, _move, hf, obstacles) && !(state.grounded && slideAlongWater(state, _move, hf, obstacles))) {
       // slide: try forward part and sideways part separately
       const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
       const r = _right.clone().multiplyScalar(_move.dot(_right));

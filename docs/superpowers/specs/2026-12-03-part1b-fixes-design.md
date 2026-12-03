@@ -28,6 +28,8 @@ them and pulls them under. Add with the night/monster stage (stage 4).
 - **Smaller cells:** GRID_N 640 → 1280 (~1.23 m cells, 4 per old cell); chunks 64 cells. v1 saves convert each old cell to its 2×2 new cells (save v2 stores `grid`).
 - **Corners on land take the highest touching cell** (mean only under water) so 1-cell strips are walkable. Hourglass base ring removed.
 - **Bare-hands sand:** carry 5, throw 1 over a 1.2 m circle (a small bump). Tool/skill upgrades will raise these later. Smaller flying grains and landing ring.
-- **Wading:** `walkable(dir)` = dry ground, or ground ≥ −0.6 m with land within 2 cells. Deeper water is blocked when walking.
+- **Wading:** `walkable(dir)` = dry ground, or ground ≥ −0.6 m with a land cell centre within 1.5 cells (WADE_CELLS = 1, measured as a real distance so the edge is smooth, not a staircase). Deeper water is blocked when walking.
+- **Sliding along deep water:** the move's part into the water is dropped; head-on (within ~15°) you stop; otherwise slide toward the side you're angled to (turning up to 75° that way on a snag) — never flipping sides, so no jitter.
+- **Esc** in the pause menu continues (keyboard works at once; a click recaptures the mouse if the browser refuses from a key press).
 - **Jumping over water:** in the air you can move over any water; landing in non-walkable water puts you back at the last place you stood (until swimming/damage in part 4).
 - **Admin (F3):** colours each quarter-cell by the real surface: green walk, blue wade, yellow almost, red water.
