@@ -51,6 +51,7 @@ export function usePond(surv, playerPos) {
 export function respawn(game) {
   const fresh = spawnState(game.heightfield);
   game.player.pos.copy(fresh.pos); game.player.forward.copy(fresh.forward); game.player.pitch = 0;
+  game.player.vy = 0; game.player.grounded = true;
   game.sand.carried = 0;
   Object.assign(game.surv, newSurvival());
   return game;

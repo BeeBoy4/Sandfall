@@ -34,12 +34,12 @@ export function createProps(scene, heightfield) {
   water.rotation.x = -Math.PI / 2; water.position.y = 0.06; pond.add(water);
   const rim = new THREE.Mesh(new THREE.RingGeometry(POND_RADIUS, POND_RADIUS + 0.8, 24), RIM);
   rim.rotation.x = -Math.PI / 2; rim.position.y = 0.04; pond.add(rim);
-  placeOnPlanet(pond, POND_DIR, heightfield.heightAtDir(POND_DIR));
+  placeOnPlanet(pond, POND_DIR, heightfield.groundHeight(POND_DIR));
   scene.add(pond);
 
   const spots = [[14, 1.2], [20, 2.0], [24, 2.9], [17, 3.7], [27, 4.4], [12, 5.1], [22, 5.8], [30, 0.6], [32, 3.2], [9, 2.5]];
   spots.forEach(([m, phi], i) => {
     const d = dirFromPole(m, phi);
-    scene.add(placeOnPlanet(palm(i), d, heightfield.heightAtDir(d) - 0.1, i));
+    scene.add(placeOnPlanet(palm(i), d, heightfield.groundHeight(d) - 0.1, i));
   });
 }

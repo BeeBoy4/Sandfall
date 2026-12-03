@@ -1,6 +1,6 @@
 // First-person movement on a sphere. Pure math: no DOM, no rendering.
 import * as THREE from 'three';
-import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT } from '../config.js';
+import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY } from '../config.js';
 
 const R = PLANET_RADIUS;
 const PITCH_LIMIT = 1.45;
@@ -11,15 +11,16 @@ const _cand = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quat
 export function spawnState(heightfield) {
   const a = SPAWN_OFFSET / R;
   const dir = new THREE.Vector3(0, Math.cos(a), Math.sin(a));
-  const pos = dir.clone().multiplyScalar(R + Math.max(0, heightfield.heightAtDir(dir)));
-  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0 };
+  const pos = dir.clone().multiplyScalar(R + Math.max(0, heightfield.groundHeight(dir)));
+  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true };
 }
 
+/** Move sideways along the surface; keeps the current elevation (vertical is handled after). */
 function tryMove(state, delta, hf) {
+  const e = state.pos.length() - R;
   _cand.copy(state.pos).add(delta).normalize();
-  const h = hf.heightAtDir(_cand);
-  if (h < 0) return false;
-  state.pos.copy(_cand).multiplyScalar(R + h);
+  if (!hf.standable(_cand)) return false;
+  state.pos.copy(_cand).multiplyScalar(R + e);
   return true;
 }
 
@@ -41,6 +42,19 @@ export function stepPlayer(state, input, dt, hf) {
       if (!tryMove(state, f, hf)) tryMove(state, r, hf);
     }
   }
+  // Vertical: jump, gravity, landing. Grounded players follow the ground surface.
+  if (state.vy === undefined) { state.vy = 0; state.grounded = true; }
+  const ground = hf.groundHeight(state.pos);
+  let e = state.pos.length() - R;
+  if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
+  if (state.grounded) e = ground;
+  else {
+    state.vy -= GRAVITY * dt;
+    e += state.vy * dt;
+    if (e <= ground) { e = ground; state.vy = 0; state.grounded = true; }
+  }
+  state.pos.setLength(R + e);
+
   // Keep forward tangent to the new surface (parallel transport).
   _up.copy(state.pos).normalize();
   state.forward.addScaledVector(_up, -state.forward.dot(_up));

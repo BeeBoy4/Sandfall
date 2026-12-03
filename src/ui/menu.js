@@ -14,7 +14,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       #menu ul { text-align: left; margin: 16px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; opacity: .9; }
     </style>
     <div class="card">
-      <h1>Sand Planet</h1>
+      <h1>Sandfall</h1>
       <p class="sub">Turn an ocean world into land.</p>
       <button data-a="resume" hidden>Resume</button>
       <button data-a="continue" hidden>Continue</button>
@@ -22,7 +22,8 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       <ul>
         <li><b>WASD</b> move · <b>Shift</b> run · <b>Mouse</b> look</li>
         <li><b>E</b> scoop sand at the hourglass / fill your mug at the pond</li>
-        <li><b>Click</b> throw sand · <b>F</b> drink · <b>Esc</b> pause</li>
+        <li><b>Click</b> throw sand · <b>F</b> drink · <b>Space</b> jump</li>
+        <li><b>F3</b> admin view · <b>Esc</b> pause</li>
       </ul>
     </div>`;
   document.body.append(el);

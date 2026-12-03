@@ -1,9 +1,36 @@
 // Height of every grid cell, relative to sea level. Sand can raise cells up to BEACH_HEIGHT.
-import { CELL_COUNT, dirToCell, cellToDir } from './cubeSphere.js';
+import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
 import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N } from '../config.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
+
+/** Cells within `radius` metres of dir (sampled on the tangent plane, seam-safe) → Map(cell → weight 0..1). */
+export function cellsInDisc(dir, radius) {
+  const l = Math.hypot(dir.x, dir.y, dir.z);
+  const n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
+  // tangent basis
+  const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+  let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
+  const tl = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / tl, y: t1.y / tl, z: t1.z / tl };
+  const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
+
+  const step = CELL_SIZE / 2;
+  const falloff = radius + step;
+  const weights = new Map();
+  const steps = Math.ceil(radius / step);
+  const p = { x: 0, y: 0, z: 0 };
+  for (let a = -steps; a <= steps; a++) for (let b = -steps; b <= steps; b++) {
+    const ox = a * step, oy = b * step, d = Math.hypot(ox, oy);
+    if (d > radius) continue;
+    p.x = n.x + (ox * t1.x + oy * t2.x) / PLANET_RADIUS;
+    p.y = n.y + (ox * t1.y + oy * t2.y) / PLANET_RADIUS;
+    p.z = n.z + (ox * t1.z + oy * t2.z) / PLANET_RADIUS;
+    const c = dirToCell(p), w = 1 - d / falloff;
+    if (!(weights.get(c) >= w)) weights.set(c, w);
+  }
+  return weights;
+}
 
 let sharedSeabed = null;
 function buildSeabed() {
@@ -26,6 +53,44 @@ export class Heightfield {
   cellAt(dir) { return dirToCell(dir); }
   heightAtDir(dir) { return this.heights[dirToCell(dir)]; }
   isLand(i) { return this.heights[i] >= 0; }
+
+  /** Cells touching grid corner (i, j) of a face (i, j in 0..GRID_N). 4 cells, or 3 at a cube corner. */
+  cornerCells(face, i, j) {
+    // Step half a cell diagonally in face coordinates; stepping past a face edge lands on the neighbour face.
+    const u = (i / GRID_N) * 2 - 1, v = (j / GRID_N) * 2 - 1, e = 1 / GRID_N, out = new Set(), d = { x: 0, y: 0, z: 0 };
+    for (const a of [-e, e]) for (const b of [-e, e]) out.add(dirToCell(faceUVToDir(face, u + a, v + b, d)));
+    return [...out];
+  }
+  /** Ground surface height at a grid corner: the mean of the cells touching it. */
+  cornerHeight(face, i, j) {
+    const cells = this.cornerCells(face, i, j);
+    let s = 0;
+    for (const c of cells) s += this.heights[c];
+    return s / cells.length;
+  }
+  cornerInfo(face, i, j) {
+    const cells = this.cornerCells(face, i, j);
+    let s = 0, ps = false;
+    for (const c of cells) { s += this.heights[c]; if (this.isPlayerSand(c)) ps = true; }
+    const h = s / cells.length;
+    return { h, playerSand: ps && h >= 0 };
+  }
+  /** Continuous ground surface through the grid corners — exactly the surface the terrain mesh draws. */
+  groundHeight(dir) {
+    const { face, u, v } = dirToFaceUV(dir);
+    const x = Math.min(GRID_N, Math.max(0, ((u + 1) / 2) * GRID_N));
+    const y = Math.min(GRID_N, Math.max(0, ((v + 1) / 2) * GRID_N));
+    const i = Math.min(GRID_N - 1, Math.floor(x)), j = Math.min(GRID_N - 1, Math.floor(y));
+    const fx = x - i, fy = y - j;
+    const h00 = this.cornerHeight(face, i, j), h10 = this.cornerHeight(face, i + 1, j);
+    const h01 = this.cornerHeight(face, i, j + 1), h11 = this.cornerHeight(face, i + 1, j + 1);
+    // Same two triangles the terrain mesh draws (split along corner10–corner01).
+    return fx + fy <= 1
+      ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
+      : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
+  }
+  /** Where the player can stand: the drawn ground is above the water. */
+  standable(dir) { return this.groundHeight(dir) >= 0; }
   isPlayerSand(i) { return this.seabedArr[i] < 0 && this.heights[i] >= 0; }
   changedCells() { return this.changed.values(); }
   onChange(cb) { this.listeners.push(cb); }
@@ -43,28 +108,7 @@ export class Heightfield {
   /** Spread `amount` sand around `dir` within `radius` metres. Returns amount actually used. */
   addSand(dir, amount, radius) {
     if (!(amount > 0)) return 0;
-    const l = Math.hypot(dir.x, dir.y, dir.z);
-    const n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
-    // tangent basis
-    const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
-    let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
-    const tl = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / tl, y: t1.y / tl, z: t1.z / tl };
-    const t2 = { x: n.y * t1.z - n.z * t1.y, y: n.z * t1.x - n.x * t1.z, z: n.x * t1.y - n.y * t1.x };
-
-    const step = CELL_SIZE / 2;
-    const falloff = radius + step;
-    const weights = new Map();
-    const steps = Math.ceil(radius / step);
-    const p = { x: 0, y: 0, z: 0 };
-    for (let a = -steps; a <= steps; a++) for (let b = -steps; b <= steps; b++) {
-      const ox = a * step, oy = b * step, d = Math.hypot(ox, oy);
-      if (d > radius) continue;
-      p.x = n.x + (ox * t1.x + oy * t2.x) / PLANET_RADIUS;
-      p.y = n.y + (ox * t1.y + oy * t2.y) / PLANET_RADIUS;
-      p.z = n.z + (ox * t1.z + oy * t2.z) / PLANET_RADIUS;
-      const c = dirToCell(p), w = 1 - d / falloff;
-      if (!(weights.get(c) >= w)) weights.set(c, w);
-    }
+    const weights = cellsInDisc(dir, radius);
 
     let remaining = amount, used = 0;
     const touched = new Set();

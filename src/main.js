@@ -12,6 +12,10 @@ import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
+import { createAdminOverlay } from './render/adminOverlay.js';
+import { createAdminPanel } from './ui/adminPanel.js';
+import { classifyCell } from './game/admin.js';
+import { PILE_RATE } from './config.js';
 import { createMenu } from './ui/menu.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT } from './config.js';
@@ -31,12 +35,15 @@ const terrain = new TerrainChunks(scene, heightfield);
 const input = createInput(canvas);
 const player = spawnState(heightfield);
 const sand = newSandState();
-const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
+const hourglass = createHourglass(scene, heightfield.groundHeight({ x: 0, y: 1, z: 0 }));
 createProps(scene, heightfield);
 const throwFx = createThrowFx(scene);
 const surv = newSurvival();
 const hud = createHud();
 let faintTimer = 0;
+const adminOverlay = createAdminOverlay(scene, heightfield);
+const adminPanel = createAdminPanel();
+let adminOn = false;
 // Ring showing where thrown sand will land.
 const marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.5, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
 marker.renderOrder = 2;
@@ -106,6 +113,14 @@ function frame(now) {
   if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
   if (window.__debug.autoWalk) { inp.moveZ = 1; inp.sprint = true; inp.lookDX = 0.08 * dt; }
   hud.setVisible(playing);
+  if (inp.admin) { adminOn = !adminOn; adminOverlay.setVisible(adminOn); adminPanel.setVisible(adminOn); }
+  if (adminOn) {
+    adminOverlay.update(dt, player.pos);
+    const cell = heightfield.cellAt(player.pos);
+    adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, cell,
+      cellHeight: heightfield.height(cell), cls: classifyCell(heightfield, cell), pile: sand.pile, pileRate: PILE_RATE,
+      carried: sand.carried, water: surv.water, fps: window.__stats.fps });
+  }
   if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
@@ -126,13 +141,13 @@ function frame(now) {
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
     if (inp.throw && sand.carried > 0) {
-      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
+      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
       const { used } = throwSand(sand, target, heightfield);
       if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
     }
     marker.visible = sand.carried > 0;
     if (marker.visible) {
-      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)) + 0.08);
+      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
       marker.quaternion.setFromUnitVectors(_Y, target);
     }
     let hintText = '';

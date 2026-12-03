@@ -62,3 +62,4 @@ export function cellToDir(index, out) {
   const j = Math.floor(r / N), i = r - j * N;
   return faceUVToDir(face, ((i + 0.5) / N) * 2 - 1, ((j + 0.5) / N) * 2 - 1, out);
 }
+
