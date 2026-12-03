@@ -20,6 +20,8 @@ const POSES = {
   relaxed: { fingers: [[0.35, 0.35], [0.4, 0.4], [0.45, 0.45], [0.5, 0.5]], thumb: [0.25, 0.2] },
   pinch: { fingers: [[0.95, 0.75], [1.05, 0.7], [1.4, 1.3], [1.5, 1.35]], thumb: [0.95, 0.35] },
   open: { fingers: [[-0.05, 0], [-0.05, 0], [0, 0], [0.05, 0]], thumb: [-0.1, 0] },
+  // reaching for the pile: fingers just slightly opened and relaxed (not stretched flat)
+  reach: { fingers: [[0.3, 0.3], [0.32, 0.32], [0.38, 0.36], [0.42, 0.4]], thumb: [0.1, 0.15] },
   grip: { fingers: [[0.95, 0.9], [1.0, 0.9], [1.05, 0.95], [1.1, 1.0]], thumb: [0.55, 0.35] },
 };
 
@@ -80,8 +82,8 @@ function buildMug() {
   bottom.position.y = -0.0425;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0035, 4, 12), CLAY);
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.0425;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 4, 8, Math.PI), CLAY);
-  handle.rotation.z = Math.PI / 2; handle.position.x = 0.036; // toward the hand
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0065, 5, 10, Math.PI), CLAY);
+  handle.rotation.z = -Math.PI / 2; handle.position.x = 0.036; // loop bulges outward (+x), toward the hand
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), WATER);
   water.rotation.x = -Math.PI / 2;
   g.add(body, inner, bottom, rim, handle, water);
@@ -176,7 +178,7 @@ export function createHands() {
       if (shown === 'mug') target = POSES.grip;
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
-      if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.open : POSES.pinch;
+      if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
       applyPose(target, Math.min(1, dt * 14));
 
       // rig position: rest + bob + switch drop + throw flick + drink lift
@@ -204,7 +206,7 @@ export function createHands() {
         }
         if (drinkT < 1) {
           const t = drinkT, k = t < 0.3 ? ease(t / 0.3) : t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
-          x = lerp(x, 0.06, k); y = lerp(y, -0.03, k); z = lerp(z, -0.25, k); mugTilt = 1.0 * k;
+          x = lerp(x, 0.1, k); y = lerp(y, -0.05, k); z = lerp(z, -0.33, k); mugTilt = 0.9 * k;
         }
       }
       rig.position.set(x, y, z);
@@ -214,9 +216,14 @@ export function createHands() {
       if (mug.visible) {
         // in the palm (palm side is -y in hand space); kept upright on screen whatever the hand's angle,
         // tilted toward you while drinking
-        mug.position.set(0.02, -0.1, -0.085);
         _q.setFromEuler(_e.set(mugTilt, 0, 0));
         mug.quaternion.copy(rig.quaternion).invert().multiply(_q);
+        // put the mug so its handle sits right in the curled fingers (between the middle joints of the
+        // middle and ring fingers): mug position = grip point − (handle loop centre, turned like the mug)
+        rig.updateMatrixWorld(true);
+        fingers[1].mid.getWorldPosition(_tipA); fingers[2].mid.getWorldPosition(_tipB);
+        const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
+        mug.position.copy(grip).sub(_v.set(0.056, 0.0, 0).applyQuaternion(mug.quaternion));
         const f = mugSips / MUG_SIPS;
         water.visible = f > 0;
         water.position.y = -0.04 + 0.075 * f;
