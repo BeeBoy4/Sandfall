@@ -77,6 +77,7 @@ function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist;
   inv.tool = stats.tool; hands.setTool(stats.tool);
+  hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
 }
 applyStats();
@@ -295,13 +296,14 @@ function frame(now) {
     else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
     else if (surv.water < 25) hintText = 'You need water! Head to the pond';
     hud.update({ surv, hintText });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool });
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool,
+      glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera();
   hourglass.update(dt, sand.pile);
   throwFx.update(dt);
   terrain.update(camera);
-  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }

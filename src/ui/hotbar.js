@@ -11,6 +11,23 @@ const ICONS = {
   tool: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`,
 };
 
+// bare hand (before the work glove) and the bigger things to drink from
+const HAND_BARE = `<svg viewBox="0 0 32 32"><path d="M9 29v-5c-2-2-4-5-4-8 0-1.6 2-1.8 3-.4l2 3V7.5a1.7 1.7 0 0 1 3.4 0V14V5.2a1.7 1.7 0 0 1 3.4 0V14V6a1.7 1.7 0 0 1 3.4 0v8.5V9a1.6 1.6 0 0 1 3.2 0v9c0 4-1.5 6-3 7.5V29z" fill="#e8b98f" stroke="#7a4f30" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.6 26.5h12.2v2.8H8.6z" fill="#4a87b5"/></svg>`;
+const MUG_ICONS = {
+  bigMug: `<svg viewBox="0 0 32 32"><path d="M5 6h17l-1 20a2.4 2.4 0 0 1-2.4 2.2H8.4A2.4 2.4 0 0 1 6 26z" fill="#3d7fc1" stroke="#1d4a78" stroke-width="1.4" stroke-linejoin="round"/><path d="M21.6 10h3a3.8 3.8 0 0 1 0 7.6h-3.4" fill="none" stroke="#1d4a78" stroke-width="1.8"/><ellipse cx="13.5" cy="6" rx="8.5" ry="2" fill="#6cc6ea" stroke="#f2f4f5" stroke-width="1.4"/></svg>`,
+  bottle: `<svg viewBox="0 0 32 32"><path d="M13 3h6v3h-6z" fill="#d9473a"/><path d="M13.5 6h5v3l3 3v15a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V12l3-3z" fill="#e3f5fc" stroke="#4d8aa3" stroke-width="1.3" stroke-linejoin="round"/><path d="M10.6 17h10.8v10a1.6 1.6 0 0 1-1.6 1.6h-7.6a1.6 1.6 0 0 1-1.6-1.6z" fill="#6cc6ea"/><path d="M10.6 14h10.8v4H10.6z" fill="#3d7fc1"/></svg>`,
+  canteen: `<svg viewBox="0 0 32 32"><path d="M14 3h4v4h-4z" fill="#b9c2c8" stroke="#5f6a70" stroke-width="1"/><circle cx="16" cy="18" r="10.5" fill="#7d8a4c" stroke="#4a5428" stroke-width="1.4"/><circle cx="16" cy="18" r="7.5" fill="none" stroke="#9aa767" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M26 15c3 0 3 6 0 6" fill="none" stroke="#6e5232" stroke-width="1.8"/></svg>`,
+};
+// carry counter: what you carry sand in
+const CARRY_ICONS = {
+  one: ICONS_HAND(), both: `<svg viewBox="0 0 32 32"><g transform="translate(-4 2) scale(.8)">${ICONS_HAND_PATH()}</g><g transform="translate(36 2) scale(-.8 .8)">${ICONS_HAND_PATH()}</g></svg>`,
+  pockets: `<svg viewBox="0 0 32 32"><path d="M5 5h22v13c0 6-5 10-11 10S5 24 5 18z" fill="#4f6f8f" stroke="#26394c" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 10h22" stroke="#26394c" stroke-width="1.4" stroke-dasharray="2 1.6"/><path d="M11 14h10" stroke="#e9cf8f" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  pouch: `<svg viewBox="0 0 32 32"><path d="M13 7h6l-1 4c5 2 8 6 8 10 0 5-4 8-10 8S6 26 6 21c0-4 3-8 8-10z" fill="#8a5432" stroke="#4d2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 10.5h8" stroke="#6e5232" stroke-width="2"/><path d="M11 6l2-3M21 6l-2-3" stroke="#6e5232" stroke-width="1.5"/></svg>`,
+  sack: `<svg viewBox="0 0 32 32"><path d="M12 9c-4 4-7 9-7 13 0 4 3 6 11 6s11-2 11-6c0-4-3-9-7-13z" fill="#c9a36a" stroke="#5c4123" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 6l3 3h4l3-3" fill="none" stroke="#5c4123" stroke-width="1.6"/><path d="M12 9h8" stroke="#5c4123" stroke-width="2"/><rect x="17" y="17" width="5" height="5" fill="#a9864f" transform="rotate(12 19 19)"/></svg>`,
+};
+function ICONS_HAND_PATH() { return '<path d="M9 29v-5c-2-2-4-5-4-8 0-1.6 2-1.8 3-.4l2 3V7.5a1.7 1.7 0 0 1 3.4 0V14V5.2a1.7 1.7 0 0 1 3.4 0V14V6a1.7 1.7 0 0 1 3.4 0v8.5V9a1.6 1.6 0 0 1 3.2 0v9c0 4-1.5 6-3 7.5V29z" fill="#d2ae74" stroke="#5c4123" stroke-width="1.6" stroke-linejoin="round"/>'; }
+function ICONS_HAND() { return `<svg viewBox="0 0 32 32">${ICONS_HAND_PATH()}</svg>`; }
+
 // sand tools for slot 3
 const TOOL_ICONS = {
   spoon: `<svg viewBox="0 0 32 32"><path d="M8 26L19 13" stroke="#9aa5ac" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="22.5" cy="9.5" rx="5" ry="6.5" transform="rotate(42 22.5 9.5)" fill="#c9d1d6" stroke="#5f6a70" stroke-width="1.3"/><ellipse cx="22.8" cy="9.2" rx="2.6" ry="3.6" transform="rotate(42 22.8 9.2)" fill="#e9cf8f"/></svg>`,
@@ -29,6 +46,9 @@ export function createHotbar() {
       border: 2px solid rgba(255,255,255,.18); display: grid; place-items: center; transition: transform .12s, border-color .12s; }
     #hotbar .slot svg { width: 36px; height: 36px; }
     #hotbar .slot .icon { display: grid; place-items: center; }
+    #hotbar .carry { align-self: center; display: flex; align-items: center; gap: 4px; margin-right: 6px; padding: 4px 9px 4px 5px;
+      border-radius: 10px; background: rgba(30,45,50,.55); color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px #000; }
+    #hotbar .carry svg { width: 28px; height: 28px; }
     #hotbar .slot.sel { border-color: #ffe08a; transform: translateY(-4px); background: rgba(30,45,50,.72); }
     #hotbar .slot.locked { opacity: .5; }
     #hotbar .key { position: absolute; left: 5px; top: 2px; font-size: 11px; color: rgba(255,255,255,.75); }
@@ -44,11 +64,20 @@ export function createHotbar() {
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.sips');
   const toolSlot = el.querySelector('[data-id="tool"]');
-  let toolShown = null;
+  const handSlot = el.querySelector('[data-id="hands"] .icon'), mugSlot = el.querySelector('[data-id="mug"] .icon');
+  // carry counter, left of the slots: what you carry sand in, and how full it is
+  const carryBox = document.createElement('div');
+  carryBox.className = 'carry'; carryBox.innerHTML = '<span class="icon"></span><span class="n"></span>';
+  el.prepend(carryBox);
+  let toolShown = null, gloveShown = null, mugShown = null, carryShown = null;
   let sips = [...sipBox.querySelectorAll('b')];
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, mugMax = MUG_SIPS, tool = null }) {
+    update({ slot, carried, mugSips, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+      if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
+      if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
+      if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
+      carryBox.querySelector('.n').textContent = `${Math.floor(carried + 1e-6)} / ${carryMax}`;
       if (tool !== toolShown) {
         // padlock until you own a tool, then that tool's picture
         toolShown = tool;

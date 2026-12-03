@@ -222,6 +222,11 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   Wheelbarrow, sand cannon, truck and the big machine come later, paid with money.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
+What you buy shows on you (designer request): bare skin and a shirt sleeve until the work glove; Both hands adds a
+mirrored left hand that carries, scoops and throws with the right; Pockets shows on the carry counter next to the
+hotbar (icon + "5 / 7"); the pouch hangs from the left fist and the sack sits over the left shoulder, both swelling as
+they fill; the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
+cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
 
 ## 8. Build stages (each playable)

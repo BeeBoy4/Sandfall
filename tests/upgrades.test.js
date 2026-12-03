@@ -3,7 +3,7 @@ import { BRANCHES, newUpgrades, statsFor, nextCost, buy, deposit, sanitizeUpgrad
 import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
-  expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
+  expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
     toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS });
 });
 test('every branch gets better each level and costs go up', () => {

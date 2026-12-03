@@ -12,6 +12,17 @@ const CLAY = new THREE.MeshLambertMaterial({ color: '#b8653f', flatShading: true
 const CLAY_IN = new THREE.MeshLambertMaterial({ color: '#7d3f24', flatShading: true, side: THREE.BackSide });
 const WATER = new THREE.MeshLambertMaterial({ color: '#5fb6d9', transparent: true, opacity: 0.9 });
 
+const SKIN = new THREE.MeshLambertMaterial({ color: '#e2b088', flatShading: true });
+const SLEEVE = new THREE.MeshLambertMaterial({ color: '#4a87b5', flatShading: true });
+const ENAMEL = new THREE.MeshLambertMaterial({ color: '#3d7fc1', flatShading: true });
+const ENAMEL_IN = new THREE.MeshLambertMaterial({ color: '#e9eef2', flatShading: true, side: THREE.BackSide });
+const WHITE = new THREE.MeshLambertMaterial({ color: '#f2f4f5', flatShading: true });
+const BOTTLE = new THREE.MeshLambertMaterial({ color: '#cfeefa', transparent: true, opacity: 0.35, depthWrite: false });
+const CAP = new THREE.MeshLambertMaterial({ color: '#d9473a', flatShading: true });
+const CANVAS = new THREE.MeshLambertMaterial({ color: '#7d8a4c', flatShading: true });
+const LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5432', flatShading: true });
+const BURLAP = new THREE.MeshLambertMaterial({ color: '#c8a66e', flatShading: true });
+const ROPE = new THREE.MeshLambertMaterial({ color: '#6e5232', flatShading: true });
 const METAL = new THREE.MeshLambertMaterial({ color: '#b9c2c8', flatShading: true });
 const METAL_IN = new THREE.MeshLambertMaterial({ color: '#8e989f', flatShading: true, side: THREE.BackSide });
 const WOOD = new THREE.MeshLambertMaterial({ color: '#a8743f', flatShading: true });
@@ -37,6 +48,7 @@ const POSES = {
 function capsule(r, len, mat) {
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 2, 6), mat);
   m.rotation.x = Math.PI / 2; // along -z (forward)
+  m.userData.skin = mat === GLOVE; // glove or bare skin (setLook)
   m.position.z = -len / 2;
   return m;
 }
@@ -58,13 +70,14 @@ function buildHand() {
   // palm: a slightly squashed rounded block, knuckle side forward
   const palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.032, 0.09, 2, 1, 2), GLOVE);
   palm.geometry.translate(0, 0, -0.045);
+  palm.userData.skin = true;
   hand.add(palm);
   // seam stitch across the back of the hand
   const seam = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.005), STITCH);
-  seam.position.set(0, 0.017, -0.05); hand.add(seam);
+  seam.position.set(0, 0.017, -0.05); seam.userData.seam = true; hand.add(seam);
   // cuff
   const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.07, 8), GLOVE_DARK);
-  cuff.rotation.x = Math.PI / 2; cuff.scale.set(1, 1, 0.62); cuff.position.z = 0.03; hand.add(cuff);
+  cuff.rotation.x = Math.PI / 2; cuff.scale.set(1, 1, 0.62); cuff.position.z = 0.03; cuff.userData.cuff = true; hand.add(cuff);
   const fingers = [];
   // right hand, palm down: index on the thumb side (-x), pinky outside (+x)
   const specs = [[0.0115, 0.032, 0.028, -0.03], [0.012, 0.035, 0.03, -0.009], [0.0115, 0.033, 0.028, 0.012], [0.01, 0.026, 0.022, 0.032]];
@@ -83,22 +96,73 @@ function buildHand() {
   return { hand, fingers, thumb, thumbRoot };
 }
 
-function buildMug() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.085, 10, 1, true), CLAY);
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.029, 0.083, 10, 1, true), CLAY_IN);
-  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.006, 10), CLAY);
-  bottom.position.y = -0.0425;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0035, 4, 12), CLAY);
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.0425;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.006, 5, 10, Math.PI), CLAY);
-  // loop bulges outward (+x), toward the hand; both ends sunk a little into the wall (no gap) and set high
-  // on the mug like a real one
-  handle.rotation.z = -Math.PI / 2; handle.position.set(0.031, 0.012, 0);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), WATER);
-  water.rotation.x = -Math.PI / 2;
-  g.add(body, inner, bottom, rim, handle, water);
-  return { mug: g, water };
+/** What you drink from. Each is held by a grip point: `offset` is the vector from the object's centre to where the
+ *  fist closes (the handle loop; for the bottle, its side). setFill(0..1) shows how much water is left. */
+function buildMug(kind = 'mug') {
+  const mug = new THREE.Group(), g = new THREE.Group(); mug.add(g);
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  let setFill = () => {}, offset;
+  if (kind === 'mug' || kind === 'bigMug') {
+    // the big mug: same shape, bigger, blue enamel with a white inside and rim
+    const big = kind === 'bigMug', sc = big ? 1.25 : 1;
+    const OUT = big ? ENAMEL : CLAY, IN = big ? ENAMEL_IN : CLAY_IN, RIM = big ? WHITE : CLAY;
+    add(new THREE.CylinderGeometry(0.036, 0.032, 0.085, 10, 1, true), OUT, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.033, 0.029, 0.083, 10, 1, true), IN, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.032, 0.032, 0.006, 10), OUT, 0, -0.0425, 0);
+    add(new THREE.TorusGeometry(0.0345, 0.0035, 4, 12), RIM, 0, 0.0425, 0, Math.PI / 2);
+    // handle: loop bulges outward (+x), toward the hand; both ends sunk a little into the wall (no gap)
+    add(new THREE.TorusGeometry(0.019, 0.006, 5, 10, Math.PI), OUT, 0.031, 0.012, 0, 0, 0, -Math.PI / 2);
+    const water = add(new THREE.CircleGeometry(0.031, 10), WATER, 0, 0, 0, -Math.PI / 2);
+    g.scale.setScalar(sc);
+    offset = new THREE.Vector3(0.043, 0.014, 0).multiplyScalar(sc);
+    setFill = (f) => { water.visible = f > 0; water.position.y = -0.04 + 0.075 * f; const k = 0.88 + 0.12 * f; water.scale.set(k, k, 1); };
+  } else if (kind === 'bottle') {
+    // see-through plastic bottle: you watch the water go down
+    add(new THREE.CylinderGeometry(0.027, 0.027, 0.11, 12), BOTTLE, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.012, 0.027, 0.025, 12), BOTTLE, 0, 0.0675, 0);
+    add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 10), BOTTLE, 0, 0.086, 0);
+    add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.015, 10), CAP, 0, 0.098, 0);
+    add(new THREE.CylinderGeometry(0.0278, 0.0278, 0.032, 12, 1, true), ENAMEL, 0, -0.012, 0);
+    const water = add(new THREE.CylinderGeometry(0.025, 0.025, 1, 12), WATER, 0, 0, 0);
+    water.renderOrder = -1;
+    offset = new THREE.Vector3(0.036, 0.0, 0);
+    setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
+  } else if (kind === 'canteen') {
+    // round flask with a cloth cover, metal rim and cap, and a loop to hold it by
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.032, 16), CANVAS, 0, 0, 0, Math.PI / 2);
+    add(new THREE.TorusGeometry(0.05, 0.0045, 4, 20), METAL, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.01, 0.012, 0.02, 10), METAL, 0, 0.058, 0);
+    add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.013, 10), METAL, 0, 0.072, 0);
+    add(new THREE.TorusGeometry(0.018, 0.0055, 5, 10, Math.PI), ROPE, 0.047, 0.012, 0, 0, 0, -Math.PI / 2);
+    offset = new THREE.Vector3(0.06, 0.014, 0);
+  }
+  return { mug, offset, setFill, kind };
+}
+
+/** Sand pouch (held hanging from the left fist) and sand sack (over the left shoulder). Grip at the origin. */
+function buildBag(kind) {
+  const bag = new THREE.Group(), body = new THREE.Group(); bag.add(body);
+  const add = (grp, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); grp.add(m); return m; };
+  if (kind === 'pouch') {
+    add(bag, new THREE.CylinderGeometry(0.009, 0.016, 0.03, 8), LEATHER, 0, -0.022, 0);
+    add(bag, new THREE.TorusGeometry(0.014, 0.003, 4, 10), ROPE, 0, -0.03, 0, Math.PI / 2);
+    add(body, new THREE.SphereGeometry(0.045, 10, 8), LEATHER, 0, 0, 0).scale.set(1, 1.05, 0.85);
+    add(body, new THREE.SphereGeometry(0.02, 6, 4), SAND, 0, 0.04, 0).scale.set(1, 0.35, 1);
+    body.position.y = -0.075;
+  } else {
+    // a big burlap sack slung over the shoulder: the hand holds its tied neck, the sack goes up and back
+    add(bag, new THREE.CylinderGeometry(0.014, 0.022, 0.06, 8), BURLAP, 0, 0.025, 0.01, -0.5);
+    add(bag, new THREE.TorusGeometry(0.02, 0.005, 4, 10), ROPE, 0, 0.005, 0, Math.PI / 2);
+    const sack = add(body, new THREE.SphereGeometry(0.085, 12, 9), BURLAP, 0, 0, 0);
+    sack.scale.set(0.9, 1.15, 0.85);
+    // a patch so it reads as cloth
+    add(body, new THREE.BoxGeometry(0.035, 0.035, 0.008), new THREE.MeshLambertMaterial({ color: '#a9864f', flatShading: true }), 0.03, 0.015, 0.07, 0, 0.3, 0.2);
+    body.position.set(-0.085, 0.13, 0.08);
+  }
+  return {
+    bag, kind,
+    setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.8 + 0.2 * f, k); },
+  };
 }
 
 /** Sand tools held in the fist. Each is built with the grip at the origin, the handle running forward (-z), up = +y.
@@ -191,8 +255,28 @@ export function createHands() {
     pPos.set([p.x, p.y, p.z], i * 3); pVel.set([v.x, v.y, v.z], i * 3); pLife[i] = 0.9;
   }
 
-  const { mug, water } = buildMug();
-  rig.add(mug);
+  let cup = buildMug('mug');
+  rig.add(cup.mug);
+
+  // left hand: a mirrored copy of the right. With "Both hands" it copies the right hand (sand in both, scoop and
+  // throw together); with the pouch or sack it holds that bag.
+  const leftRig = new THREE.Group(), mirror = new THREE.Group();
+  mirror.scale.x = -1; leftRig.add(mirror); scene.add(leftRig);
+  const L = buildHand();
+  mirror.add(L.hand);
+  leftRig.visible = false;
+  const heapL = new THREE.InstancedMesh(grainGeo, SAND, GRAINS);
+  heapL.frustumCulled = false; leftRig.add(heapL);
+  const curL = JSON.parse(JSON.stringify(POSES.relaxed));
+  let bag = null, carryLook = 'one';
+  function setGlove(on) {
+    for (const h of [hand, L.hand]) h.traverse((m) => {
+      if (m.userData.skin) m.material = on ? GLOVE : SKIN;
+      if (m.userData.cuff) m.material = on ? GLOVE_DARK : SLEEVE;
+      if (m.userData.seam) m.visible = on;
+    });
+  }
+  setGlove(false);
 
   // the current sand tool (null until you make one), and the heap of sand on it
   let tool = null;
@@ -213,16 +297,31 @@ export function createHands() {
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
   const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
 
-  function applyPose(target, k) {
-    for (let f = 0; f < 4; f++) for (let j = 0; j < 2; j++) cur.fingers[f][j] = lerp(cur.fingers[f][j], target.fingers[f][j], k);
-    cur.thumb[0] = lerp(cur.thumb[0], target.thumb[0], k); cur.thumb[1] = lerp(cur.thumb[1], target.thumb[1], k);
-    fingers.forEach((fg, f) => { fg.base.rotation.x = -cur.fingers[f][0]; fg.mid.rotation.x = -cur.fingers[f][1]; });
-    thumbRoot.rotation.x = -cur.thumb[0] * 0.6;
-    thumb.base.rotation.y = -cur.thumb[0] * 0.9; thumb.mid.rotation.x = -cur.thumb[1];
+  function applyPoseTo(h, st, target, k) {
+    for (let f = 0; f < 4; f++) for (let j = 0; j < 2; j++) st.fingers[f][j] = lerp(st.fingers[f][j], target.fingers[f][j], k);
+    st.thumb[0] = lerp(st.thumb[0], target.thumb[0], k); st.thumb[1] = lerp(st.thumb[1], target.thumb[1], k);
+    h.fingers.forEach((fg, f) => { fg.base.rotation.x = -st.fingers[f][0]; fg.mid.rotation.x = -st.fingers[f][1]; });
+    h.thumbRoot.rotation.x = -st.thumb[0] * 0.6;
+    h.thumb.base.rotation.y = -st.thumb[0] * 0.9; h.thumb.mid.rotation.x = -st.thumb[1];
   }
+  const R = { fingers, thumb, thumbRoot };
+  const applyPose = (target, k) => applyPoseTo(R, cur, target, k);
 
   return {
     scene, camera,
+    /** What your upgrades look like: glove on or bare hands, carry ('one'|'both'|'pockets'|'pouch'|'sack'),
+     *  mug ('mug'|'bigMug'|'bottle'|'canteen'). */
+    setLook({ glove = false, carry = 'one', mug: mugKind = 'mug' }) {
+      setGlove(glove);
+      carryLook = carry;
+      const bagKind = carry === 'pouch' || carry === 'sack' ? carry : null;
+      if ((bag?.kind || null) !== bagKind) {
+        if (bag) scene.remove(bag.bag);
+        bag = bagKind ? buildBag(bagKind) : null;
+        if (bag) scene.add(bag.bag);
+      }
+      if (cup.kind !== mugKind) { rig.remove(cup.mug); cup = buildMug(mugKind); rig.add(cup.mug); }
+    },
     /** Which sand tool you own ('spoon' | 'toyShovel' | 'shovel' | 'bucket' | null). */
     setTool(kind) {
       if ((tool?.kind || null) === kind) return;
@@ -239,7 +338,7 @@ export function createHands() {
     /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -343,6 +442,7 @@ export function createHands() {
         }
       }
       // mug placement in the hand's grip
+      const mug = cup.mug;
       mug.visible = shown === 'mug';
       if (mug.visible) {
         // in the palm (palm side is -y in hand space); kept upright on screen whatever the hand's angle,
@@ -355,11 +455,8 @@ export function createHands() {
         // grip point: inside the curl of the middle finger (between its middle joint and fingertip)
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
-        mug.position.copy(grip).sub(_v.set(0.043, 0.014, 0).applyQuaternion(mug.quaternion));
-        const f = Math.min(1, mugSips / (mugMax || MUG_SIPS));
-        water.visible = f > 0;
-        water.position.y = -0.04 + 0.075 * f;
-        const s = 0.88 + 0.12 * f; water.scale.set(s, s, 1);
+        mug.position.copy(grip).sub(_v.copy(cup.offset).applyQuaternion(mug.quaternion));
+        cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)));
       }
 
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)
@@ -391,6 +488,45 @@ export function createHands() {
         _v.copy(centre); rig.localToWorld(_v);
         for (let k = 0; k < 24; k++) emit(_v, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
       }
+      // --- left hand ---
+      const pairHands = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands';
+      leftRig.visible = pairHands || !!bag;
+      heapL.visible = false;
+      if (bag) bag.bag.visible = true;
+      if (pairHands) {
+        // mirror image of the right hand, doing the same thing
+        leftRig.position.set(-x, y, z); leftRig.rotation.set(rx, -ry, -rz);
+        applyPoseTo(L, curL, target, Math.min(1, dt * 14));
+        leftRig.updateMatrixWorld(true);
+        L.thumb.tip.getWorldPosition(_tipA); L.fingers[0].tip.getWorldPosition(_tipB);
+        const cL = _tipA.add(_tipB).multiplyScalar(0.5);
+        if (pinchHeap) {
+          const n = Math.min(GRAINS, Math.round(26 + 17 * carried / 2));
+          heapL.count = n; heapL.visible = true;
+          const local = leftRig.worldToLocal(cL.clone());
+          for (let i = 0; i < n; i++) {
+            _v.copy(heapOffsets[i]).multiplyScalar(0.85).add(local);
+            heapL.setMatrixAt(i, _m.makeTranslation(_v.x, _v.y, _v.z));
+          }
+          heapL.instanceMatrix.needsUpdate = true;
+        }
+        if (shown === 'hands' && throwT >= 0.35 && throwT - dt / 0.38 < 0.35) {
+          for (let k = 0; k < 18; k++) emit(cL, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
+        }
+      } else if (bag) {
+        // left fist holding the pouch (hanging) or the sack's neck (sack over the shoulder)
+        const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
+        leftRig.position.set(sack ? -0.17 : -0.19, (sack ? -0.17 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
+        leftRig.rotation.set(0.95, 0.1, 1.4);
+        applyPoseTo(L, curL, POSES.grip, Math.min(1, dt * 14));
+        leftRig.updateMatrixWorld(true);
+        L.fingers[1].mid.getWorldPosition(_tipA); L.fingers[1].tip.getWorldPosition(_tipB);
+        bag.bag.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
+        bag.bag.rotation.set(sack ? 0.15 : 0.25, sack ? 0.5 : 0, 0);
+        bag.setFill(Math.min(1, carried / Math.max(1, carryMax)));
+      }
+      if (bag && !leftRig.visible) bag.bag.visible = false;
+
       // particles: fall under gravity in camera space, fade by dropping off-screen
       for (let i = 0; i < PMAX; i++) {
         if (pLife[i] <= 0) { pPos[i * 3 + 1] = -10; continue; }
