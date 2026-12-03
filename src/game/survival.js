@@ -39,9 +39,9 @@ export function drink(surv) {
 
 export function nearPond(playerPos) { return groundDistance(playerPos, POND_DIR) <= POND_RADIUS + INTERACT_RANGE; }
 
-export function usePond(surv, playerPos) {
+export function usePond(surv, playerPos, mugSips = MUG_SIPS) {
   if (!nearPond(playerPos)) return surv;
-  surv.mugSips = MUG_SIPS;
+  surv.mugSips = mugSips;
   surv.water = WATER_MAX;
   return surv;
 }

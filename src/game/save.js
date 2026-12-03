@@ -2,11 +2,12 @@
 // v1 saves (640-cell faces) are converted: each old cell becomes its k×k smaller cells.
 import * as THREE from 'three';
 import { SAVE_KEY, GRID_N } from '../config.js';
+import { sanitizeUpgrades } from './upgrades.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv }) {
+export function serialize({ heightfield, player, sand, surv, upgrades }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -20,10 +21,11 @@ export function serialize({ heightfield, player, sand, surv }) {
     player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch },
     sand: { pile: sand.pile, carried: sand.carried },
     surv: { water: surv.water, mugSips: surv.mugSips },
+    upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -55,6 +57,7 @@ export function deserialize(str, heightfield) {
     player: { pos, forward: forward.normalize(), pitch: p.pitch },
     sand: { pile: s.pile, carried: s.carried },
     surv: { water: w.water, mugSips: w.mugSips, passedOut: false },
+    upgrades: sanitizeUpgrades(d.upgrades), // older saves have none: start without upgrades
   };
 }
 

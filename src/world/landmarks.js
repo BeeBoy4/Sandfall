@@ -10,6 +10,9 @@ export function dirFromPole(metres, phi = 0) {
 
 export const HOURGLASS_DIR = new THREE.Vector3(0, 1, 0);
 export const POND_DIR = dirFromPole(POND_OFFSET, Math.PI * 0.75);
+/** The workbench: a little ahead and to the left of where you wake up, clear of palms and the pond. */
+export const WORKBENCH_SPOT = [15, 0.4];
+export const WORKBENCH_DIR = dirFromPole(...WORKBENCH_SPOT);
 
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {

@@ -204,7 +204,20 @@ cost sand instead.)
   Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
 
 ### 7.13 Saving
-Auto-save to the browser regularly; continue from the main menu.
+Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too.
+
+### 7.14 Workbench and skill tree (part 5, designer request)
+A workbench stands on the home island, 15 m from the hourglass, a little left of where you wake up. Walk up
+and press E: the sand in your hand goes into the bench (the "bank") and the skill tree opens. You pay for
+upgrades with banked sand for now; money from the steam loop (7.5) replaces this later.
+While the screen is open you don't move or get thirsty, but the hourglass keeps dripping.
+Five branches, each a ladder (first step cheap, then steadily more expensive):
+- **Hourglass crack:** sand per minute 8 → 15 → 27 → 45 → 72 → 120 (costs 4, 12, 30, 70, 150)
+- **Carry:** 2 → 4 → 7 → 12 → 20 sand (3, 10, 25, 60)
+- **Throw:** 1 / 2 / 3 / 5 sand per throw, with a wider landing ring (6, 20, 50)
+- **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
+- **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
+All numbers live in `src/game/upgrades.js`.
 
 ## 8. Build stages (each playable)
 

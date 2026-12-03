@@ -90,3 +90,18 @@ test('new saves record the grid size', () => {
   const g = { heightfield: h, player: spawnState(h), sand: { pile: 1, carried: 0 }, surv: { water: 1, mugSips: 0 } };
   expect(JSON.parse(serialize(g)).v).toBe(2);
 });
+
+import { newUpgrades as _newUp } from '../src/game/upgrades.js';
+test('upgrades (levels and banked sand) survive save and load; old saves get none', async () => {
+  const { serialize, deserialize } = await import('../src/game/save.js');
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const THREE = await import('three');
+  const hf = new Heightfield();
+  const player = { pos: new THREE.Vector3(0, 1, 0), forward: new THREE.Vector3(0, 0, 1), pitch: 0 };
+  const upgrades = _newUp(); upgrades.bank = 7; upgrades.levels.boots = 2; upgrades.levels.crack = 1;
+  const str = serialize({ heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { water: 50, mugSips: 3 }, upgrades });
+  const l = deserialize(str, new Heightfield());
+  expect(l.upgrades.bank).toBe(7); expect(l.upgrades.levels.boots).toBe(2); expect(l.upgrades.levels.crack).toBe(1);
+  const old = JSON.parse(str); delete old.upgrades;
+  expect(deserialize(JSON.stringify(old), new Heightfield()).upgrades).toEqual(_newUp());
+});

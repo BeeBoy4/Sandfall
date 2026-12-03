@@ -1,0 +1,81 @@
+import { test, expect } from 'vitest';
+import { BRANCHES, newUpgrades, statsFor, nextCost, buy, deposit, sanitizeUpgrades } from '../src/game/upgrades.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS } from '../src/config.js';
+
+test('starting stats are the slow-start config values', () => {
+  expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, throwAmount: THROW_AMOUNT, throwRadius: THROW_RADIUS, wadeDist: WADE_DIST, mugSips: MUG_SIPS });
+});
+test('every branch gets better each level and costs go up', () => {
+  for (const b of BRANCHES) {
+    expect(b.costs.length).toBe(b.levels.length - 1);
+    for (let i = 1; i < b.costs.length; i++) expect(b.costs[i]).toBeGreaterThan(b.costs[i - 1]);
+    const key = Object.keys(b.levels[0]).find((k) => k !== 'name' && k !== 'throwRadius');
+    for (let i = 1; i < b.levels.length; i++) expect(b.levels[i][key]).toBeGreaterThan(b.levels[i - 1][key]);
+  }
+});
+test('the first upgrade of every branch is cheap (a few minutes of sand)', () => {
+  for (const b of BRANCHES) expect(b.costs[0]).toBeLessThanOrEqual(6);
+});
+test('deposit moves the sand in your hand into the bank', () => {
+  const up = newUpgrades(), sand = { pile: 0, carried: 2 };
+  expect(deposit(up, sand)).toBe(2);
+  expect(up.bank).toBe(2); expect(sand.carried).toBe(0);
+});
+test('buy: needs enough banked sand, pays, raises the level and the stat', () => {
+  const up = newUpgrades();
+  up.bank = 3;
+  expect(buy(up, 'crack')).toEqual({ ok: false, reason: 'poor' });
+  expect(up.levels.crack).toBe(0); expect(up.bank).toBe(3);
+  up.bank = 5;
+  expect(buy(up, 'crack')).toEqual({ ok: true });
+  expect(up.levels.crack).toBe(1); expect(up.bank).toBe(1);
+  expect(statsFor(up).pileRate).toBeGreaterThan(PILE_RATE);
+});
+test('buy stops at the last level', () => {
+  const up = newUpgrades(); up.bank = 1e6;
+  const b = BRANCHES.find((x) => x.id === 'boots');
+  for (let i = 0; i < b.costs.length; i++) expect(buy(up, 'boots').ok).toBe(true);
+  expect(nextCost(up, 'boots')).toBe(null);
+  expect(buy(up, 'boots')).toEqual({ ok: false, reason: 'max' });
+});
+test('sanitizeUpgrades repairs bad data', () => {
+  expect(sanitizeUpgrades(undefined)).toEqual(newUpgrades());
+  const up = sanitizeUpgrades({ bank: -5, levels: { crack: 99, carry: 2, nope: 3, mug: 'x' } });
+  expect(up.bank).toBe(0);
+  expect(up.levels.crack).toBe(BRANCHES[0].levels.length - 1);
+  expect(up.levels.carry).toBe(2); expect(up.levels.mug).toBe(0); expect(up.levels.nope).toBeUndefined();
+});
+
+// --- the game uses the upgraded numbers ---
+import * as THREE from 'three';
+import { tickPile, scoop, throwSand } from '../src/game/sand.js';
+import { usePond, newSurvival } from '../src/game/survival.js';
+import { POND_DIR } from '../src/world/landmarks.js';
+import { Heightfield } from '../src/world/heightfield.js';
+
+test('pile, carry, throw and mug follow the upgrade stats', () => {
+  const s = tickPile({ pile: 0, carried: 0 }, 10, 1);
+  expect(s.pile).toBeCloseTo(10);
+  scoop(s, new THREE.Vector3(0, 1, 0), 7);
+  expect(s.carried).toBe(7);
+  const hf = { addSand: (dir, amt, r) => { hf.r = r; return amt; } };
+  const r = throwSand(s, new THREE.Vector3(0, 1, 0), hf, 3, 1.7);
+  expect(r.used).toBe(3); expect(hf.r).toBe(1.7); expect(s.carried).toBe(4);
+  const w = newSurvival(); w.mugSips = 0;
+  usePond(w, POND_DIR, 6);
+  expect(w.mugSips).toBe(6);
+});
+test('boots: a wider wade distance lets you stand further out', () => {
+  const hf = new Heightfield();
+  // walk out from the island along a meridian until the ground is ~0.3 m under water
+  let m = 20, p;
+  for (; m < 200; m += 0.05) { p = dirFromPoleT(m); if (hf.groundHeight(p) < -0.3) break; }
+  // find a spot 1.5 m past the last dry point
+  let dry = m; while (hf.groundHeight(dirFromPoleT(dry)) < 0) dry -= 0.02;
+  const spot = dirFromPoleT(dry + 1.5);
+  if (hf.groundHeight(spot) < -0.6) return; // coast too steep here to test wading depth
+  hf.wadeDist = 0.6; expect(hf.walkable(spot)).toBe(false);
+  hf.wadeDist = 2; expect(hf.walkable(spot)).toBe(true);
+});
+import { dirFromPole } from '../src/world/landmarks.js';
+const dirFromPoleT = (m) => dirFromPole(m, 0);

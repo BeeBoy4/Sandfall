@@ -9,7 +9,7 @@ import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourgl
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
-import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX, THROW_RADIUS } from './config.js';
+import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
@@ -18,8 +18,11 @@ import { newInventory, selectSlot, cycleSlot, held, actionBlock } from './game/i
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint } from './game/admin.js';
-import { PILE_RATE } from './config.js';
 import { createMenu } from './ui/menu.js';
+import { createWorkbench } from './render/workbench.js';
+import { createSkillTree } from './ui/skillTree.js';
+import { newUpgrades, statsFor, buy, deposit } from './game/upgrades.js';
+import { WORKBENCH_DIR, groundDistance } from './world/landmarks.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
@@ -65,11 +68,41 @@ marker.renderOrder = 2;
 scene.add(marker);
 const _Y = new THREE.Vector3(0, 0, 1);
 
+// --- workbench and upgrades ---
+const BENCH_RANGE = 2.6; // metres from the bench's centre where E opens it
+const upgrades = newUpgrades();
+let stats = statsFor(upgrades);
+/** Recompute the upgraded numbers and push them to the parts of the game that use them. */
+function applyStats() {
+  stats = statsFor(upgrades);
+  heightfield.wadeDist = stats.wadeDist;
+  marker.scale.setScalar(stats.throwRadius / THROW_RADIUS);
+}
+applyStats();
+const workbench = createWorkbench(scene, heightfield);
+let benchOpen = false;
+const skillTree = createSkillTree({
+  onBuy(id) {
+    const r = buy(upgrades, id);
+    if (r.ok) { applyStats(); save(); }
+    skillTree.result(r, id);
+  },
+  onClose: () => closeBench(),
+});
+function openBench() {
+  const n = deposit(upgrades, sand);
+  benchOpen = true; skillTree.show(upgrades, n);
+  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
+}
+function closeBench() {
+  benchOpen = false; skillTree.hide(); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
+}
+
 // --- menu, pause, saving ---
 const params = new URLSearchParams(location.search);
 let playing = params.has('autoplay'); // test scripts skip the menu
 let resetting = false, saveTimer = 0;
-const game = { heightfield, player, sand, surv };
+const game = { heightfield, player, sand, surv, upgrades };
 if (params.has('debugFill')) {
   // Performance test: turn a wide ring of sea around the island into land.
   resetting = true; // never save this debug world
@@ -86,8 +119,10 @@ let gameStarted = playing;
 const save = () => { if (gameStarted && !resetting) saveGame(game); };
 function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
-  Object.assign(sand, l.sand); Object.assign(surv, l.surv);
-  sand.carried = Math.min(sand.carried, CARRY_MAX); // older saves allowed more
+  Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
+  applyStats();
+  sand.carried = Math.min(sand.carried, stats.carryMax); // older saves allowed more
+  surv.mugSips = Math.min(surv.mugSips, stats.mugSips);
 }
 const menu = createMenu({
   hasSave,
@@ -114,12 +149,13 @@ function pause() {
   playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show();
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor for the menu
 }
-input.onLockChange((locked) => { if (!locked && playing) pause(); });
+input.onLockChange((locked) => { if (!locked && playing && !benchOpen) pause(); });
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
 // so the game runs with the keyboard and asks for a click to look around.
 // (Ignore an Esc right after pausing: some browsers also deliver the Esc that released the mouse.)
 input.onEscape(() => {
   if (performance.now() - pausedAt < 400) return;
+  if (benchOpen) { closeBench(); return; }
   if (menu.paused) start(); else if (playing) pause();
 });
 if (playing) menu.hide();
@@ -127,7 +163,7 @@ canvas.addEventListener('click', () => { if (!input.locked && playing) input.req
 addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 const _view = new THREE.Vector3();
-window.__debug = { player, heightfield, sand, surv, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 function syncCamera() {
   const c = cameraFromPlayer(player);
@@ -172,22 +208,31 @@ function frame(now) {
     adminOverlay.update(dt, player.pos);
     const cell = heightfield.cellAt(player.pos);
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, cell,
-      cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: PILE_RATE,
+      cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
       carried: sand.carried, water: surv.water, fps: window.__stats.fps });
   }
   hotbar.setVisible(playing);
+  workbench.update(upgrades.bank);
   if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderAll(false); requestAnimationFrame(frame); return; }
+  if (benchOpen) {
+    // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
+    tickPile(sand, dt, stats.pileRate);
+    if (inp.interact) closeBench();
+    hourglass.update(dt, sand.pile); terrain.update(camera); renderAll(false);
+    requestAnimationFrame(frame); return;
+  }
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
-  tickPile(sand, dt);
+  tickPile(sand, dt, stats.pileRate);
   if (surv.passedOut) {
     // Fade out, then wake up at home.
     hud.setFaint(true);
     faintTimer += dt;
-    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); faintTimer = 0; hud.setFaint(false); }
+    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); surv.mugSips = stats.mugSips; faintTimer = 0; hud.setFaint(false); }
   } else {
     stepPlayer(player, inp, dt, heightfield);
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
+    const nearBench = groundDistance(player.pos, WORKBENCH_DIR) <= BENCH_RANGE;
     // switch what's in hand (1/2/3, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
@@ -195,14 +240,15 @@ function frame(now) {
       hands.setHeld(held(inv));
     }
     if (inp.interact) {
-      if (nearGlass) {
+      if (nearBench) openBench();
+      else if (nearGlass) {
         const b = actionBlock(inv, 'scoop');
         if (b) refuse(b);
-        else { const before = sand.carried; scoop(sand, player.pos); if (sand.carried > before) hands.scoopSand(); }
+        else { const before = sand.carried; scoop(sand, player.pos, stats.carryMax); if (sand.carried > before) hands.scoopSand(); }
       } else if (atPond) {
         const b = actionBlock(inv, 'fillMug');
         if (b) refuse(b);
-        else { usePond(surv, player.pos); hands.scoopWater(); }
+        else { usePond(surv, player.pos, stats.mugSips); hands.scoopWater(); }
       }
     }
     const ctx = survivalContext(player.pos, heightfield);
@@ -217,7 +263,7 @@ function frame(now) {
         else { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
       } else if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
-        const { used } = throwSand(sand, target, heightfield);
+        const { used } = throwSand(sand, target, heightfield, stats.throwAmount, stats.throwRadius);
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
@@ -231,20 +277,21 @@ function frame(now) {
     let hintText = '';
     if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
     else if (flashTimer > 0) hintText = flashText;
-    else if (nearGlass && sand.carried < CARRY_MAX && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
-    else if (nearGlass && sand.carried < CARRY_MAX && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
-    else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
+    else if (nearBench) hintText = sand.carried > 0 ? 'E — put your sand in the workbench' : 'E — open the workbench';
+    else if (nearGlass && sand.carried < stats.carryMax && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    else if (nearGlass && sand.carried < stats.carryMax && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
+    else if (atPond && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
     else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
     else if (surv.water < 25) hintText = 'You need water! Head to the pond';
     hud.update({ surv, hintText });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips });
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips });
   }
   syncCamera();
   hourglass.update(dt, sand.pile);
   throwFx.update(dt);
   terrain.update(camera);
-  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }

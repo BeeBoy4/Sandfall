@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
 import { blocked, OBSTACLES } from '../src/world/collision.js';
-import { PALM_SPOTS, HOURGLASS_PILLARS, dirFromPole, groundDistance } from '../src/world/landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, POND_DIR, dirFromPole, groundDistance } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState, stepPlayer } from '../src/player/controller.js';
 import { scoop } from '../src/game/sand.js';
@@ -28,7 +28,14 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length);
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 1); // + workbench
+});
+test('the workbench is solid, on dry land, and clear of palms, pond and spawn', () => {
+  expect(blocked(WORKBENCH_DIR, 0)).toBe(true);
+  expect(hf.groundHeight(WORKBENCH_DIR)).toBeGreaterThan(0);
+  for (const [m, phi] of PALM_SPOTS) expect(groundDistance(WORKBENCH_DIR, dirFromPole(m, phi))).toBeGreaterThan(3);
+  expect(groundDistance(WORKBENCH_DIR, POND_DIR)).toBeGreaterThan(8);
+  expect(groundDistance(WORKBENCH_DIR, dirFromPole(11, 0))).toBeGreaterThan(3);
 });
 test('slides around a palm', () => {
   const [m, phi] = PALM_SPOTS[0];

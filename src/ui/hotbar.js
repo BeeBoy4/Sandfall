@@ -24,7 +24,7 @@ export function createHotbar() {
     #hotbar .slot.locked { opacity: .5; }
     #hotbar .key { position: absolute; left: 5px; top: 2px; font-size: 11px; color: rgba(255,255,255,.75); }
     #hotbar .count { position: absolute; right: 6px; bottom: 3px; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
-    #hotbar .sips { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 3px; }
+    #hotbar .sips { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 2px; }
     #hotbar .sips b { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.25); }
     #hotbar .sips b.full { background: #6cc6ea; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
@@ -33,10 +33,12 @@ export function createHotbar() {
     s.id === 'hands' ? '<span class="count"></span>' : s.id === 'mug' ? `<span class="sips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
-  const count = el.querySelector('.count'), sips = [...el.querySelectorAll('.sips b')];
+  const count = el.querySelector('.count'), sipBox = el.querySelector('.sips');
+  let sips = [...sipBox.querySelectorAll('b')];
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips }) {
+    update({ slot, carried, mugSips, mugMax = MUG_SIPS }) {
+      if (sips.length !== mugMax) { sipBox.innerHTML = '<b></b>'.repeat(mugMax); sips = [...sipBox.querySelectorAll('b')]; }
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);
       count.textContent = carried > 0 ? String(Math.max(1, c)) : '';

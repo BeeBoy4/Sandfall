@@ -47,6 +47,7 @@ export class Heightfield {
     this.heights = new Float32Array(this.seabedArr);
     this.changed = new Set();
     this.listeners = [];
+    this.wadeDist = WADE_DIST; // boots upgrade raises this
   }
   height(i) { return this.heights[i]; }
   seabed(i) { return this.seabedArr[i]; }
@@ -93,7 +94,7 @@ export class Heightfield {
   }
   /** Is there dry ground within `dist` metres of dir? Checked on two rings of points around it, measured from the
    *  real (sloped) shoreline, so the wading zone hugs the shore smoothly. */
-  nearLand(dir, dist = WADE_DIST) {
+  nearLand(dir, dist = this.wadeDist) {
     const l = Math.hypot(dir.x, dir.y, dir.z), n = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
     const ref = Math.abs(n.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
     let t1 = { x: ref.y * n.z - ref.z * n.y, y: ref.z * n.x - ref.x * n.z, z: ref.x * n.y - ref.y * n.x };
@@ -107,7 +108,7 @@ export class Heightfield {
     }
     return false;
   }
-  /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within WADE_DIST metres of land. */
+  /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within wadeDist metres of land (WADE_DIST without boots). */
   walkable(dir) {
     const g = this.groundHeight(dir);
     if (g >= 0) return true;

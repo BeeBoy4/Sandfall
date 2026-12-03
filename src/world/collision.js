@@ -1,7 +1,7 @@
-// Solid things on the island: palm trunks and hourglass pillars. Obstacles with a finite `top` (kind 'ring')
+// Solid things on the island: palm trunks, hourglass pillars and the workbench. Obstacles with a finite `top` (kind 'ring')
 // can be jumped over; none are in use right now.
 import * as THREE from 'three';
-import { PALM_SPOTS, HOURGLASS_PILLARS, dirFromPole, groundDistance } from './landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, dirFromPole, groundDistance } from './landmarks.js';
 
 export const PLAYER_RADIUS = 0.35;
 const POLE = { x: 0, y: 1, z: 0 };
@@ -9,6 +9,7 @@ const POLE = { x: 0, y: 1, z: 0 };
 export const OBSTACLES = [
   ...PALM_SPOTS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.45, top: Infinity })),
   ...HOURGLASS_PILLARS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.6, top: Infinity })),
+  { kind: 'circle', dir: WORKBENCH_DIR, radius: 0.75, top: Infinity },
 ];
 
 /** Is a player standing at dir (feet this high above the ground) inside an obstacle? */

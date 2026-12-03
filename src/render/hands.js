@@ -163,7 +163,7 @@ export function createHands() {
     /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, moving, sprint }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -230,7 +230,7 @@ export function createHands() {
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
         mug.position.copy(grip).sub(_v.set(0.043, 0.014, 0).applyQuaternion(mug.quaternion));
-        const f = mugSips / MUG_SIPS;
+        const f = Math.min(1, mugSips / (mugMax || MUG_SIPS));
         water.visible = f > 0;
         water.position.y = -0.04 + 0.075 * f;
         const s = 0.88 + 0.12 * f; water.scale.set(s, s, 1);

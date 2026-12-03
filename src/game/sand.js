@@ -7,8 +7,8 @@ const POLE = new THREE.Vector3(0, 1, 0);
 
 export function newSandState() { return { pile: PILE_START, carried: 0 }; }
 
-export function tickPile(sand, dt) {
-  sand.pile = Math.min(PILE_MAX, sand.pile + PILE_RATE * dt);
+export function tickPile(sand, dt, rate = PILE_RATE) {
+  sand.pile = Math.min(PILE_MAX, sand.pile + rate * dt);
   return sand;
 }
 
@@ -17,9 +17,9 @@ export function distanceToHourglass(pos) {
   return POLE.angleTo(pos) * R;
 }
 
-export function scoop(sand, playerPos) {
+export function scoop(sand, playerPos, carryMax = CARRY_MAX) {
   if (distanceToHourglass(playerPos) > SCOOP_RANGE) return sand;
-  const take = Math.min(sand.pile, CARRY_MAX - sand.carried);
+  const take = Math.min(sand.pile, carryMax - sand.carried);
   if (take > 0) { sand.pile -= take; sand.carried += take; }
   return sand;
 }
@@ -41,11 +41,11 @@ export function throwTarget(eyePos, viewDir, heightfield) {
   return _p.copy(eyePos).addScaledVector(_h, THROW_RANGE).normalize().clone();
 }
 
-/** Throw up to THROW_AMOUNT at targetDir. Sand that can't land stays in hand. */
-export function throwSand(sand, targetDir, heightfield) {
-  const amount = Math.min(sand.carried, THROW_AMOUNT);
+/** Throw up to `amount` at targetDir, spread over `radius`. Sand that can't land stays in hand. */
+export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, radius = THROW_RADIUS) {
+  amount = Math.min(sand.carried, amount);
   if (amount <= 0) return { sand, used: 0 };
-  const used = Math.min(amount, heightfield.addSand(targetDir, amount, THROW_RADIUS));
+  const used = Math.min(amount, heightfield.addSand(targetDir, amount, radius));
   sand.carried = Math.max(0, sand.carried - used);
   if (sand.carried < 1e-4) sand.carried = 0; // float leftovers from Float32 heights
 
