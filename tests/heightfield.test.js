@@ -132,3 +132,15 @@ test('cornerInfo marks player sand', () => {
   expect(h.cornerInfo(f, r % N, Math.floor(r / N)).playerSand).toBe(true);
   expect(h.cornerInfo(2, N / 2, N / 2).playerSand).toBe(false);
 });
+
+test('groundHeight uses the same two triangles as the terrain mesh (split along corner10–corner01)', () => {
+  const h = new Heightfield();
+  // make the 4 corners around cell (300,300) on face 2 uneven
+  for (let i = 298; i <= 302; i++) for (let j = 298; j <= 302; j++) h.setHeight(cidx(2, i, j), ((i * 7 + j * 13) % 5) / 5 - 0.4);
+  const h00 = h.cornerHeight(2, 300, 300), h10 = h.cornerHeight(2, 301, 300), h01 = h.cornerHeight(2, 300, 301), h11 = h.cornerHeight(2, 301, 301);
+  for (const [fx, fy] of [[0.2, 0.3], [0.5, 0.5], [0.8, 0.7], [0.1, 0.85]]) {
+    const want = fx + fy <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fy : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
+    const d = faceUVToDir(2, ((300 + fx) / N) * 2 - 1, ((300 + fy) / N) * 2 - 1);
+    expect(h.groundHeight(d)).toBeCloseTo(want, 5);
+  }
+});

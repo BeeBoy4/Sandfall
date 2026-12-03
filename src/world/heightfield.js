@@ -75,7 +75,7 @@ export class Heightfield {
     const h = s / cells.length;
     return { h, playerSand: ps && h >= 0 };
   }
-  /** Continuous ground surface: bilinear blend of the 4 grid corners around dir. Same surface the terrain mesh draws. */
+  /** Continuous ground surface through the grid corners — exactly the surface the terrain mesh draws. */
   groundHeight(dir) {
     const { face, u, v } = dirToFaceUV(dir);
     const x = Math.min(GRID_N, Math.max(0, ((u + 1) / 2) * GRID_N));
@@ -84,7 +84,10 @@ export class Heightfield {
     const fx = x - i, fy = y - j;
     const h00 = this.cornerHeight(face, i, j), h10 = this.cornerHeight(face, i + 1, j);
     const h01 = this.cornerHeight(face, i, j + 1), h11 = this.cornerHeight(face, i + 1, j + 1);
-    return (h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy;
+    // Same two triangles the terrain mesh draws (split along corner10–corner01).
+    return fx + fy <= 1
+      ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
+      : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
   }
   /** Where the player can stand: the drawn ground is above the water. */
   standable(dir) { return this.groundHeight(dir) >= 0; }

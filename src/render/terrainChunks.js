@@ -2,22 +2,13 @@
 // and Three.js frustum culling skips chunks outside the view.
 import * as THREE from 'three';
 import { GRID_N, CHUNK_CELLS, PLANET_RADIUS } from '../config.js';
-import { faceUVToDir, dirToCell, cellToDir } from '../world/cubeSphere.js';
+import { faceUVToDir } from '../world/cubeSphere.js';
 import { beyondHorizon, pickLod } from './visibility.js';
 
 const R = PLANET_RADIUS;
 const PER_FACE = GRID_N / CHUNK_CELLS;
 const MAX_BUILDS_PER_FRAME = 12;
 
-/** Four points diagonally around direction d, offset by angle e (handles cube-face seams). */
-function tangentOffsets(d, e) {
-  const ref = Math.abs(d.y) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-  const n = new THREE.Vector3(d.x, d.y, d.z);
-  const t1 = new THREE.Vector3(...ref).cross(n).normalize();
-  const t2 = n.clone().cross(t1);
-  return [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => ({
-    x: d.x + (a * t1.x + b * t2.x) * e, y: d.y + (a * t1.y + b * t2.y) * e, z: d.z + (a * t1.z + b * t2.z) * e }));
-}
 
 const C_GRASS = new THREE.Color('#6cc56a');
 const C_SAND = new THREE.Color('#f1d9a0');
@@ -57,13 +48,14 @@ export class TerrainChunks {
   }
 
   markDirty(idxList) {
-    const seen = new Set();
-    const d = { x: 0, y: 0, z: 0 };
+    // A cell changes the heights of its 4 corners; every chunk with one of those corners as a vertex
+    // is exactly the set of chunks of the cells touching that corner (this also crosses face seams).
+    const seen = new Set(), NN = GRID_N * GRID_N;
     for (const idx of idxList) {
-      seen.add(this.chunkOfCell(idx));
-      // Border vertices sample neighbouring cells, so also mark chunks of cells around this one.
-      cellToDir(idx, d);
-      for (const o of tangentOffsets(d, 1.2 / GRID_N)) seen.add(this.chunkOfCell(dirToCell(o)));
+      const f = Math.floor(idx / NN), r = idx - f * NN, j = Math.floor(r / GRID_N), i = r - j * GRID_N;
+      for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        for (const c of this.hf.cornerCells(f, i + a, j + b)) seen.add(this.chunkOfCell(c));
+      }
     }
     for (const k of seen) { const c = this.chunks[k]; c.dirty[0] = c.dirty[1] = true; }
   }
