@@ -28,5 +28,5 @@ export const SIP_RESTORE = 35;
 export const SPAWN_OFFSET = 11;
 export const INTERACT_RANGE = 3;
 export const AUTOSAVE_SECONDS = 30;
-export const SAVE_KEY = 'sandplanet.save.v1';
+export const SAVE_KEY = 'sandfall.save.v1';
 export const MAX_DT = 0.1;

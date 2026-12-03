@@ -1,4 +1,4 @@
-# Sand Planet
+# Sandfall
 
 A first-person browser game: turn an ocean planet into land, one handful of sand at a time.
 

@@ -14,7 +14,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       #menu ul { text-align: left; margin: 16px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; opacity: .9; }
     </style>
     <div class="card">
-      <h1>Sand Planet</h1>
+      <h1>Sandfall</h1>
       <p class="sub">Turn an ocean world into land.</p>
       <button data-a="resume" hidden>Resume</button>
       <button data-a="continue" hidden>Continue</button>
