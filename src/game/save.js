@@ -8,7 +8,11 @@ const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
 export function serialize({ heightfield, player, sand, surv }) {
   const cells = [];
-  for (const i of heightfield.changedCells()) cells.push([i, Math.round(heightfield.height(i) * 100)]);
+  for (const i of heightfield.changedCells()) {
+    const h = heightfield.height(i);
+    // Never round sea up to land: anything below 0 is stored as at most -1 cm.
+    cells.push([i, h < 0 ? Math.min(-1, Math.round(h * 100)) : Math.round(h * 100)]);
+  }
   return JSON.stringify({
     v: 1,
     cells,

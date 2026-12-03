@@ -45,7 +45,9 @@ export function throwTarget(eyePos, viewDir, heightfield) {
 export function throwSand(sand, targetDir, heightfield) {
   const amount = Math.min(sand.carried, THROW_AMOUNT);
   if (amount <= 0) return { sand, used: 0 };
-  const used = heightfield.addSand(targetDir, amount, THROW_RADIUS);
+  const used = Math.min(amount, heightfield.addSand(targetDir, amount, THROW_RADIUS));
   sand.carried = Math.max(0, sand.carried - used);
+  if (sand.carried < 1e-4) sand.carried = 0; // float leftovers from Float32 heights
+
   return { sand, used };
 }

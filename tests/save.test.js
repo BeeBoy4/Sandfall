@@ -63,3 +63,11 @@ test('storage errors do not throw', () => {
   expect(loadGame(new Heightfield(), undefined)).toBeNull();
   expect(R).toBeGreaterThan(0);
 });
+test('a cell just under the sea stays sea after save/load', () => {
+  const g = makeGame();
+  const i = g.heightfield.cellAt(dirFromPole(200, 1));
+  g.heightfield.setHeight(i, -0.003);
+  const hf2 = new Heightfield();
+  deserialize(serialize(g), hf2);
+  expect(hf2.isLand(i)).toBe(false);
+});

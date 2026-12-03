@@ -75,3 +75,21 @@ test('throwTarget looking at the sky lands at max range', () => {
   expect(up.angleTo(t) * R).toBeLessThanOrEqual(THROW_RANGE + 0.01);
   expect(BEACH_HEIGHT).toBeGreaterThan(0);
 });
+test('tiny float leftovers in the hand snap to zero', () => {
+  // Reviewer's case: open-sea throws until the hand is empty.
+  for (let k = 32; k < 60; k++) {
+    const hf = new Heightfield();
+    const s = { pile: 0, carried: CARRY_MAX };
+    const d = atAngle(0.1 + k * 0.013).normalize();
+    for (let t = 0; t < 4; t++) throwSand(s, d, hf);
+    expect(s.carried === 0 || s.carried >= 1e-4).toBe(true);
+  }
+});
+test('a throw never uses more than was thrown, even at a cube corner', () => {
+  const hf = new Heightfield();
+  const c = new THREE.Vector3(-1, -1, 1).normalize();
+  const s = { pile: 0, carried: THROW_AMOUNT };
+  const { used } = throwSand(s, c, hf);
+  expect(used).toBeLessThanOrEqual(THROW_AMOUNT);
+  expect(s.carried).toBeGreaterThanOrEqual(0);
+});
