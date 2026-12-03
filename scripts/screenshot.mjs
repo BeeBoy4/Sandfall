@@ -16,8 +16,13 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('http://localhost:4173/' + query);
   await page.waitForTimeout(Number(wait));
-  if (actions) { await page.evaluate(readFileSync(actions, 'utf8')); await page.waitForTimeout(1500); }
+  if (actions) {
+    await page.evaluate(readFileSync(actions, 'utf8'));
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !window.__debug?.queue?.length, null, { timeout: 90000 });
+    await page.waitForTimeout(1200);
+  }
   await page.screenshot({ path: out });
-  console.log('stats', JSON.stringify(await page.evaluate(() => window.__stats)));
+  console.log('stats', JSON.stringify(await page.evaluate(() => window.__stats)), 'sand', JSON.stringify(await page.evaluate(() => window.__debug?.sand)));
   if (errors.length) console.log('errors', errors);
 } finally { await browser.close(); server.kill(); }

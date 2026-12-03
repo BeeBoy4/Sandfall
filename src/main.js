@@ -5,6 +5,11 @@ import { createScenery } from './render/scenery.js';
 import { MAX_DT } from './config.js';
 import { spawnState, stepPlayer, cameraFromPlayer } from './player/controller.js';
 import { createInput } from './player/input.js';
+import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourglass } from './game/sand.js';
+import { createHourglass } from './render/hourglass.js';
+import { createProps } from './render/props.js';
+import { createThrowFx } from './render/throwFx.js';
+import { PLANET_RADIUS, SCOOP_RANGE } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -19,7 +24,12 @@ const terrain = new TerrainChunks(scene, heightfield);
 const input = createInput(canvas);
 canvas.addEventListener('click', () => { if (!input.locked) input.requestLock(); });
 const player = spawnState(heightfield);
-window.__debug = { player, heightfield, autoWalk: false };
+const sand = newSandState();
+const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
+createProps(scene, heightfield);
+const throwFx = createThrowFx(scene);
+const _view = new THREE.Vector3();
+window.__debug = { player, heightfield, sand, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 function syncCamera() {
   const c = cameraFromPlayer(player);
@@ -43,9 +53,22 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, MAX_DT);
   last = now;
   const inp = input.sample();
+  if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
   if (window.__debug.autoWalk) { inp.moveZ = 1; inp.lookDX = 0.6 * dt; }
   stepPlayer(player, inp, dt, heightfield);
   syncCamera();
+
+  tickPile(sand, dt);
+  if (inp.interact && distanceToHourglass(player.pos) <= SCOOP_RANGE) scoop(sand, player.pos);
+  if (inp.throw && sand.carried > 0) {
+    _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const target = throwTarget(camera.position, _view, heightfield);
+    const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
+    const { used } = throwSand(sand, target, heightfield);
+    if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
+  }
+  hourglass.update(dt, sand.pile);
+  throwFx.update(dt);
   terrain.update(camera);
   renderer.render(scene, camera);
   fpsAcc += dt; fpsN++;

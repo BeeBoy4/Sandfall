@@ -1,0 +1,77 @@
+import { test, expect } from 'vitest';
+import * as THREE from 'three';
+import { tickPile, scoop, throwTarget, throwSand, newSandState, PILE_START } from '../src/game/sand.js';
+import { Heightfield } from '../src/world/heightfield.js';
+import { PILE_MAX, PILE_RATE, CARRY_MAX, PLANET_RADIUS as R, THROW_AMOUNT, THROW_RANGE, BEACH_HEIGHT } from '../src/config.js';
+
+const atAngle = (a, h = 0) => new THREE.Vector3(0, Math.cos(a), Math.sin(a)).multiplyScalar(R + h);
+
+test('pile grows and caps', () => {
+  const s = newSandState();
+  tickPile(s, 2); expect(s.pile).toBeCloseTo(Math.min(PILE_MAX, PILE_START + 2 * PILE_RATE));
+  tickPile(s, 1000); expect(s.pile).toBe(PILE_MAX);
+});
+test('scoop only near hourglass', () => {
+  const far = { pile: 100, carried: 0 };
+  scoop(far, atAngle(26 / R, 1)); expect(far.carried).toBe(0);
+  const near = { pile: 100, carried: 0 };
+  scoop(near, atAngle(2 / R, 1)); expect(near.carried).toBe(CARRY_MAX); expect(near.pile).toBe(100 - CARRY_MAX);
+  const small = { pile: 5, carried: 20 };
+  scoop(small, atAngle(1 / R, 1)); expect(small.carried).toBe(25); expect(small.pile).toBe(0);
+});
+test('only the hourglass is a sand source', () => {
+  const hf = new Heightfield();
+  for (let k = 0; k < 6; k++) hf.addSand(atAngle(0.1).normalize(), 50, 3);
+  const s = { pile: 100, carried: 0 };
+  scoop(s, atAngle(0.1, 0.5)); // standing on player-made sand
+  scoop(s, atAngle(30 / R, 1)); // island, away from the hourglass
+  expect(s.carried).toBe(0);
+});
+test('throw into shallows raises land', () => {
+  const hf = new Heightfield();
+  const s = { pile: 0, carried: CARRY_MAX };
+  const d = atAngle(0.15).normalize();
+  for (let k = 0; k < 3; k++) throwSand(s, d, hf);
+  expect(hf.isLand(hf.cellAt(d))).toBe(true);
+  expect(s.carried).toBeLessThan(CARRY_MAX);
+});
+test('throw onto capped land keeps sand in hand', () => {
+  const hf = new Heightfield();
+  const d = atAngle(0.15).normalize();
+  hf.addSand(d, 1e6, 6);
+  const s = { pile: 0, carried: 20 };
+  const { used } = throwSand(s, d, hf);
+  expect(used).toBe(0); expect(s.carried).toBe(20);
+});
+test('throw with empty hands does nothing', () => {
+  const hf = new Heightfield();
+  const s = { pile: 0, carried: 0 };
+  expect(throwSand(s, atAngle(0.15).normalize(), hf).used).toBe(0);
+});
+test('throw uses at most THROW_AMOUNT', () => {
+  const hf = new Heightfield();
+  const s = { pile: 0, carried: CARRY_MAX };
+  const { used } = throwSand(s, atAngle(0.3).normalize(), hf);
+  expect(used).toBeCloseTo(THROW_AMOUNT, 3); expect(s.carried).toBeCloseTo(CARRY_MAX - THROW_AMOUNT, 3);
+});
+test('throwTarget hits the sea ahead when looking down', () => {
+  const hf = new Heightfield();
+  const a = 0.06, eye = atAngle(a, 0.3 + 1.7);
+  const fwd = new THREE.Vector3(0, -Math.sin(a), Math.cos(a));
+  const up = eye.clone().normalize();
+  const view = fwd.clone().multiplyScalar(Math.cos(0.3)).addScaledVector(up, -Math.sin(0.3));
+  const t = throwTarget(eye, view, hf);
+  const dist = eye.clone().normalize().angleTo(t) * R;
+  expect(dist).toBeGreaterThan(2); expect(dist).toBeLessThanOrEqual(THROW_RANGE);
+});
+test('throwTarget looking at the sky lands at max range', () => {
+  const hf = new Heightfield();
+  const a = 0.06, eye = atAngle(a, 2);
+  const up = eye.clone().normalize();
+  const fwd = new THREE.Vector3(0, -Math.sin(a), Math.cos(a));
+  const view = fwd.clone().addScaledVector(up, 1).normalize();
+  const t = throwTarget(eye, view, hf);
+  expect(up.angleTo(t) * R).toBeGreaterThan(THROW_RANGE * 0.5);
+  expect(up.angleTo(t) * R).toBeLessThanOrEqual(THROW_RANGE + 0.01);
+  expect(BEACH_HEIGHT).toBeGreaterThan(0);
+});

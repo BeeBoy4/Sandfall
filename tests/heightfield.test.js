@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { Heightfield } from '../src/world/heightfield.js';
-import { cellFace, CELL_COUNT } from '../src/world/cubeSphere.js';
+import { cellFace, CELL_COUNT, cellToDir } from '../src/world/cubeSphere.js';
 import { BEACH_HEIGHT, THROW_AMOUNT, THROW_RADIUS } from '../src/config.js';
 
 const atAngle = (a, phi = 0.3) => ({ x: Math.sin(a) * Math.cos(phi), y: Math.cos(a), z: Math.sin(a) * Math.sin(phi) });
@@ -56,4 +56,18 @@ test('setHeight marks a cell changed', () => {
   h.setHeight(42, h.seabed(42) + 1);
   expect([...h.changedCells()]).toEqual([42]);
   expect(CELL_COUNT).toBeGreaterThan(42);
+});
+test('natural land never accepts sand, even below beach height', () => {
+  const h = new Heightfield();
+  // island edge: natural land between 0 and BEACH_HEIGHT
+  let idx = -1;
+  for (let a = 0.03; a < 0.06 && idx < 0; a += 0.0002) {
+    const d = { x: 0, y: Math.cos(a), z: Math.sin(a) }, i = h.cellAt(d);
+    if (h.seabed(i) >= 0 && h.seabed(i) < BEACH_HEIGHT) idx = i;
+  }
+  expect(idx).toBeGreaterThanOrEqual(0);
+  const before = h.height(idx);
+  
+  h.addSand(cellToDir(idx), 0.01, 0.1);
+  expect(h.height(idx)).toBe(before);
 });

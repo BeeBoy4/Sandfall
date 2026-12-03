@@ -37,6 +37,9 @@ export class Heightfield {
     if (!silent) this.emit([i]);
   }
 
+  /** How much more sand cell i can take: only cells that were originally sea, up to BEACH_HEIGHT. */
+  capacity(i) { return this.seabedArr[i] < 0 ? Math.max(0, BEACH_HEIGHT - this.heights[i]) : 0; }
+
   /** Spread `amount` sand around `dir` within `radius` metres. Returns amount actually used. */
   addSand(dir, amount, radius) {
     if (!(amount > 0)) return 0;
@@ -67,11 +70,11 @@ export class Heightfield {
     const touched = new Set();
     for (let pass = 0; pass < 6 && remaining > 1e-9; pass++) {
       let totalW = 0;
-      for (const [c, w] of weights) if (this.heights[c] < BEACH_HEIGHT) totalW += w;
+      for (const [c, w] of weights) if (this.capacity(c) > 0) totalW += w;
       if (totalW === 0) break;
       const budget = remaining;
       for (const [c, w] of weights) {
-        const cap = BEACH_HEIGHT - this.heights[c];
+        const cap = this.capacity(c);
         if (cap <= 0) continue;
         const give = Math.min(cap, (budget * w) / totalW);
         const before = this.heights[c];
