@@ -1,5 +1,6 @@
-// Title / pause menu. Pointer lock needs a click, so the menu's buttons start or resume play.
-export function createMenu({ hasSave, onContinue, onNew, onResume }) {
+// Main menu (Continue / New game) and pause menu (Resume / Main menu). Pointer lock needs a click,
+// so the menu's buttons start or resume play. hasSave() is asked each time the main menu shows.
+export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu }) {
   const el = document.createElement('div');
   el.id = 'menu';
   el.innerHTML = `
@@ -17,6 +18,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
       <h1>Sandfall</h1>
       <p class="sub">Turn an ocean world into land.</p>
       <button data-a="resume" hidden>Resume</button>
+      <button data-a="main" hidden>Main menu</button>
       <button data-a="continue" hidden>Continue</button>
       <button data-a="new">New game</button>
       <ul>
@@ -29,25 +31,28 @@ export function createMenu({ hasSave, onContinue, onNew, onResume }) {
     </div>`;
   document.body.append(el);
   const btn = (a) => el.querySelector(`[data-a="${a}"]`);
-  let started = false;
-  btn('continue').hidden = !hasSave;
-  btn('new').textContent = hasSave ? 'New game' : 'Start';
+  let started = false; // false = main menu, true = paused in a running game
+  function render() {
+    const save = hasSave();
+    el.querySelector('.sub').textContent = started ? 'Paused' : 'Turn an ocean world into land.';
+    btn('resume').hidden = !started;
+    btn('main').hidden = !started;
+    btn('continue').hidden = started || !save;
+    btn('new').hidden = started;
+    btn('new').textContent = save ? 'New game' : 'Start';
+  }
   btn('continue').onclick = () => { started = true; onContinue(); };
   btn('resume').onclick = () => onResume();
+  btn('main').onclick = () => { onMainMenu(); started = false; render(); };
   btn('new').onclick = () => {
-    if (hasSave && !confirm('Start over? Your saved planet will be lost.')) return;
+    if (hasSave() && !confirm('Start over? Your saved planet will be lost.')) return;
     started = true; onNew();
   };
+  render();
   return {
-    show() {
-      el.style.display = '';
-      el.querySelector('.sub').textContent = started ? 'Paused' : 'Turn an ocean world into land.';
-      btn('resume').hidden = !started;
-      btn('continue').hidden = started || !hasSave;
-      btn('new').hidden = started;
-    },
+    show() { el.style.display = ''; render(); },
     hide() { el.style.display = 'none'; },
-    /** The pause menu (not the title screen) is showing. */
+    /** The pause menu (not the main menu) is showing. */
     get paused() { return started && el.style.display !== 'none'; },
   };
 }

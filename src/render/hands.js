@@ -134,7 +134,7 @@ export function createHands() {
   let shown = 'hands', want = 'hands';
   let switchT = 1; // 0..1: drop down then up
   let throwT = 1, drinkT = 1; // 0..1 animation progress
-  let bobT = 0, trickleT = 0, mugTilt = 0;
+  let bobT = 0, trickleT = 0, mugTilt = 0, scoopT = 1, fillT = 1;
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
   const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -153,6 +153,10 @@ export function createHands() {
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     throwFlick() { throwT = 0; },
     drinkSip() { drinkT = 0; },
+    /** E at the hourglass: reach down with open fingers, pinch, lift. */
+    scoopSand() { scoopT = 0; },
+    /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
+    scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
     update(dt, { carried, mugSips, moving, sprint }) {
       // switch: first half drops out of view, swap, second half comes back
@@ -160,6 +164,10 @@ export function createHands() {
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
       throwT = Math.min(1, throwT + dt / 0.38);
       drinkT = Math.min(1, drinkT + dt / 0.9);
+      scoopT = Math.min(1, scoopT + dt / 0.7);
+      fillT = Math.min(1, fillT + dt / 0.95);
+      // 0 → 1 → 0 bell curve over an animation (holds at the bottom in the middle)
+      const bell = (t, a = 0.35, b = 0.6) => (t < a ? ease(t / a) : t > b ? 1 - ease((t - b) / (1 - b)) : 1);
       bobT += dt * (moving ? (sprint ? 13 : 9) : 1.6);
       const bobAmp = moving ? (sprint ? 0.014 : 0.009) : 0.003;
 
@@ -168,6 +176,7 @@ export function createHands() {
       if (shown === 'mug') target = POSES.grip;
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
+      if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.open : POSES.pinch;
       applyPose(target, Math.min(1, dt * 14));
 
       // rig position: rest + bob + switch drop + throw flick + drink lift
@@ -179,10 +188,20 @@ export function createHands() {
         const fling = t < 0.3 ? -0.3 * ease(t / 0.3) : Math.sin(((t - 0.3) / 0.7) * Math.PI);
         z -= 0.12 * fling; y += 0.05 * fling + 0.02 * wind; rx += 0.6 * fling - 0.3 * wind;
       }
+      if (shown === 'hands' && scoopT < 1) {
+        // reach down and forward to the pile, fingers open; pinch at the bottom; lift back
+        const k = bell(scoopT, 0.35, 0.55);
+        y -= 0.06 * k; z -= 0.06 * k; x -= 0.04 * k; rx -= 0.75 * k;
+      }
       if (shown === 'mug') {
-        // hand wrapped round the mug from the right, fingers pointing forward-left; drinking lifts it to the mouth
-        x = 0.18; y += 0.0; z = -0.39; rx = 0.1; ry = 0.55; rz = -1.35;
+        // mug held by its handle, hand to the right of it; drinking lifts it to the mouth
+        x = 0.19; z = -0.4; rx = 0.1; ry = 0.55; rz = -1.35;
         mugTilt = 0;
+        if (fillT < 1) {
+          // dip into the pond: down and forward, rim tipped away so water runs in
+          const k = bell(fillT, 0.35, 0.65);
+          y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; mugTilt = -0.8 * k;
+        }
         if (drinkT < 1) {
           const t = drinkT, k = t < 0.3 ? ease(t / 0.3) : t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
           x = lerp(x, 0.06, k); y = lerp(y, -0.03, k); z = lerp(z, -0.25, k); mugTilt = 1.0 * k;
@@ -195,7 +214,7 @@ export function createHands() {
       if (mug.visible) {
         // in the palm (palm side is -y in hand space); kept upright on screen whatever the hand's angle,
         // tilted toward you while drinking
-        mug.position.set(0.0, -0.075, -0.065);
+        mug.position.set(0.02, -0.1, -0.085);
         _q.setFromEuler(_e.set(mugTilt, 0, 0));
         mug.quaternion.copy(rig.quaternion).invert().multiply(_q);
         const f = mugSips / MUG_SIPS;
@@ -205,7 +224,7 @@ export function createHands() {
       }
 
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)
-      const pinchHeap = shown === 'hands' && carried > 0 && !(throwT < 1 && throwT >= 0.35);
+      const pinchHeap = shown === 'hands' && carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
       heap.visible = pinchHeap;
       rig.updateMatrixWorld(true);
       thumb.tip.getWorldPosition(_tipA); fingers[0].tip.getWorldPosition(_tipB);

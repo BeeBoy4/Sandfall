@@ -9,8 +9,7 @@ export function createHud() {
     <div class="cross"></div>
     <div class="hint"></div>
     <div class="panel">
-      <div class="row">💧 <div class="bar"><i></i></div></div>
-      <div class="row shade"></div>
+      <div class="row"><svg class="drop" viewBox="0 0 16 20"><path d="M8 1.5C6 5 2.5 8.6 2.5 12.5a5.5 5.5 0 0 0 11 0C13.5 8.6 10 5 8 1.5z" fill="#5cccff" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 12.6a2.5 2.5 0 0 0 1.9 2.6" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg><div class="bar"><i></i></div></div>
     </div>`;
   const faint = document.createElement('div');
   faint.id = 'faint';
@@ -18,15 +17,14 @@ export function createHud() {
   document.body.append(root, faint);
   const $ = (s) => root.querySelector(s);
   const bar = $('.bar'), fill = $('.bar > i');
-  const hint = $('.hint'), shade = $('.shade');
+  const hint = $('.hint');
   return {
     root,
-    update({ surv, sand, hintText, inShade }) {
+    update({ surv, hintText }) {
       const f = surv.water / WATER_MAX;
       fill.style.width = `${(f * 100).toFixed(1)}%`;
       bar.classList.toggle('low', f < 0.25);
       if (hint.textContent !== hintText) hint.textContent = hintText;
-      shade.textContent = inShade ? 'In the shade — not getting thirstier' : '';
     },
     setFaint(on) { faint.classList.toggle('on', on); },
     setVisible(on) { root.style.display = on ? '' : 'none'; },

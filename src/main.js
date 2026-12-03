@@ -90,7 +90,7 @@ function applyLoaded(l) {
   sand.carried = Math.min(sand.carried, CARRY_MAX); // older saves allowed more
 }
 const menu = createMenu({
-  hasSave: hasSave(),
+  hasSave,
   onContinue() {
     const l = loadGame(heightfield);
     if (l) applyLoaded(l);
@@ -106,10 +106,14 @@ const menu = createMenu({
     start();
   },
   onResume: () => start(),
+  onMainMenu: () => save(), // the world stays in memory; Continue reloads it from the save
 });
 let pausedAt = 0;
 function start() { gameStarted = true; menu.hide(); input.requestLock(); playing = true; input.keysWithoutLock = true; }
-function pause() { playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show(); }
+function pause() {
+  playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show();
+  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor for the menu
+}
 input.onLockChange((locked) => { if (!locked && playing) pause(); });
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
 // so the game runs with the keyboard and asks for a click to look around.
@@ -191,8 +195,15 @@ function frame(now) {
       hands.setHeld(held(inv));
     }
     if (inp.interact) {
-      if (nearGlass) { const b = actionBlock(inv, 'scoop'); if (b) refuse(b); else scoop(sand, player.pos); }
-      else if (atPond) { const b = actionBlock(inv, 'fillMug'); if (b) refuse(b); else usePond(surv, player.pos); }
+      if (nearGlass) {
+        const b = actionBlock(inv, 'scoop');
+        if (b) refuse(b);
+        else { const before = sand.carried; scoop(sand, player.pos); if (sand.carried > before) hands.scoopSand(); }
+      } else if (atPond) {
+        const b = actionBlock(inv, 'fillMug');
+        if (b) refuse(b);
+        else { usePond(surv, player.pos); hands.scoopWater(); }
+      }
     }
     const ctx = survivalContext(player.pos, heightfield);
     tickSurvival(surv, ctx, dt);
@@ -226,7 +237,7 @@ function frame(now) {
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
     else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
     else if (surv.water < 25) hintText = 'You need water! Head to the pond';
-    hud.update({ surv, sand, hintText, inShade: ctx.inShade });
+    hud.update({ surv, hintText });
     hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips });
   }
   syncCamera();

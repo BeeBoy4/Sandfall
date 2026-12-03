@@ -28,7 +28,7 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **Click** | Throw sand (hands — the ring shows where it lands) · drink (mug) |
 | **Space** | Jump |
 | **F3** | Admin view: green = walk, blue = wade, yellow = almost land, red = water, plus the numbers |
-| **Esc** | Pause (the game saves) · Esc again to continue |
+| **Esc** | Pause (the game saves) · Esc again to continue · **Main menu** button → Continue / New game |
 
 The game saves automatically every 30 seconds, when you pause, and when you close the tab.
 
