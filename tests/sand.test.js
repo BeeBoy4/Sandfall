@@ -16,8 +16,8 @@ test('scoop only near hourglass', () => {
   scoop(far, atAngle(26 / R, 1)); expect(far.carried).toBe(0);
   const near = { pile: 100, carried: 0 };
   scoop(near, atAngle(2 / R, 1)); expect(near.carried).toBe(CARRY_MAX); expect(near.pile).toBe(100 - CARRY_MAX);
-  const small = { pile: 5, carried: 20 };
-  scoop(small, atAngle(1 / R, 1)); expect(small.carried).toBe(25); expect(small.pile).toBe(0);
+  const small = { pile: 2, carried: CARRY_MAX - 3 };
+  scoop(small, atAngle(1 / R, 1)); expect(small.carried).toBe(CARRY_MAX - 1); expect(small.pile).toBe(0);
 });
 test('only the hourglass is a sand source', () => {
   const hf = new Heightfield();

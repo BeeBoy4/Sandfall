@@ -1,7 +1,7 @@
-// Save format v1: only cells that differ from the natural seabed are stored (height in cm).
+// Save format v2: only cells that differ from the natural seabed are stored (height in cm), plus the grid size.
+// v1 saves (640-cell faces) are converted: each old cell becomes its k×k smaller cells.
 import * as THREE from 'three';
-import { SAVE_KEY } from '../config.js';
-import { CELL_COUNT } from '../world/cubeSphere.js';
+import { SAVE_KEY, GRID_N } from '../config.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
@@ -14,7 +14,8 @@ export function serialize({ heightfield, player, sand, surv }) {
     cells.push([i, h < 0 ? Math.min(-1, Math.round(h * 100)) : Math.round(h * 100)]);
   }
   return JSON.stringify({
-    v: 1,
+    v: 2,
+    grid: GRID_N,
     cells,
     player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch },
     sand: { pile: sand.pile, carried: sand.carried },
@@ -26,9 +27,13 @@ export function serialize({ heightfield, player, sand, surv }) {
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
-  if (!d || d.v !== 1 || !Array.isArray(d.cells)) return null;
+  if (!d || (d.v !== 1 && d.v !== 2) || !Array.isArray(d.cells)) return null;
+  const grid = d.v === 1 ? 640 : d.grid;
+  const k = GRID_N / grid;
+  if (!Number.isInteger(grid) || !Number.isInteger(k) || k < 1) return null;
+  const oldCount = 6 * grid * grid;
   for (const c of d.cells) {
-    if (!Array.isArray(c) || c.length !== 2 || !Number.isInteger(c[0]) || c[0] < 0 || c[0] >= CELL_COUNT || !fin(c[1])) return null;
+    if (!Array.isArray(c) || c.length !== 2 || !Number.isInteger(c[0]) || c[0] < 0 || c[0] >= oldCount || !fin(c[1])) return null;
   }
   const p = d.player, s = d.sand, w = d.surv;
   if (!p || !vec3(p.pos) || !vec3(p.forward) || !fin(p.pitch)) return null;
@@ -37,7 +42,14 @@ export function deserialize(str, heightfield) {
   if (pos.lengthSq() === 0 || forward.lengthSq() === 0) return null;
 
   const touched = [];
-  for (const [i, cm] of d.cells) { heightfield.setHeight(i, cm / 100, true); touched.push(i); }
+  const NN = grid * grid;
+  for (const [idx, cm] of d.cells) {
+    const f = Math.floor(idx / NN), r = idx - f * NN, j = Math.floor(r / grid), i = r - j * grid;
+    for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) {
+      const n = f * GRID_N * GRID_N + (j * k + b) * GRID_N + (i * k + a);
+      heightfield.setHeight(n, cm / 100, true); touched.push(n);
+    }
+  }
   if (touched.length) heightfield.emit(touched);
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch },

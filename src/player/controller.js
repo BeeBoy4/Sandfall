@@ -13,14 +13,16 @@ export function spawnState(heightfield) {
   const a = SPAWN_OFFSET / R;
   const dir = new THREE.Vector3(0, Math.cos(a), Math.sin(a));
   const pos = dir.clone().multiplyScalar(R + Math.max(0, heightfield.groundHeight(dir)));
-  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true };
+  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true, lastSafe: pos.clone() };
 }
 
 /** Move sideways along the surface; keeps the current elevation (vertical is handled after). */
 function tryMove(state, delta, hf, obstacles) {
   const e = state.pos.length() - R;
   _cand.copy(state.pos).add(delta).normalize();
-  if (!hf.standable(_cand)) return false;
+  // On the ground you can only step onto walkable ground (or anywhere, if stuck off it, e.g. an old save).
+  // In the air you can fly over water — landing decides what happens.
+  if (state.grounded && !hf.walkable(_cand) && hf.walkable(state.pos)) return false;
   // Blocked by a solid thing — unless we're already inside one (old save, landing on the ring): then walk out freely.
   if (obstacles.length && blocked(_cand, e - hf.groundHeight(_cand), obstacles)
     && !blocked(state.pos, e - hf.groundHeight(state.pos), obstacles)) return false;
@@ -58,6 +60,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   }
   // Vertical: jump, gravity, landing. Grounded players follow the ground surface.
   if (state.vy === undefined) { state.vy = 0; state.grounded = true; }
+  if (!state.lastSafe) state.lastSafe = state.pos.clone();
   const ground = hf.groundHeight(state.pos);
   let e = state.pos.length() - R;
   if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
@@ -65,9 +68,20 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   else {
     state.vy -= GRAVITY * dt;
     e += state.vy * dt;
-    if (e <= ground) { e = ground; state.vy = 0; state.grounded = true; }
+    const walk = hf.walkable(state.pos);
+    // Over ground you land on it; over deep water you hit the surface (sea level).
+    if (e <= (walk ? ground : 0)) {
+      state.vy = 0; state.grounded = true;
+      if (walk) e = ground;
+      else {
+        // Fell in deep water: back to where you last stood (swimming and damage come later).
+        state.pos.copy(state.lastSafe);
+        e = hf.groundHeight(state.pos);
+      }
+    }
   }
   state.pos.setLength(R + e);
+  if (state.grounded && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
 
   // Keep forward tangent to the new surface (parallel transport).
   _up.copy(state.pos).normalize();

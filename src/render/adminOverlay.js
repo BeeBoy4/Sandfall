@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { GRID_N, PLANET_RADIUS as R, ADMIN_RADIUS } from '../config.js';
 import { faceUVToDir } from '../world/cubeSphere.js';
-import { classifyCell, cellsAround } from '../game/admin.js';
+import { classifyPoint, cellsAround } from '../game/admin.js';
 
-const COLORS = { walk: new THREE.Color('#3ccf6e'), almost: new THREE.Color('#f2c94c'), water: new THREE.Color('#eb5757') };
+const COLORS = { walk: new THREE.Color('#3ccf6e'), wade: new THREE.Color('#4cc3f2'), almost: new THREE.Color('#f2c94c'), water: new THREE.Color('#eb5757') };
 
 export function createAdminOverlay(scene, hf) {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
@@ -15,28 +15,37 @@ export function createAdminOverlay(scene, hf) {
   let timer = 0;
   const d = { x: 0, y: 0, z: 0 };
 
-  function corner(face, i, j, out, k) {
-    faceUVToDir(face, (i / GRID_N) * 2 - 1, (j / GRID_N) * 2 - 1, d);
-    const r = R + Math.max(0, hf.cornerHeight(face, i, j)) + 0.04;
+  // Corner (i, j) of a face in half-cell units: ii, jj in 0..2·GRID_N. Height = the real ground surface there.
+  function point(face, ii, jj, out, k) {
+    faceUVToDir(face, (ii / (2 * GRID_N)) * 2 - 1, (jj / (2 * GRID_N)) * 2 - 1, d);
+    const r = R + Math.max(0, hf.groundHeight(d)) + 0.04;
     out[k] = d.x * r; out[k + 1] = d.y * r; out[k + 2] = d.z * r;
   }
 
+  // Each cell is drawn as 4 quarter-squares, each coloured by what is under its own centre,
+  // so the colours follow the real (sloped) shore instead of whole cells.
   function rebuild(pos) {
     const cells = cellsAround(pos, ADMIN_RADIUS);
-    const p = new Float32Array(cells.length * 18), c = new Float32Array(cells.length * 18);
+    const p = new Float32Array(cells.length * 4 * 18), c = new Float32Array(cells.length * 4 * 18);
     const q = new Float32Array(12);
-    cells.forEach((idx, n) => {
+    let n = 0;
+    for (const idx of cells) {
       const NN = GRID_N * GRID_N, f = Math.floor(idx / NN), r = idx - f * NN, j = Math.floor(r / GRID_N), i = r - j * GRID_N;
-      corner(f, i, j, q, 0); corner(f, i + 1, j, q, 3); corner(f, i + 1, j + 1, q, 6); corner(f, i, j + 1, q, 9);
-      // shrink a little toward the centre so cells read as a grid
-      const cx = (q[0] + q[3] + q[6] + q[9]) / 4, cy = (q[1] + q[4] + q[7] + q[10]) / 4, cz = (q[2] + q[5] + q[8] + q[11]) / 4;
-      for (let k = 0; k < 12; k += 3) { q[k] = cx + (q[k] - cx) * 0.9; q[k + 1] = cy + (q[k + 1] - cy) * 0.9; q[k + 2] = cz + (q[k + 2] - cz) * 0.9; }
-      const order = [0, 3, 6, 0, 6, 9], col = COLORS[classifyCell(hf, idx)];
-      order.forEach((o, m) => {
-        p.set([q[o], q[o + 1], q[o + 2]], n * 18 + m * 3);
-        c.set([col.r, col.g, col.b], n * 18 + m * 3);
-      });
-    });
+      for (let sb = 0; sb < 2; sb++) for (let sa = 0; sa < 2; sa++) {
+        const ii = 2 * i + sa, jj = 2 * j + sb;
+        point(f, ii, jj, q, 0); point(f, ii + 1, jj, q, 3); point(f, ii + 1, jj + 1, q, 6); point(f, ii, jj + 1, q, 9);
+        const cx = (q[0] + q[3] + q[6] + q[9]) / 4, cy = (q[1] + q[4] + q[7] + q[10]) / 4, cz = (q[2] + q[5] + q[8] + q[11]) / 4;
+        // shrink toward the centre so the quarters read as a grid
+        for (let k = 0; k < 12; k += 3) { q[k] = cx + (q[k] - cx) * 0.88; q[k + 1] = cy + (q[k + 1] - cy) * 0.88; q[k + 2] = cz + (q[k + 2] - cz) * 0.88; }
+        faceUVToDir(f, ((ii + 0.5) / (2 * GRID_N)) * 2 - 1, ((jj + 0.5) / (2 * GRID_N)) * 2 - 1, d);
+        const col = COLORS[classifyPoint(hf, d)];
+        for (const o of [0, 3, 6, 0, 6, 9]) {
+          p[n] = q[o]; p[n + 1] = q[o + 1]; p[n + 2] = q[o + 2];
+          c[n] = col.r; c[n + 1] = col.g; c[n + 2] = col.b;
+          n += 3;
+        }
+      }
+    }
     mesh.geometry.dispose();
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));

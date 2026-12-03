@@ -22,3 +22,12 @@ around by itself.
 ## Deferred (recorded for the monster stage)
 Falling into the water is allowed; the player has only a short time to get out before a monster grabs
 them and pulls them under. Add with the night/monster stage (stage 4).
+
+## Playtest 3 changes (2026-12-03)
+
+- **Smaller cells:** GRID_N 640 → 1280 (~1.23 m cells, 4 per old cell); chunks 64 cells. v1 saves convert each old cell to its 2×2 new cells (save v2 stores `grid`).
+- **Corners on land take the highest touching cell** (mean only under water) so 1-cell strips are walkable. Hourglass base ring removed.
+- **Bare-hands sand:** carry 5, throw 1 over a 1.2 m circle (a small bump). Tool/skill upgrades will raise these later. Smaller flying grains and landing ring.
+- **Wading:** `walkable(dir)` = dry ground, or ground ≥ −0.6 m with land within 2 cells. Deeper water is blocked when walking.
+- **Jumping over water:** in the air you can move over any water; landing in non-walkable water puts you back at the last place you stood (until swimming/damage in part 4).
+- **Admin (F3):** colours each quarter-cell by the real surface: green walk, blue wade, yellow almost, red water.

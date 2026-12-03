@@ -2,16 +2,16 @@
 import * as THREE from 'three';
 
 const MAT = new THREE.MeshLambertMaterial({ color: '#f3d58c' });
-const GEO = new THREE.SphereGeometry(0.12, 5, 4);
+const GEO = new THREE.SphereGeometry(0.04, 4, 3);
 
 export function createThrowFx(scene) {
   const flights = [];
   return {
     launch(from, to) {
       const g = new THREE.Group();
-      for (let k = 0; k < 10; k++) {
+      for (let k = 0; k < 14; k++) {
         const m = new THREE.Mesh(GEO, MAT);
-        m.userData.off = new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6);
+        m.userData.off = new THREE.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.25);
         g.add(m);
       }
       scene.add(g);

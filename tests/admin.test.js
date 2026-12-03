@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { classifyCell, cellsAround } from '../src/game/admin.js';
+import { classifyCell, classifyPoint, cellsAround } from '../src/game/admin.js';
 import { Heightfield, CELL_SIZE } from '../src/world/heightfield.js';
 import { cellToDir } from '../src/world/cubeSphere.js';
 import { PLANET_RADIUS as R } from '../src/config.js';
@@ -33,4 +33,13 @@ test('classifyCell covers every cell around a seam and the pole', () => {
   for (const d of [{ x: Math.SQRT1_2, y: 0, z: Math.SQRT1_2 }, at(0), { x: 1, y: 1, z: 1 }]) {
     for (const c of cellsAround(d, 8)) expect(['walk', 'almost', 'water']).toContain(classifyCell(h, c));
   }
+});
+
+test('classifyPoint: shallow water right next to land is wade', () => {
+  const h = new Heightfield();
+  // walk out from the island along phi = 0 until the surface is just under water
+  let a = 0.03; while (h.groundHeight(at(a)) >= 0) a += 0.05 / R;
+  a += 0.3 / R;
+  expect(classifyPoint(h, at(a))).toBe('wade');
+  expect(classifyPoint(h, at(0.5))).toBe('water');
 });

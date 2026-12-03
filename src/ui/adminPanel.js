@@ -23,7 +23,7 @@ export function createAdminPanel() {
         `water    ${f(i.water, 1)}`,
         `fps      ${i.fps}`,
         '',
-        'green = walk   yellow = almost   red = water',
+        'green = walk   blue = wade   yellow = almost   red = water',
       ].join('\n');
     },
   };

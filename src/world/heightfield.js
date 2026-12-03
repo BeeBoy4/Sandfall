@@ -1,7 +1,7 @@
 // Height of every grid cell, relative to sea level. Sand can raise cells up to BEACH_HEIGHT.
 import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
-import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N } from '../config.js';
+import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N, WADE_DEPTH, WADE_CELLS } from '../config.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
 
@@ -92,6 +92,17 @@ export class Heightfield {
       : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fy);
   }
   /** Where the player can stand: the drawn ground is above the water. */
+  /** Any land cell within `cells` cells of dir? */
+  nearLand(dir, cells = WADE_CELLS) {
+    for (const c of cellsInDisc(dir, cells * CELL_SIZE).keys()) if (this.heights[c] >= 0) return true;
+    return false;
+  }
+  /** Where the player can stand: dry ground, or shallow water (≤ WADE_DEPTH) within WADE_CELLS cells of land. */
+  walkable(dir) {
+    const g = this.groundHeight(dir);
+    if (g >= 0) return true;
+    return g >= -WADE_DEPTH && this.nearLand(dir);
+  }
   standable(dir) { return this.groundHeight(dir) >= 0; }
   isPlayerSand(i) { return this.seabedArr[i] < 0 && this.heights[i] >= 0; }
   changedCells() { return this.changed.values(); }

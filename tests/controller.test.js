@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { spawnState, stepPlayer, cameraFromPlayer } from '../src/player/controller.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { angleFromPole } from '../src/world/seabed.js';
-import { WALK_SPEED, PLANET_RADIUS, EYE_HEIGHT, ISLAND_ANGLE } from '../src/config.js';
+import { WALK_SPEED, PLANET_RADIUS, EYE_HEIGHT, ISLAND_ANGLE, WADE_DEPTH, WADE_CELLS, GRID_N } from '../src/config.js';
+import { CELL_SIZE, cellsInDisc } from '../src/world/heightfield.js';
+import { dirFromPole } from '../src/world/landmarks.js';
 
 const hf = new Heightfield();
 const idle = { moveX: 0, moveZ: 0, sprint: false, lookDX: 0, lookDY: 0 };
@@ -26,10 +28,52 @@ test('walking forward on land moves the player', () => {
   expect(s.pos.distanceTo(start)).toBeGreaterThan(WALK_SPEED * 0.9);
   expect(s.pos.distanceTo(start)).toBeLessThan(WALK_SPEED * 1.1);
 });
-test('cannot walk onto water', () => {
+test('cannot walk onto open water (only wade a little)', () => {
   const s = spawnState(hf);
-  run(s, { ...idle, moveZ: 1 }, 20, hf, (p) => expect(hf.groundHeight(p.pos)).toBeGreaterThanOrEqual(0));
+  run(s, { ...idle, moveZ: 1 }, 20, hf, (p) => expect(hf.walkable(p.pos)).toBe(true));
   expect(angleFromPole(s.pos)).toBeLessThan(ISLAND_ANGLE + 0.01);
+});
+test('can wade into shallow water, about 2 cells from land', () => {
+  const s = spawnState(hf);
+  run(s, { ...idle, moveZ: 1 }, 20, hf);
+  // walked past the dry shore into the water...
+  expect(hf.groundHeight(s.pos)).toBeLessThan(0);
+  expect(hf.groundHeight(s.pos)).toBeGreaterThanOrEqual(-WADE_DEPTH);
+  // ...but not further than WADE_CELLS cells (+1 for the sloped shore cell) from dry land
+  let shore = angleFromPole(s.pos);
+  while (hf.groundHeight({ x: 0, y: Math.cos(shore), z: Math.sin(shore) }) < 0) shore -= 0.1 / PLANET_RADIUS;
+  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeLessThan((WADE_CELLS + 1) * CELL_SIZE);
+  expect((angleFromPole(s.pos) - shore) * PLANET_RADIUS).toBeGreaterThan(0.5);
+});
+test('cannot wade into deep water even next to land', () => {
+  const h = new Heightfield();
+  const pond = dirFromPole(24, 0);
+  for (const c of cellsInDisc(pond, 3).keys()) h.setHeight(c, -2);
+  const s = spawnState(h); // 11 m out on phi = 0, facing the pond
+  run(s, { ...idle, moveZ: 1 }, 6, h, undefined, []);
+  expect(h.walkable(s.pos)).toBe(true);
+  expect((angleFromPole(s.pos) * PLANET_RADIUS)).toBeLessThan(23);
+});
+test('jump over a small pond; falling into deep water puts you back', () => {
+  const h = new Heightfield();
+  const pond = dirFromPole(24, 0);
+  for (const c of cellsInDisc(pond, 2.5).keys()) h.setHeight(c, -2);
+  // sprint-jump from just before the pond → lands on the far side
+  const s = spawnState(h);
+  run(s, { ...idle, moveZ: 1 }, 1.3, h, undefined, []); // walk up to the edge (about 19 m)
+  run(s, { ...idle, moveZ: 1, sprint: true, jump: true }, 0.1, h, undefined, []);
+  run(s, { ...idle, moveZ: 1, sprint: true }, 1.2, h, undefined, []);
+  expect((angleFromPole(s.pos) * PLANET_RADIUS)).toBeGreaterThan(27);
+  expect(s.grounded).toBe(true); expect(h.walkable(s.pos)).toBe(true);
+  // a short hop into the middle of the pond → back where you jumped from
+  const t = spawnState(h);
+  run(t, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
+  const before = (angleFromPole(t.pos) * PLANET_RADIUS);
+  run(t, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
+  run(t, { ...idle, moveZ: 1 }, 0.6, h, undefined, []);
+  run(t, idle, 1, h, undefined, []);
+  expect(t.grounded).toBe(true); expect(h.walkable(t.pos)).toBe(true);
+  expect(Math.abs((angleFromPole(t.pos) * PLANET_RADIUS) - before)).toBeLessThan(1);
 });
 test('can walk onto new sand', () => {
   const h = new Heightfield();
@@ -45,7 +89,7 @@ test('walking over the pole keeps a valid frame', () => {
   expect(s.pos.z).toBeLessThan(0); // crossed over the pole
 });
 test('walking across face seams keeps a valid frame', () => {
-  const allLand = { groundHeight: () => 0.2, standable: () => true };
+  const allLand = { groundHeight: () => 0.2, standable: () => true, walkable: () => true };
   const s = spawnState(hf);
   run(s, { ...idle, moveZ: 1, moveX: 0.3, sprint: true }, 120, allLand, validFrame, []);
 });
@@ -94,7 +138,7 @@ test('jumping toward water stops at the shore and lands', () => {
   run(s, { ...idle, moveZ: 1 }, 8);
   run(s, { ...idle, moveZ: 1, jump: true }, 3);
   run(s, idle, 1);
-  expect(hf.standable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
+  expect(hf.walkable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
 });
 test('stepPlayer snaps a resting player onto the surface', () => {
   const s = spawnState(hf);
@@ -114,11 +158,11 @@ test('walks through a sunken cell inside new land', () => {
 
 test('can walk along a one-cell-wide strip of sand', () => {
   const { faceUVToDir } = require_cs;
-  const N = 640, uc = ((320.5) / N) * 2 - 1;
+  const N = GRID_N, uc = ((N / 2 + 0.5) / N) * 2 - 1;
   const h = new Heightfield();
   // column 320 on the +Y face, from inside the island outward (v decreasing = +z)
   const vIsland = -(30 / PLANET_RADIUS) / (Math.PI / 4); // ~30 m from the pole
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 80; k++) {
     const v = vIsland - (k * 2) / N;
     const c = h.cellAt(faceUVToDir(2, uc, v));
     if (h.seabed(c) < 0) h.setHeight(c, 0.5);

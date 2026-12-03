@@ -9,12 +9,12 @@ import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourgl
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
-import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX } from './config.js';
+import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX, THROW_RADIUS } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
-import { classifyCell } from './game/admin.js';
+import { classifyPoint } from './game/admin.js';
 import { PILE_RATE } from './config.js';
 import { createMenu } from './ui/menu.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
@@ -45,7 +45,7 @@ const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
 let adminOn = false;
 // Ring showing where thrown sand will land.
-const marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.5, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+const marker = new THREE.Mesh(new THREE.RingGeometry(THROW_RADIUS * 0.75, THROW_RADIUS, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
 marker.renderOrder = 2;
 scene.add(marker);
 const _Y = new THREE.Vector3(0, 0, 1);
@@ -118,7 +118,7 @@ function frame(now) {
     adminOverlay.update(dt, player.pos);
     const cell = heightfield.cellAt(player.pos);
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, cell,
-      cellHeight: heightfield.height(cell), cls: classifyCell(heightfield, cell), pile: sand.pile, pileRate: PILE_RATE,
+      cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: PILE_RATE,
       carried: sand.carried, water: surv.water, fps: window.__stats.fps });
   }
   if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }

@@ -1,7 +1,7 @@
 // All tuning numbers live here.
 export const PLANET_RADIUS = 1000; // sea-level radius, metres (400 put the horizon on the island edge)
-export const GRID_N = 640; // cells per cube-face edge (~2.45 m cells)
-export const CHUNK_CELLS = 32; // cells per chunk edge
+export const GRID_N = 1280; // cells per cube-face edge (~1.23 m cells)
+export const CHUNK_CELLS = 64; // cells per chunk edge (~79 m)
 export const BEACH_HEIGHT = 0.5; // max height above sea level for thrown sand
 export const LOD_FAR_DISTANCE = 120;
 export const ISLAND_ANGLE = 0.04; // rad from north pole (+Y): 40 m island
@@ -9,9 +9,9 @@ export const RING_ANGLES = [0.70, 1.57, 2.44];
 export const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 6;
 export const SPRINT_SPEED = 10;
-export const CARRY_MAX = 30;
-export const THROW_AMOUNT = 10;
-export const THROW_RADIUS = 3.5; // covers several ~2.45 m cells
+export const CARRY_MAX = 5; // bare hands: a little sand (upgrades raise it later)
+export const THROW_AMOUNT = 1; // one throw = a small bump
+export const THROW_RADIUS = 1.2; // about 1-3 cells
 export const THROW_RANGE = 14;
 export const PILE_RATE = 1;
 export const PILE_MAX = 300;
@@ -33,3 +33,5 @@ export const MAX_DT = 0.1;
 export const JUMP_SPEED = 4.2; // m/s → ~0.9 m jump
 export const GRAVITY = 10;
 export const ADMIN_RADIUS = 20;
+export const WADE_DEPTH = 0.6; // you can wade into water this shallow...
+export const WADE_CELLS = 2; // ...up to this many cells from land

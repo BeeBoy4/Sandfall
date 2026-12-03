@@ -71,3 +71,22 @@ test('a cell just under the sea stays sea after save/load', () => {
   deserialize(serialize(g), hf2);
   expect(hf2.isLand(i)).toBe(false);
 });
+
+test('an old save (bigger cells) is converted: each old cell becomes its small cells', async () => {
+  const { GRID_N } = await import('../src/config.js');
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const old = 640, k = GRID_N / old, f = 2, i = 100, j = 200;
+  const str = JSON.stringify({ v: 1, cells: [[f * old * old + j * old + i, 40]],
+    player: { pos: [0, 1001, 0], forward: [0, 0, 1], pitch: 0 }, sand: { pile: 10, carried: 2 }, surv: { water: 50, mugSips: 1 } });
+  const h = new Heightfield();
+  expect(deserialize(str, h)).not.toBeNull();
+  for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) {
+    expect(h.height(f * GRID_N * GRID_N + (j * k + b) * GRID_N + (i * k + a))).toBeCloseTo(0.4, 5);
+  }
+  expect(h.height(f * GRID_N * GRID_N + (j * k + k) * GRID_N + (i * k))).not.toBeCloseTo(0.4, 5);
+});
+test('new saves record the grid size', () => {
+  const h = new Heightfield();
+  const g = { heightfield: h, player: spawnState(h), sand: { pile: 1, carried: 0 }, surv: { water: 1, mugSips: 0 } };
+  expect(JSON.parse(serialize(g)).v).toBe(2);
+});
