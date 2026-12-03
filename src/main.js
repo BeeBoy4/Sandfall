@@ -216,12 +216,12 @@ function frame(now) {
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
-  if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderAll(false); requestAnimationFrame(frame); return; }
+  if (!playing) { hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false); requestAnimationFrame(frame); return; }
   if (benchOpen) {
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
     if (inp.interact) closeBench();
-    hourglass.update(dt, sand.pile); terrain.update(camera); renderAll(false);
+    hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     requestAnimationFrame(frame); return;
   }
   saveTimer += dt;
@@ -300,7 +300,7 @@ function frame(now) {
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera();
-  hourglass.update(dt, sand.pile);
+  hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   terrain.update(camera);
   hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });

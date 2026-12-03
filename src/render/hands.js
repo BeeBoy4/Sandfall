@@ -125,7 +125,8 @@ function buildMug(kind = 'mug') {
     add(new THREE.CylinderGeometry(0.0278, 0.0278, 0.032, 12, 1, true), ENAMEL, 0, -0.012, 0);
     const water = add(new THREE.CylinderGeometry(0.025, 0.025, 1, 12), WATER, 0, 0, 0);
     water.renderOrder = -1;
-    offset = new THREE.Vector3(0.036, 0.0, 0);
+    // held by the neck (a fist fits round it like round the mug handle), the bottle hanging below the hand
+    offset = new THREE.Vector3(0, 0.08, 0);
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
     // round flask with a cloth cover, metal rim and cap, and a loop to hold it by
@@ -159,6 +160,7 @@ function buildBag(kind) {
     add(body, new THREE.BoxGeometry(0.035, 0.035, 0.008), new THREE.MeshLambertMaterial({ color: '#a9864f', flatShading: true }), 0.03, 0.015, 0.07, 0, 0.3, 0.2);
     body.position.set(-0.085, 0.13, 0.08);
   }
+  if (kind === 'sack') bag.scale.setScalar(0.75); // smaller, so it doesn't fill the screen
   return {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.8 + 0.2 * f, k); },
@@ -516,7 +518,7 @@ export function createHands() {
       } else if (bag) {
         // left fist holding the pouch (hanging) or the sack's neck (sack over the shoulder)
         const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
-        leftRig.position.set(sack ? -0.17 : -0.19, (sack ? -0.17 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
+        leftRig.position.set(sack ? -0.19 : -0.19, (sack ? -0.19 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
         leftRig.rotation.set(0.95, 0.1, 1.4);
         applyPoseTo(L, curL, POSES.grip, Math.min(1, dt * 14));
         leftRig.updateMatrixWorld(true);

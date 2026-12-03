@@ -121,6 +121,8 @@ glowing outlines appear where water stations can be built there.
 Sand falls continuously from the broken bottom into a pile the player scoops
 from. Upgrades make it fall faster and the pile bigger:
 1. Small crack → 2. Bigger crack → 3. Second crack → 4. Bottom fully broken open.
+Only the top bulb is left (no lower bulb, no shards on the ground); its hole and the sand stream get bigger with each
+crack upgrade. The pile is not drawn when empty.
 
 ### 7.3 Sand tools (how much you carry/throw per action)
 1. Bare hands — 1–2 grains
@@ -214,18 +216,17 @@ upgrades with banked sand for now; money from the steam loop (7.5) replaces this
 While the screen is open you don't move or get thirsty, but the hourglass keeps dripping.
 Five branches, each a ladder (first step cheap, then steadily more expensive):
 - **Hourglass crack:** sand per minute 8 → 15 → 27 → 45 → 72 → 120 (costs 4, 12, 30, 70, 150)
-- **Carry:** 2 → 4 → 7 → 12 → 20 sand (3, 10, 25, 60)
-- **Sand tools** (the §7.3 ladder): bare hands 1 → work glove 2 (both thrown from slot 1) → spoon 3 → toy shovel 5 →
-  shovel 8 → bucket 12 sand per throw (5, 12, 30, 70, 150). From the spoon on, the tool sits in hotbar slot 3
-  (locked until then) and is drawn in your hand, with its own scoop and throw swing; a new tool replaces the old one.
-  A tool always holds at least one full load of its own (carry limit = the bigger of Carry and the tool's load).
+- **Sand tools** (the §7.3 ladder with carrying merged in, designer request): each step carries more and throws more.
+  One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5) →
+  Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12); costs 3, 6, 12, 25, 45, 80, 150. From the spoon on,
+  the tool sits in hotbar slot 3 and is drawn in your hand with its own scoop and throw swing. A tool always holds at
+  least one full load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
   Wheelbarrow, sand cannon, truck and the big machine come later, paid with money.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
-What you buy shows on you (designer request): bare skin and a shirt sleeve until the work glove; Both hands adds a
-mirrored left hand that carries, scoops and throws with the right; Pockets shows on the carry counter next to the
-hotbar (icon + "5 / 7"); the pouch hangs from the left fist and the sack sits over the left shoulder, both swelling as
-they fill; the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
+What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
+mirrored left hand that carries, scoops and throws with the right; the sand sack sits over the left shoulder and
+swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
 cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
 

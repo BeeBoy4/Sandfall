@@ -40,10 +40,10 @@ test('buy stops at the last level', () => {
 });
 test('sanitizeUpgrades repairs bad data', () => {
   expect(sanitizeUpgrades(undefined)).toEqual(newUpgrades());
-  const up = sanitizeUpgrades({ bank: -5, levels: { crack: 99, carry: 2, nope: 3, mug: 'x' } });
+  const up = sanitizeUpgrades({ bank: -5, levels: { crack: 99, boots: 2, nope: 3, mug: 'x' } });
   expect(up.bank).toBe(0);
   expect(up.levels.crack).toBe(BRANCHES[0].levels.length - 1);
-  expect(up.levels.carry).toBe(2); expect(up.levels.mug).toBe(0); expect(up.levels.nope).toBeUndefined();
+  expect(up.levels.boots).toBe(2); expect(up.levels.mug).toBe(0); expect(up.levels.nope).toBeUndefined();
 });
 
 // --- the game uses the upgraded numbers ---
@@ -80,24 +80,30 @@ test('boots: a wider wade distance lets you stand further out', () => {
 import { dirFromPole } from '../src/world/landmarks.js';
 const dirFromPoleT = (m) => dirFromPole(m, 0);
 
-test('tool ladder: hands → glove → spoon → toy shovel → shovel → bucket; from the spoon on you own a tool', () => {
+test('sand tools (carry merged in): every step carries more; hands, gloves, then tools, the sack and the bucket', () => {
   const b = BRANCHES.find((x) => x.id === 'tool');
-  expect(b.levels.map((l) => l.name)).toEqual(['Bare hands', 'Work glove', 'Spoon', 'Toy shovel', 'Shovel', 'Bucket']);
+  expect(b.levels.map((l) => l.name)).toEqual(['One hand', 'Both hands', 'Work gloves', 'Spoon', 'Toy shovel', 'Shovel', 'Sand sack', 'Bucket']);
+  expect(BRANCHES.find((x) => x.id === 'carry')).toBeUndefined();
   const up = newUpgrades(); up.bank = 1e6;
   expect(statsFor(up).tool).toBe(null);
-  buy(up, 'tool'); expect(statsFor(up).tool).toBe(null); expect(statsFor(up).handAmount).toBe(2);
+  buy(up, 'tool'); expect(statsFor(up).carryLook).toBe('both'); expect(statsFor(up).handAmount).toBe(2);
+  buy(up, 'tool'); expect(statsFor(up).glove).toBe(true);
   buy(up, 'tool'); expect(statsFor(up).tool).toBe('spoon'); expect(statsFor(up).toolAmount).toBeGreaterThan(statsFor(up).handAmount);
+  for (let i = 0; i < 3; i++) buy(up, 'tool');
+  expect(statsFor(up).carryLook).toBe('sack'); expect(statsFor(up).tool).toBe('shovel');
 });
-test('an old save with the throw ladder keeps its level as the tool level', () => {
+test('old saves: throw ladder → tool level; separate Carry → tool moved to its new step and carry refunded', () => {
   expect(sanitizeUpgrades({ bank: 1, levels: { throw: 2 } }).levels.tool).toBe(2);
+  const up = sanitizeUpgrades({ bank: 5, levels: { crack: 1, carry: 2, tool: 4, boots: 0, mug: 0 } }); // old shovel, pockets
+  expect(up.levels.tool).toBe(5); // shovel
+  expect(up.bank).toBe(5 + 3 + 10); // carry refunded
+  expect(up.levels.carry).toBeUndefined();
 });
 import { carryLimit } from '../src/game/upgrades.js';
 test('a tool holds at least one full load, even before any carry upgrade', () => {
   const up = newUpgrades(); up.bank = 1e6;
-  for (let i = 0; i < 4; i++) buy(up, 'tool'); // shovel
-  const st = statsFor(up);
-  expect(carryLimit(st, 'hands')).toBe(CARRY_MAX);
-  expect(carryLimit(st, 'tool')).toBe(st.toolAmount);
-  for (let i = 0; i < 4; i++) buy(up, 'carry'); // sand sack (20) beats the shovel's 8
-  expect(carryLimit(statsFor(up), 'tool')).toBe(20);
+  const st = { carryMax: 2, toolAmount: 8 };
+  expect(carryLimit(st, 'hands')).toBe(2);
+  expect(carryLimit(st, 'tool')).toBe(8);
+  expect(carryLimit({ carryMax: 20, toolAmount: 8 }, 'tool')).toBe(20);
 });
