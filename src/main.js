@@ -12,6 +12,9 @@ import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
+import { createMenu } from './ui/menu.js';
+import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
+import { AUTOSAVE_SECONDS } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -24,7 +27,6 @@ const heightfield = new Heightfield();
 const terrain = new TerrainChunks(scene, heightfield);
 
 const input = createInput(canvas);
-canvas.addEventListener('click', () => { if (!input.locked) input.requestLock(); });
 const player = spawnState(heightfield);
 const sand = newSandState();
 const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
@@ -38,6 +40,32 @@ const marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.5, 32), new THREE.Me
 marker.renderOrder = 2;
 scene.add(marker);
 const _Y = new THREE.Vector3(0, 0, 1);
+
+// --- menu, pause, saving ---
+const params = new URLSearchParams(location.search);
+let playing = params.has('autoplay'); // test scripts skip the menu
+let resetting = false, saveTimer = 0;
+const game = { heightfield, player, sand, surv };
+const save = () => { if (!resetting) saveGame(game); };
+function applyLoaded(l) {
+  player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
+  Object.assign(sand, l.sand); Object.assign(surv, l.surv);
+}
+const menu = createMenu({
+  hasSave: hasSave(),
+  onContinue() { const l = loadGame(heightfield); if (l) applyLoaded(l); start(); },
+  onNew() {
+    if (hasSave()) { resetting = true; clearSave(); location.reload(); return; }
+    start();
+  },
+  onResume: () => start(),
+});
+function start() { menu.hide(); input.requestLock(); playing = true; }
+input.onLockChange((locked) => { if (!locked && playing) { playing = false; save(); menu.show(); } });
+if (playing) menu.hide();
+canvas.addEventListener('click', () => { if (!input.locked && playing) input.requestLock(); });
+addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 const _view = new THREE.Vector3();
 window.__debug = { player, heightfield, sand, surv, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
@@ -65,6 +93,10 @@ function frame(now) {
   const inp = input.sample();
   if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
   if (window.__debug.autoWalk) { inp.moveZ = 1; inp.lookDX = 0.6 * dt; }
+  hud.setVisible(playing);
+  if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  saveTimer += dt;
+  if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt);
   if (surv.passedOut) {
     // Fade out, then wake up at home.

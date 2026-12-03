@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 
-const [query = '', out = 'scratch/screenshot.png', wait = '3000', actions] = process.argv.slice(2);
+const [query = '?autoplay=1', out = 'scratch/screenshot.png', wait = '3000', actions] = process.argv.slice(2);
 mkdirSync('scratch', { recursive: true });
 const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 2000));
