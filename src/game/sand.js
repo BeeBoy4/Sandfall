@@ -29,7 +29,7 @@ const _p = new THREE.Vector3(), _up = new THREE.Vector3(), _h = new THREE.Vector
 /** Where thrown sand lands: first point where the view ray meets ground/sea within range, else max range ahead. */
 export function throwTarget(eyePos, viewDir, heightfield) {
   const v = viewDir.clone().normalize();
-  for (let t = 0.5; t <= THROW_RANGE; t += 0.5) {
+  for (let t = 0.25; t <= THROW_RANGE; t += 0.25) {
     _p.copy(eyePos).addScaledVector(v, t);
     const surface = R + Math.max(0, heightfield.groundHeight(_p));
     if (_p.length() <= surface) return _p.clone().normalize();

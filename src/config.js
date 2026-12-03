@@ -12,7 +12,7 @@ export const SPRINT_SPEED = 10;
 export const CARRY_MAX = 2; // bare hands: 2 sand (upgrades raise it later)
 export const THROW_AMOUNT = 1; // one throw = a small bump
 export const THROW_RADIUS = 1.2; // about 1-3 cells
-export const THROW_RANGE = 14;
+export const THROW_RANGE = 3.5; // metres along your view (was 14; designer: a quarter of that)
 export const PILE_RATE = 2 / 15; // a tiny crack: 2 sand every 15 s (hourglass upgrades speed it up)
 export const PILE_MAX = 300;
 export const SCOOP_RANGE = 7.5; // reach the pile from outside the base ring
