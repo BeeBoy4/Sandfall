@@ -1,0 +1,170 @@
+# Sandfall — project overview
+
+A compact picture of the whole project: what the game is, where it stands, what's next, how we work, and every file.
+For the full design with all details see `docs/superpowers/specs/2026-12-03-sand-planet-design.md`.
+
+## 1. The game in one paragraph
+A first-person browser game on a small planet that is almost all ocean. You wake on a tropical island at the north
+pole next to a giant hourglass whose bottom is broken; sand drips out endlessly. You scoop sand, throw it into the
+sea, and the sea floor rises until it becomes land you can walk on. The goal is to turn the **whole planet into land**.
+It should feel **relaxing but fun**: calm building by day, a bit of action at night, steady upgrades, several hours
+long, ending with a boss fight and filling the last patch of ocean. Style: bright, colourful, simple low-poly 3D.
+
+## 2. Where we are now (all pushed to `main` and the dev branch)
+**Playable today**
+- **The planet:**
+  - A round planet, 1 km radius. The horizon curves, and you can walk all the way round.
+  - Grid of 6 × 1280² cells, about 1.2 m each. The terrain is drawn in chunks, with things behind you or past the horizon skipped.
+  - The home island has the hourglass, a fresh-water pond, palm trees and a workbench.
+- **Sand loop:**
+  - The hourglass drips into a pile: 2 sand per 15 s at the start.
+  - E scoops sand (when you're near the pile). Click throws it up to 3.5 m ahead, and a ring shows where it lands.
+  - Sand raises the sea floor until it becomes beach (it never piles into hills).
+- **Moving:**
+  - Walk, run and jump.
+  - You can wade only right next to land (deeper water stops you and you slide along its edge), and you can jump over small ponds.
+  - Palms, pillars and the bench are solid.
+- **Thirst:**
+  - A water bar drains in the sun: faster on thrown sand and further from home, at half speed on the island's grass, and not at all in the hourglass's shade.
+  - Hold click with the mug out to drink, a slurp at a time. E at the pond refills the mug.
+  - If the bar runs out you pass out and wake at home, losing only the sand you were carrying.
+- **Hands and hotbar:**
+  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one).
+  - Animations for scooping, throwing, drinking and filling the mug.
+  - The hotbar uses drawn icons, plus a carry counter ("5 / 8").
+- **Workbench (skill tree):**
+  - F puts the sand you're holding into the bench; E opens the upgrade screen.
+  - Upgrades are paid with that sand for now. Every upgrade shows on your character.
+  - See §4 for the ladders.
+- **Menus and saving:**
+  - Title menu (Continue / New game) and pause menu.
+  - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
+- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers.
+
+**Being built right now:** a title menu with a painted island picture (instead of the live game behind it) and a
+loading screen with a flipping hourglass.
+
+## 3. The plan (in order)
+1. ✅ Stage 1 core, part 1 / 1b fixes, part 2 (hands and hotbar), part 5 (workbench and skill tree) with the follow-up polish.
+2. ▶ Title menu and loading screen (in progress).
+3. **Part 4 — Water:**
+   - You can fall into the water and swim, and you take damage while in it.
+   - Later, with the monsters: a monster grabs you and pulls you under if you stay in too long.
+4. **Money loop:**
+   - Place an **octagonal wall** in the water touching your land.
+   - **Pump** the water out: mug → bucket → hand pump → foot pump → motor pump (burns sand as fuel) → double → giant pump.
+   - The **evaporator** on the island boils the water into **steam**, and steam sells for **money**.
+   - The drained seabed holds **treasure**: sell it or keep it on the trophy **shelf**.
+   - Fill the hole with sand, then pick the wall up and reuse it.
+   - A **shop** sells, for money: the shovel, sand sack and bucket (next on the tool ladder), then the wheelbarrow, sand cannon, sand truck (drivable) and the **big machine**. It also sells the suit ladder (T-shirt → sun hat → cooling vest → desert suit → canteen belt → water tank on your back), wall upgrades (sandbags → stone → metal → giant) and evaporator upgrades.
+   - The wall will go in a new hotbar slot 4 (the pump later shares it); slot 5 is for the sand gun.
+5. **Stations and rings:**
+   - A **planet meter** shows how much of the planet is land.
+   - Filling it unlocks the rings (shallows → deep → very deep → the Abyss).
+   - Each new ring shows outlines where **water stations** can go: built with sand, upgraded with money (barrel → station → big station with shade).
+6. **Night and monsters:**
+   - A day/night cycle. At night, monsters climb out of the sea and each washes away only a **small patch** of land.
+   - They get tougher in rings further out.
+   - You fight them with the **sand gun**, which has mods: magazine, scope, accuracy, fire rate, burst.
+7. **Boss and ending:** beat the giant sea monster in the Abyss, fill its lair, and the whole planet is land.
+8. **Graphics pass** (kept for the end, designer's choice): nicer water, sky, lighting and models.
+
+**Rules that must hold:**
+- Monsters never wipe out big areas.
+- No lag as the land grows (culling, chunks, about 60 fps target).
+- There's always an upgrade within reach.
+- The tool ladder is long, so you don't get the truck early.
+- The hourglass is the only sand source.
+
+## 4. Upgrade ladders (current numbers, all in `src/game/upgrades.js`)
+| Ladder | Steps | Cost (sand) |
+|---|---|---|
+| Hourglass crack | 8 → 15 → 27 → 45 → 72 → 120 sand/min (the hole and stream grow) | 4, 12, 30, 70, 150 |
+| Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20) → Bucket (24, 12) | 3, 6, 12, 25 |
+| Boots | wade 0.6 → 1.2 → 2 → 3 m out | 5, 18, 45 |
+| Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
+
+## 5. Controls
+| Key | Action |
+|---|---|
+| W A S D / Shift / Space / mouse | move, run, jump, look |
+| 1 / 2 / 3 or wheel | hands / mug / sand tool |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench |
+| F | put the sand you hold into the workbench |
+| Click | throw sand · hold to drink (mug out) |
+| F3 | admin view |
+| Esc | pause · continue with a click anywhere, Enter or Space |
+
+## 6. How we work
+- **The designer** plays each part and steers.
+- **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
+- **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
+- **Checks before every commit:**
+  - `npx vitest run` (122 tests)
+  - `npx vite build`
+  - `node scripts/perf-check.mjs` (PASS)
+  - Playwright screenshots of what changed
+- Finished work is pushed to both `main` and `claude/affectionate-hypatia-u8t6a6`. The same rules are in `CLAUDE.md`.
+
+## 7. Every file
+**Root:**
+- `index.html`: the page.
+- `package.json`: the package manifest (sandfall 0.1.0, npm scripts).
+- `vite.config.js`: build and test config.
+- `README.md`: how to run, the controls.
+- `CLAUDE.md`: the way of working.
+- `.gitignore`: ignores node_modules, dist, scratch and .superpowers.
+
+**`src/`** (about 2,700 lines)
+| File | What it does |
+|---|---|
+| `main.js` | Wires everything together: world, rendering, player, UI, save, the frame loop |
+| `config.js` | Tuning numbers (planet size, grid, speeds, thirst, sand rates…) |
+| `game/sand.js` | Pile growth, scooping, where a throw lands, throwing |
+| `game/survival.js` | Water bar, shade/grass/sand drain, slurp, pond, pass out and respawn |
+| `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
+| `game/inventory.js` | Hotbar rules: one item at a time, locked slot, what each item can do |
+| `game/save.js` | Save format v2 (only changed cells), loading, converting v1 saves |
+| `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
+| `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
+| `world/seabed.js` | The natural sea floor: the island and the deepening rings |
+| `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules |
+| `world/landmarks.js` | Where things are: hourglass, pond, workbench, palms, pillars |
+| `world/collision.js` | Solid things and pushing the player around them |
+| `player/controller.js` | Walking on the sphere, jumping, sliding along water and obstacles, the camera |
+| `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
+| `render/terrainChunks.js` | Terrain meshes in chunks, low detail far away, horizon culling |
+| `render/visibility.js` | The "past the horizon?" and level-of-detail tests |
+| `render/scenery.js` | Sky, light, fog, the ocean |
+| `render/props.js` | Palm trees and the pond |
+| `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
+| `render/workbench.js` | The workbench and the sand in its tray |
+| `render/hands.js` | First-person hands, tools, mugs, left hand, sack, all hand animations |
+| `render/throwFx.js` | The arc of thrown sand |
+| `render/adminOverlay.js` | The F3 ground colours |
+| `render/place.js` | Stands objects upright on the planet |
+| `ui/menu.js` | Title and pause menus |
+| `ui/hud.js`, `ui/hud.css` | Water bar, hints, pass-out fade |
+| `ui/hotbar.js` | Hotbar slots, icons, sip dots, carry counter |
+| `ui/skillTree.js` | The workbench upgrade screen |
+| `ui/adminPanel.js` | The F3 numbers panel |
+
+**`tests/`** (14 files, 122 tests):
+- `admin`, `collision`, `controller`, `cubeSphere`, `heightfield`, `input`, `inventory`, `sand`, `save`, `seabed`, `survival`, `terrainChunks`, `upgrades`, `visibility`.
+
+**`scripts/`:**
+- `screenshot.mjs`: a headless screenshot of the built game.
+- `perf-check.mjs`: walks in a circle for 10 s and checks draw calls and chunks.
+
+**`docs/superpowers/`:**
+- `specs/` and `plans/`: the game design, the part 1 and part 1b fix designs, and the implementation plans for each.
+
+**Not in git (on purpose):**
+- `scratch/`: 82 test screenshots and test pages.
+- `dist/`: the build output.
+- `node_modules/`.
+
+Nothing is waiting unpushed.
+
+## 8. Running it
+`npm install` → `npm run dev` → open the address it prints. Windows PowerShell: use `npm.cmd`.
