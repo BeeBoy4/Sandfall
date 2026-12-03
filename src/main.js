@@ -14,7 +14,9 @@ import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, r
 import { createHud } from './ui/hud.js';
 import { createMenu } from './ui/menu.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
-import { AUTOSAVE_SECONDS } from './config.js';
+import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT } from './config.js';
+import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
+import { angleFromPole } from './world/seabed.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -46,6 +48,16 @@ const params = new URLSearchParams(location.search);
 let playing = params.has('autoplay'); // test scripts skip the menu
 let resetting = false, saveTimer = 0;
 const game = { heightfield, player, sand, surv };
+if (params.has('debugFill')) {
+  // Performance test: turn a wide ring of sea around the island into land.
+  resetting = true; // never save this debug world
+  const d = { x: 0, y: 0, z: 0 }, list = [];
+  for (let i = 0; i < CELL_COUNT; i++) {
+    const a = angleFromPole(cellToDir(i, d));
+    if (a > ISLAND_ANGLE && a < 0.25 && heightfield.seabed(i) < 0) { heightfield.setHeight(i, BEACH_HEIGHT, true); list.push(i); }
+  }
+  heightfield.emit(list);
+}
 const save = () => { if (!resetting) saveGame(game); };
 function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
@@ -92,7 +104,7 @@ function frame(now) {
   last = now;
   const inp = input.sample();
   if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
-  if (window.__debug.autoWalk) { inp.moveZ = 1; inp.lookDX = 0.6 * dt; }
+  if (window.__debug.autoWalk) { inp.moveZ = 1; inp.sprint = true; inp.lookDX = 0.08 * dt; }
   hud.setVisible(playing);
   if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   saveTimer += dt;
