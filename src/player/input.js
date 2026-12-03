@@ -13,6 +13,7 @@ export function createInput(canvas) {
         moveZ: (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0),
         moveX: (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0),
         sprint: k('ShiftLeft') || k('ShiftRight'),
+        jump: k('Space'),
         lookDX: dx * SENSITIVITY, lookDY: dy * SENSITIVITY,
         interact, drink, throw: throwing,
       };
@@ -25,6 +26,7 @@ export function createInput(canvas) {
   addEventListener('keydown', (e) => {
     if (!api.locked) return;
     keys.add(e.code);
+    if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;
     if (e.code === 'KeyF' && !e.repeat) drink = true;
   });

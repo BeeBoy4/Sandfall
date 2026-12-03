@@ -30,3 +30,6 @@ export const INTERACT_RANGE = 3;
 export const AUTOSAVE_SECONDS = 30;
 export const SAVE_KEY = 'sandfall.save.v1';
 export const MAX_DT = 0.1;
+export const JUMP_SPEED = 4.2; // m/s → ~0.9 m jump
+export const GRAVITY = 10;
+export const ADMIN_RADIUS = 20;
