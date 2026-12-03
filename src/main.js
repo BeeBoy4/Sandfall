@@ -31,7 +31,7 @@ const terrain = new TerrainChunks(scene, heightfield);
 const input = createInput(canvas);
 const player = spawnState(heightfield);
 const sand = newSandState();
-const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
+const hourglass = createHourglass(scene, heightfield.groundHeight({ x: 0, y: 1, z: 0 }));
 createProps(scene, heightfield);
 const throwFx = createThrowFx(scene);
 const surv = newSurvival();
@@ -126,13 +126,13 @@ function frame(now) {
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
     if (inp.throw && sand.carried > 0) {
-      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
+      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
       const { used } = throwSand(sand, target, heightfield);
       if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
     }
     marker.visible = sand.carried > 0;
     if (marker.visible) {
-      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)) + 0.08);
+      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
       marker.quaternion.setFromUnitVectors(_Y, target);
     }
     let hintText = '';

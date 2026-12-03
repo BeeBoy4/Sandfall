@@ -1,5 +1,5 @@
 // Height of every grid cell, relative to sea level. Sand can raise cells up to BEACH_HEIGHT.
-import { CELL_COUNT, dirToCell, cellToDir } from './cubeSphere.js';
+import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
 import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N } from '../config.js';
 
@@ -26,6 +26,41 @@ export class Heightfield {
   cellAt(dir) { return dirToCell(dir); }
   heightAtDir(dir) { return this.heights[dirToCell(dir)]; }
   isLand(i) { return this.heights[i] >= 0; }
+
+  /** Cells touching grid corner (i, j) of a face (i, j in 0..GRID_N). 4 cells, or 3 at a cube corner. */
+  cornerCells(face, i, j) {
+    // Step half a cell diagonally in face coordinates; stepping past a face edge lands on the neighbour face.
+    const u = (i / GRID_N) * 2 - 1, v = (j / GRID_N) * 2 - 1, e = 1 / GRID_N, out = new Set(), d = { x: 0, y: 0, z: 0 };
+    for (const a of [-e, e]) for (const b of [-e, e]) out.add(dirToCell(faceUVToDir(face, u + a, v + b, d)));
+    return [...out];
+  }
+  /** Ground surface height at a grid corner: the mean of the cells touching it. */
+  cornerHeight(face, i, j) {
+    const cells = this.cornerCells(face, i, j);
+    let s = 0;
+    for (const c of cells) s += this.heights[c];
+    return s / cells.length;
+  }
+  cornerInfo(face, i, j) {
+    const cells = this.cornerCells(face, i, j);
+    let s = 0, ps = false;
+    for (const c of cells) { s += this.heights[c]; if (this.isPlayerSand(c)) ps = true; }
+    const h = s / cells.length;
+    return { h, playerSand: ps && h >= 0 };
+  }
+  /** Continuous ground surface: bilinear blend of the 4 grid corners around dir. Same surface the terrain mesh draws. */
+  groundHeight(dir) {
+    const { face, u, v } = dirToFaceUV(dir);
+    const x = Math.min(GRID_N, Math.max(0, ((u + 1) / 2) * GRID_N));
+    const y = Math.min(GRID_N, Math.max(0, ((v + 1) / 2) * GRID_N));
+    const i = Math.min(GRID_N - 1, Math.floor(x)), j = Math.min(GRID_N - 1, Math.floor(y));
+    const fx = x - i, fy = y - j;
+    const h00 = this.cornerHeight(face, i, j), h10 = this.cornerHeight(face, i + 1, j);
+    const h01 = this.cornerHeight(face, i, j + 1), h11 = this.cornerHeight(face, i + 1, j + 1);
+    return (h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy;
+  }
+  /** Where the player can stand: the drawn ground is above the water. */
+  standable(dir) { return this.groundHeight(dir) >= 0; }
   isPlayerSand(i) { return this.seabedArr[i] < 0 && this.heights[i] >= 0; }
   changedCells() { return this.changed.values(); }
   onChange(cb) { this.listeners.push(cb); }

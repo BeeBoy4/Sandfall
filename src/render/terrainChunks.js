@@ -70,18 +70,6 @@ export class TerrainChunks {
 
   cornerDir(f, i, j, out) { return faceUVToDir(f, (i / GRID_N) * 2 - 1, (j / GRID_N) * 2 - 1, out); }
 
-  /** Height at a grid corner: max of the (up to 4) cells touching it, so new land shows fully. */
-  cornerHeight(d) {
-    const hf = this.hf;
-    let best = -Infinity, playerSand = false;
-    for (const o of tangentOffsets(d, 0.35 / GRID_N)) {
-      const idx = dirToCell(o);
-      const h = hf.height(idx);
-      if (h > best) { best = h; playerSand = hf.isPlayerSand(idx); }
-    }
-    return { h: best, playerSand };
-  }
-
   build(chunk, lod) {
     const step = lod === 0 ? 1 : 4;
     const n = CHUNK_CELLS / step + 1;
@@ -90,7 +78,8 @@ export class TerrainChunks {
     let maxH = -Infinity;
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
       this.cornerDir(chunk.f, chunk.i0 + a * step, chunk.j0 + b * step, d);
-      const { h, playerSand } = this.cornerHeight(d);
+      // Same surface the player walks on (Heightfield.groundHeight).
+      const { h, playerSand } = this.hf.cornerInfo(chunk.f, chunk.i0 + a * step, chunk.j0 + b * step);
       maxH = Math.max(maxH, h);
       const r = R + h, k = (b * n + a) * 3;
       pos[k] = d.x * r; pos[k + 1] = d.y * r; pos[k + 2] = d.z * r;

@@ -71,3 +71,64 @@ test('natural land never accepts sand, even below beach height', () => {
   h.addSand(cellToDir(idx), 0.01, 0.1);
   expect(h.height(idx)).toBe(before);
 });
+
+// ---- Part 1: shared ground surface ----
+import { faceUVToDir } from '../src/world/cubeSphere.js';
+import { GRID_N } from '../src/config.js';
+const N = GRID_N;
+const cidx = (f, i, j) => f * N * N + j * N + i;
+const cornerDir = (f, i, j) => faceUVToDir(f, (i / N) * 2 - 1, (j / N) * 2 - 1);
+const same = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < 1e-9;
+function matchingCorners(f, i, j) {
+  const d = cornerDir(f, i, j), out = [];
+  for (let g = 0; g < 6; g++) if (g !== f) for (let a = 0; a <= N; a += N) for (let b = 0; b <= N; b++) {
+    if (same(cornerDir(g, a, b), d)) out.push([g, a, b]);
+    if (same(cornerDir(g, b, a), d)) out.push([g, b, a]);
+  }
+  return out;
+}
+
+test('cornerHeight is the mean of the 4 touching cells (interior)', () => {
+  const h = new Heightfield();
+  h.setHeight(cidx(2, 99, 99), 0.4); h.setHeight(cidx(2, 100, 99), -0.2);
+  const mean = (h.height(cidx(2, 99, 99)) + h.height(cidx(2, 100, 99)) + h.height(cidx(2, 99, 100)) + h.height(cidx(2, 100, 100))) / 4;
+  expect(h.cornerHeight(2, 100, 100)).toBeCloseTo(mean, 5);
+});
+test('seam corner is identical from both faces', () => {
+  const h = new Heightfield();
+  const m = matchingCorners(0, N, 200);
+  expect(m.length).toBeGreaterThan(0);
+  for (const [g, a, b] of m) expect(h.cornerHeight(g, a, b)).toBeCloseTo(h.cornerHeight(0, N, 200), 6);
+  const c = matchingCorners(0, N, N);
+  expect(c.length).toBeGreaterThanOrEqual(2);
+  for (const [g, a, b] of c) expect(h.cornerHeight(g, a, b)).toBeCloseTo(h.cornerHeight(0, N, N), 6);
+});
+test('groundHeight equals cornerHeight at a corner and is continuous across a seam', () => {
+  const h = new Heightfield();
+  expect(h.groundHeight(cornerDir(3, 40, 77))).toBeCloseTo(h.cornerHeight(3, 40, 77), 5);
+  const s = Math.SQRT1_2, e = 1e-6;
+  const a = h.groundHeight({ x: s + e, y: 0.2, z: s - e }), b = h.groundHeight({ x: s - e, y: 0.2, z: s + e });
+  expect(Math.abs(a - b)).toBeLessThan(0.01);
+});
+test('no invisible wall: a sunken cell inside new land is standable', () => {
+  const h = new Heightfield();
+  const d = { x: 0, y: Math.cos(0.1), z: Math.sin(0.1) };
+  h.addSand(d, 1e5, 8);
+  const c = h.cellAt(d);
+  h.setHeight(c, -0.05);
+  expect(h.isLand(c)).toBe(false);
+  expect(h.standable(cellToDir(c))).toBe(true);
+});
+test('standable is false over open sea and true on the island', () => {
+  const h = new Heightfield();
+  expect(h.standable({ x: 0, y: 1, z: 0 })).toBe(true);
+  expect(h.standable({ x: 0, y: Math.cos(0.5), z: Math.sin(0.5) })).toBe(false);
+});
+test('cornerInfo marks player sand', () => {
+  const h = new Heightfield();
+  const d = { x: 0, y: Math.cos(0.1), z: Math.sin(0.1) };
+  h.addSand(d, 1e5, 8);
+  const c = h.cellAt(d), f = Math.floor(c / (N * N)), r = c % (N * N);
+  expect(h.cornerInfo(f, r % N, Math.floor(r / N)).playerSand).toBe(true);
+  expect(h.cornerInfo(2, N / 2, N / 2).playerSand).toBe(false);
+});

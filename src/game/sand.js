@@ -31,7 +31,7 @@ export function throwTarget(eyePos, viewDir, heightfield) {
   const v = viewDir.clone().normalize();
   for (let t = 0.5; t <= THROW_RANGE; t += 0.5) {
     _p.copy(eyePos).addScaledVector(v, t);
-    const surface = R + Math.max(0, heightfield.heightAtDir(_p));
+    const surface = R + Math.max(0, heightfield.groundHeight(_p));
     if (_p.length() <= surface) return _p.clone().normalize();
   }
   _up.copy(eyePos).normalize();
