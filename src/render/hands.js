@@ -84,7 +84,9 @@ function buildMug() {
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0035, 4, 12), CLAY);
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.0425;
   const handle = new THREE.Mesh(new THREE.TorusGeometry(0.019, 0.006, 5, 10, Math.PI), CLAY);
-  handle.rotation.z = -Math.PI / 2; handle.position.x = 0.036; // loop bulges outward (+x), toward the hand
+  // loop bulges outward (+x), toward the hand; both ends sunk a little into the wall (no gap) and set high
+  // on the mug like a real one
+  handle.rotation.z = -Math.PI / 2; handle.position.set(0.031, 0.012, 0);
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), WATER);
   water.rotation.x = -Math.PI / 2;
   g.add(body, inner, bottom, rim, handle, water);
@@ -227,7 +229,7 @@ export function createHands() {
         // grip point: inside the curl of the middle finger (between its middle joint and fingertip)
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
-        mug.position.copy(grip).sub(_v.set(0.047, 0.016, 0).applyQuaternion(mug.quaternion));
+        mug.position.copy(grip).sub(_v.set(0.043, 0.014, 0).applyQuaternion(mug.quaternion));
         const f = mugSips / MUG_SIPS;
         water.visible = f > 0;
         water.position.y = -0.04 + 0.075 * f;
