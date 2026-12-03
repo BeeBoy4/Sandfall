@@ -1,0 +1,15 @@
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+#hud .cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+#hud .panel { position: absolute; left: 20px; bottom: 20px; display: grid; gap: 8px; background: rgba(20,60,80,.35); padding: 12px 14px; border-radius: 12px; min-width: 220px; }
+#hud .row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+#hud .bar { flex: 1; height: 12px; border-radius: 6px; background: rgba(255,255,255,.25); overflow: hidden; }
+#hud .bar > i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #39b8ff, #7fe0ff); transition: width .2s; }
+#hud .bar.low > i { background: linear-gradient(90deg, #ff6b4a, #ffb36b); }
+#hud .sips { display: flex; gap: 4px; }
+#hud .sips b { width: 14px; height: 16px; border-radius: 0 0 5px 5px; border: 2px solid #fff; border-top: none; }
+#hud .sips b.full { background: #5fd3ff; }
+#hud .hint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 17px; background: rgba(20,60,80,.35); padding: 6px 12px; border-radius: 8px; }
+#hud .hint:empty { display: none; }
+#hud .shade { color: #c8f7c5; font-size: 13px; }
+#faint { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255,170,90,.0); color: #fff; font: 600 26px "Trebuchet MS", system-ui, sans-serif; opacity: 0; transition: opacity .6s, background .6s; pointer-events: none; }
+#faint.on { opacity: 1; background: rgba(200,110,50,.85); }

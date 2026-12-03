@@ -1,0 +1,232 @@
+# Sand Planet — Game Design
+
+Status: awaiting final approval · 2026-12-03
+
+## 1. Intent
+
+A first-person game set on a small planet that is almost entirely ocean. The
+player starts on a tropical island next to a giant hourglass whose bottom is
+broken; sand pours out of it endlessly. The player's job is to turn the whole
+planet into land by carrying sand and dumping it into the water.
+
+The designer wants it to feel **relaxing but fun**: calm, satisfying building
+by day, a bit of action at night, a clear long-term goal, and steady upgrades.
+The game should be **long (several hours)**, not a 30-minute toy, and should
+end with a boss fight and the last patch of ocean being filled.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+- Satisfying core loop: grab sand → throw into water → watch land rise → walk on it.
+- Long upgrade ladders so progress keeps coming for hours.
+- Survival pressure from heat/thirst that pulls you back home, softened over
+  time by upgrades and water stations.
+- Day/night rhythm: build by day, defend at night.
+- Runs smoothly in a desktop browser (performance is an explicit requirement).
+- Save/load so a multi-hour game can be played across sessions.
+
+**Non-goals**
+- Realistic graphics. Style is bright, colourful, simple low-poly 3D.
+- Mobile/touch support, multiplayer, gamepad (can come later).
+- Procedural infinite worlds. One handcrafted-ish planet.
+
+**Anti-goals (would make it a failure even if it "works")**
+- Night monsters that wipe out big areas of work — that kills the relaxing feel.
+  Monsters only ever destroy a **small patch**.
+- Lag / stuttering as the land grows.
+- Grindy dead time where no upgrade is within reach.
+- Getting the car early — the tool ladder must be long.
+
+## 3. Constraints
+
+- Plays in a desktop web browser with keyboard + mouse (pointer lock, WASD,
+  mouse look). Nothing to install for the player.
+- Built in stages; each stage must be playable on its own so the designer can
+  try it and steer.
+- Must stay performant as the amount of land grows (see §6).
+
+## 4. Approaches considered
+
+| Approach | Trade-off | Decision |
+|---|---|---|
+| **A. Browser 3D game (Three.js), built in playable stages** | Instant to play, easy to test & iterate; simpler visuals | **Chosen** — playing early and steering matters most |
+| B. Godot engine | More polished potential, editor the designer can open; must install, harder for us to test remotely | Rejected |
+| Build everything at once | — | Rejected: no feedback until the end, too risky for a game this size |
+
+## 5. The world
+
+### 5.1 The planet
+- A sphere. The horizon visibly **curves**; walking far enough eventually
+  circles the globe. Gravity points to the planet's centre; the player's "up"
+  is away from the centre.
+- A water sphere at sea level covers a seabed of varying depth.
+- The **home island** sits at one pole. On it: the **broken hourglass** (sand
+  source + shade), a **fresh-water pond**, the **shop**, the **evaporator**,
+  palm trees, and a **trophy shelf**.
+
+### 5.2 Rings (progression regions)
+The ocean is divided into concentric **rings** around the home island,
+measured by distance from home:
+
+1. **Shallows** — needs little sand per spot, weak monsters, basic treasure.
+2. **Deep water** — more sand per spot, tougher monsters, better treasure.
+3. **Very deep water** — lots of sand, dangerous monsters, rare treasure.
+4. **The Abyss / Boss lair** — far side of the planet; home of the giant sea monster.
+
+Rings unlock as the **planet meter** fills (see §7.4). When a ring unlocks,
+glowing outlines appear where water stations can be built there.
+
+### 5.3 Filling water with sand
+- Every spot of ocean has a depth. Dumping sand raises the seabed there.
+- When a spot's seabed rises above sea level it becomes **land** you can walk
+  on. Shallow spots need a little sand; deep spots need a lot.
+- You **cannot walk on water** — you must throw sand ahead of you to extend land.
+- Sand thrown spreads a little around where it lands so land grows in a
+  natural blob, not single pixels.
+- **Land stops rising at a low beach height** just above sea level — no hills.
+  Sand thrown onto finished land rolls/spreads to the nearest water instead
+  (or is not accepted), so every grain goes toward filling the ocean.
+- **The hourglass is the only sand source.** The player can never dig sand back
+  up from land or beaches. (The big machine only scoops from its own sand bed.)
+
+## 6. Performance requirements (designer's explicit ask)
+
+- **Not drawn when behind you / off-screen** (frustum culling).
+- **Not drawn when past the horizon** — on a sphere, terrain beyond the
+  horizon is skipped entirely.
+- **Hidden things are deferred**: objects blocked from view (e.g. behind the
+  island's trees or the hourglass) shouldn't cost rendering. A full occlusion
+  system is expensive; builder may use a simpler approximation (e.g. coarse
+  occluders, or simply distance-based detail levels) as long as the game stays
+  smooth.
+- Terrain split into **chunks**; only chunks near the player get full detail,
+  distant ones get low detail.
+- Target: smooth play (~60 fps) on an ordinary laptop, even late game.
+
+## 7. Systems
+
+### 7.1 Survival: heat and thirst
+- The player has a **water meter**. It drains while outside shade; faster on
+  sand/desert, and faster the further from home.
+- Shade (under the hourglass, at stations with shade) and the pond stop/refill it.
+- You drink from your **mug** (carried water). Fill the mug at the pond or at
+  water stations.
+- Running out of water → you pass out and wake at home (relaxing-friendly
+  penalty: lose carried sand/unsold cargo, not money or upgrades).
+  *Builder/our call — designer did not specify the death penalty.*
+
+### 7.2 Sand source: the hourglass
+Sand falls continuously from the broken bottom into a pile the player scoops
+from. Upgrades make it fall faster and the pile bigger:
+1. Small crack → 2. Bigger crack → 3. Second crack → 4. Bottom fully broken open.
+
+### 7.3 Sand tools (how much you carry/throw per action)
+1. Bare hands — 1–2 grains
+2. Glove — a full handful
+3. Spoon
+4. Toy shovel
+5. Real shovel
+6. Bucket
+7. Wheelbarrow
+8. Sand cannon — throws far
+9. Sand truck (the car) — drivable, throws sand
+10. **The big machine** — drivable; a digging arm at the front and a sand bed
+    behind it. You load sand into the bed; the arm scoops from the bed and
+    dumps it into the water. Late-game; biggest throughput.
+
+### 7.4 Planet meter
+Shows % of the planet turned into land. Filling it unlocks rings and reveals
+new things (islands, wrecks, ruins to explore/loot).
+
+### 7.5 The money loop: wall → pump → evaporator
+1. **Wall**: an **octagonal (8-sided)** wall placed in the water touching your
+   land. It traps the water inside.
+   Stages: sandbags → stone → metal → giant octagon. Better walls can be placed
+   in deeper water (deeper = better treasure).
+2. **Pump** water out of the enclosure (7 types, faster each):
+   1. Your mug  2. Bucket  3. Hand pump  4. Foot pump
+   5. Motor pump — **burns sand as fuel**  6. Double motor pump  7. Giant pump
+   Pump capacity/storage also grows.
+3. Pumped water goes to the **evaporator** (furnace with chimney) on the home
+   island. It boils water into **steam**; steam is sold for **money**.
+   The evaporator is upgradeable (boils faster).
+4. As the enclosure drains, the seabed is exposed: **treasure** may be found.
+   Treasure can be **sold** or **kept and displayed on the shelf** at home.
+5. Fill the now-empty hole with sand → it becomes land (counts toward the meter).
+   Wall can then be picked up and reused.
+
+### 7.6 Suit (how long you survive the heat)
+1. T-shirt + cap → 2. Sun hat + light clothes → 3. Cooling vest →
+4. Desert suit → 5. Desert suit with canteen belt →
+6. **Water tank on your back** (final; lets you go much further).
+
+### 7.7 Mug (water carried)
+Small mug → big mug → water bottle → canteen. After that the suit's back tank
+takes over.
+
+### 7.8 Water stations
+- When a ring unlocks, **outlines** appear at fixed spots.
+- **Build** a station with **sand**; **upgrade** it with **money**:
+  small water barrel → water station → big station with shade.
+- Stations refill your mug and let you push further from home.
+- Many spread across the planet.
+
+### 7.9 Day / night and monsters
+- Day: build, dig, treasure-hunt.
+- Night: monsters climb out of the water and try to wash away land. Each
+  monster can only turn a **small patch** back into water.
+- Monsters get more dangerous the further out the ring.
+- Weapon: **sand gun**, reloaded with sand. Upgrade mods:
+  bigger magazine, scope, accuracy, faster fire, burst (hit several monsters).
+  More mods may be added.
+
+### 7.10 Ending
+- The giant sea monster lives in the Abyss.
+- Defeat it, then fill its lair with sand → the planet is all land → game ends
+  (ending screen).
+
+### 7.11 Shop
+On the home island. Sells all upgrades for money. (Some things — stations —
+cost sand instead.)
+
+### 7.12 Saving
+Auto-save to the browser regularly; continue from the main menu.
+
+## 8. Build stages (each playable)
+
+1. **Core**: planet with curved horizon, home island, hourglass sand pile,
+   pond + mug, pick up and throw sand, land rising out of water, walk on new
+   land, heat/water meter, chunked terrain + culling, save/load.
+   **Test pace:** stage 1 uses a temporary generous throw (no tool ladder yet)
+   so the designer can quickly see land grow and walk on it. The real slow
+   start (bare hands, 1–2 grains) comes in with stage 2's tool ladder.
+2. **Money & upgrades**: wall, pumps, evaporator, steam sales, treasure, shelf,
+   shop, tool/suit/mug/hourglass ladders.
+3. **Stations & rings**: planet meter, ring unlocks, station outlines/build/upgrade.
+4. **Night & combat**: day/night cycle, monsters, sand gun + mods.
+5. **Boss & ending**.
+
+The first implementation plan covers **stage 1** only; later stages get their
+own plans after the designer plays the previous one.
+
+## 9. Decided by the designer
+Everything in §3, §5.2 rings, §7 ladders (tools, pumps ×7, wall octagon &
+sandbag start, motor pump burns sand, evaporator → steam → money, suit with back
+tank, stations built with sand/upgraded with money, gun mods), small-patch
+monsters, harder further out, boss + fill lair ending, long game, curved planet,
+culling for performance.
+
+## 10. Our calls (designer can override)
+- Three.js in browser, keyboard + mouse, bright low-poly style.
+- Specific suit/mug/hourglass/wall/station steps listed above were proposed by
+  us and accepted in conversation; exact names may change.
+- Evaporator is upgradeable.
+- Death penalty: wake up at home, lose carried sand/cargo only.
+- Home island at a pole; rings measured by distance from it.
+
+## 11. Left to the builder
+- Engine architecture, terrain data structure on the sphere, chunk sizes, LOD.
+- All numbers: prices, drain rates, sand amounts, day length, planet size —
+  tuned so the full game takes several hours.
+- Exact occlusion approach, as long as performance targets hold.
+- Art, sound, UI layout (keep it bright and calm).

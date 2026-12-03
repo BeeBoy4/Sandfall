@@ -1,0 +1,63 @@
+import { test, expect } from 'vitest';
+import * as THREE from 'three';
+import { drainRate, tickSurvival, drink, usePond, respawn, newSurvival, survivalContext } from '../src/game/survival.js';
+import { POND_DIR, dirFromPole } from '../src/world/landmarks.js';
+import { Heightfield } from '../src/world/heightfield.js';
+import { spawnState } from '../src/player/controller.js';
+import { WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_REFILL, MUG_SIPS, SIP_RESTORE, MAX_DT, PLANET_RADIUS as R, POND_RADIUS, SHADE_RADIUS } from '../src/config.js';
+
+const sun = { inShade: false, onPlayerSand: false, angleFromHome: 0 };
+
+test('no drain in shade, refills', () => {
+  expect(drainRate({ ...sun, inShade: true })).toBe(0);
+  const s = { ...newSurvival(), water: 50 };
+  tickSurvival(s, { ...sun, inShade: true }, 0.1);
+  expect(s.water).toBeCloseTo(50 + SHADE_REFILL * 0.1);
+  s.water = WATER_MAX; tickSurvival(s, { ...sun, inShade: true }, 0.1);
+  expect(s.water).toBe(WATER_MAX);
+});
+test('drains faster on player sand and further from home', () => {
+  expect(drainRate(sun)).toBeCloseTo(DRAIN_BASE);
+  expect(drainRate({ ...sun, onPlayerSand: true })).toBeCloseTo(DRAIN_BASE * PLAYER_SAND_MULT);
+  expect(drainRate({ ...sun, angleFromHome: Math.PI / 2 })).toBeCloseTo(DRAIN_BASE * 2);
+});
+test('pass out at zero, respawn resets', () => {
+  const hf = new Heightfield();
+  const s = { ...newSurvival(), water: 0.01 };
+  tickSurvival(s, sun, 0.1);
+  expect(s.water).toBe(0); expect(s.passedOut).toBe(true);
+  const game = { player: spawnState(hf), sand: { pile: 50, carried: 20 }, surv: { ...s, mugSips: 0 }, heightfield: hf };
+  game.player.pos.applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.02);
+  respawn(game);
+  expect(game.sand.carried).toBe(0); expect(game.sand.pile).toBe(50);
+  expect(game.surv).toMatchObject({ water: WATER_MAX, mugSips: MUG_SIPS, passedOut: false });
+  expect(game.player.pos.distanceTo(spawnState(hf).pos)).toBeLessThan(1e-6);
+});
+test('drink uses a sip; empty mug does nothing', () => {
+  const s = { ...newSurvival(), water: 10 };
+  drink(s); expect(s.water).toBe(10 + SIP_RESTORE); expect(s.mugSips).toBe(MUG_SIPS - 1);
+  s.water = 90; drink(s); expect(s.water).toBe(WATER_MAX);
+  s.mugSips = 0; s.water = 5; drink(s); expect(s.water).toBe(5);
+});
+test('pond fills mug and water only when near', () => {
+  const far = { water: 10, mugSips: 0, passedOut: false };
+  usePond(far, dirFromPole(40, 2).multiplyScalar(R));
+  expect(far).toMatchObject({ water: 10, mugSips: 0 });
+  const near = { water: 10, mugSips: 0, passedOut: false };
+  usePond(near, POND_DIR.clone().multiplyScalar(R + 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), (POND_RADIUS + 1) / R));
+  expect(near).toMatchObject({ water: WATER_MAX, mugSips: MUG_SIPS });
+});
+test('survivalContext: shade near hourglass, player sand detected', () => {
+  const hf = new Heightfield();
+  expect(survivalContext(dirFromPole(SHADE_RADIUS - 1, 1).multiplyScalar(R), hf).inShade).toBe(true);
+  expect(survivalContext(dirFromPole(SHADE_RADIUS + 3, 1).multiplyScalar(R), hf).inShade).toBe(false);
+  const d = dirFromPole(0.1 * R, 0);
+  hf.addSand(d, 1e4, 6);
+  const ctx = survivalContext(d.clone().multiplyScalar(R), hf);
+  expect(ctx.onPlayerSand).toBe(true); expect(ctx.angleFromHome).toBeCloseTo(0.1, 3);
+});
+test('huge dt is clamped', () => {
+  const s = newSurvival();
+  tickSurvival(s, { ...sun, onPlayerSand: true, angleFromHome: Math.PI }, 60);
+  expect(WATER_MAX - s.water).toBeLessThanOrEqual(DRAIN_BASE * PLAYER_SAND_MULT * 3 * MAX_DT + 1e-9);
+});

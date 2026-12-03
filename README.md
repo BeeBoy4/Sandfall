@@ -1,1 +1,37 @@
-# tron
+# Sand Planet
+
+A first-person browser game: turn an ocean planet into land, one handful of sand at a time.
+
+Step 1 (the core) is playable: scoop sand from the giant broken hourglass, throw it into the sea,
+watch new beach rise out of the water, walk on it — and keep an eye on your water in the heat.
+
+## Play
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address Vite prints (usually http://localhost:5173) and click **Start**.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| **W A S D** | Move |
+| **Shift** | Run |
+| **Mouse** | Look |
+| **E** | Scoop sand at the hourglass · fill your mug at the pond |
+| **Click** | Throw sand (the ring shows where it lands) |
+| **F** | Drink from your mug |
+| **Esc** | Pause (the game saves) |
+
+The game saves automatically every 30 seconds, when you pause, and when you close the tab.
+
+## Developing
+
+- `npm test` — unit tests (Vitest)
+- `npm run build` then `node scripts/screenshot.mjs` — headless screenshot to `scratch/`
+- `npm run build` then `node scripts/perf-check.mjs` — performance check
+- All tuning numbers are in `src/config.js`.
+- Design: `docs/superpowers/specs/2026-12-03-sand-planet-design.md`

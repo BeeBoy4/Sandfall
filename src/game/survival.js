@@ -1,0 +1,57 @@
+// Heat and thirst: a water meter that drains in the sun, a mug to drink from, the pond and shade to recover.
+import {
+  WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, SHADE_RADIUS, SHADE_REFILL, POND_RADIUS, INTERACT_RANGE,
+  MUG_SIPS, SIP_RESTORE, MAX_DT,
+} from '../config.js';
+import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
+import { angleFromPole } from '../world/seabed.js';
+import { spawnState } from '../player/controller.js';
+
+export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, passedOut: false }; }
+
+export function survivalContext(playerPos, heightfield) {
+  return {
+    inShade: groundDistance(playerPos, HOURGLASS_DIR) <= SHADE_RADIUS,
+    onPlayerSand: heightfield.isPlayerSand(heightfield.cellAt(playerPos)),
+    angleFromHome: angleFromPole(playerPos),
+  };
+}
+
+export function drainRate({ inShade, onPlayerSand, angleFromHome }) {
+  if (inShade) return 0;
+  return DRAIN_BASE * (onPlayerSand ? PLAYER_SAND_MULT : 1) * (1 + angleFromHome / (Math.PI / 2));
+}
+
+export function tickSurvival(surv, ctx, dt) {
+  dt = Math.min(dt, MAX_DT);
+  if (surv.passedOut) return surv;
+  if (ctx.inShade) surv.water = Math.min(WATER_MAX, surv.water + SHADE_REFILL * dt);
+  else surv.water = Math.max(0, surv.water - drainRate(ctx) * dt);
+  if (surv.water <= 0) surv.passedOut = true;
+  return surv;
+}
+
+export function drink(surv) {
+  if (surv.mugSips <= 0) return surv;
+  surv.mugSips--;
+  surv.water = Math.min(WATER_MAX, surv.water + SIP_RESTORE);
+  return surv;
+}
+
+export function nearPond(playerPos) { return groundDistance(playerPos, POND_DIR) <= POND_RADIUS + INTERACT_RANGE; }
+
+export function usePond(surv, playerPos) {
+  if (!nearPond(playerPos)) return surv;
+  surv.mugSips = MUG_SIPS;
+  surv.water = WATER_MAX;
+  return surv;
+}
+
+/** After passing out: wake at home, lose carried sand only. */
+export function respawn(game) {
+  const fresh = spawnState(game.heightfield);
+  game.player.pos.copy(fresh.pos); game.player.forward.copy(fresh.forward); game.player.pitch = 0;
+  game.sand.carried = 0;
+  Object.assign(game.surv, newSurvival());
+  return game;
+}

@@ -1,0 +1,157 @@
+import * as THREE from 'three';
+import { Heightfield } from './world/heightfield.js';
+import { TerrainChunks } from './render/terrainChunks.js';
+import { createScenery } from './render/scenery.js';
+import { MAX_DT } from './config.js';
+import { spawnState, stepPlayer, cameraFromPlayer } from './player/controller.js';
+import { createInput } from './player/input.js';
+import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourglass } from './game/sand.js';
+import { createHourglass } from './render/hourglass.js';
+import { createProps } from './render/props.js';
+import { createThrowFx } from './render/throwFx.js';
+import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX } from './config.js';
+import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
+import { createHud } from './ui/hud.js';
+import { createMenu } from './ui/menu.js';
+import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
+import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT } from './config.js';
+import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
+import { angleFromPole } from './world/seabed.js';
+
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 1500);
+createScenery(scene);
+
+const heightfield = new Heightfield();
+const terrain = new TerrainChunks(scene, heightfield);
+
+const input = createInput(canvas);
+const player = spawnState(heightfield);
+const sand = newSandState();
+const hourglass = createHourglass(scene, heightfield.heightAtDir({ x: 0, y: 1, z: 0 }));
+createProps(scene, heightfield);
+const throwFx = createThrowFx(scene);
+const surv = newSurvival();
+const hud = createHud();
+let faintTimer = 0;
+// Ring showing where thrown sand will land.
+const marker = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.5, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+marker.renderOrder = 2;
+scene.add(marker);
+const _Y = new THREE.Vector3(0, 0, 1);
+
+// --- menu, pause, saving ---
+const params = new URLSearchParams(location.search);
+let playing = params.has('autoplay'); // test scripts skip the menu
+let resetting = false, saveTimer = 0;
+const game = { heightfield, player, sand, surv };
+if (params.has('debugFill')) {
+  // Performance test: turn a wide ring of sea around the island into land.
+  resetting = true; // never save this debug world
+  const d = { x: 0, y: 0, z: 0 }, list = [];
+  for (let i = 0; i < CELL_COUNT; i++) {
+    const a = angleFromPole(cellToDir(i, d));
+    if (a > ISLAND_ANGLE && a < 0.25 && heightfield.seabed(i) < 0) { heightfield.setHeight(i, BEACH_HEIGHT, true); list.push(i); }
+  }
+  heightfield.emit(list);
+}
+const save = () => { if (!resetting) saveGame(game); };
+function applyLoaded(l) {
+  player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
+  Object.assign(sand, l.sand); Object.assign(surv, l.surv);
+}
+const menu = createMenu({
+  hasSave: hasSave(),
+  onContinue() { const l = loadGame(heightfield); if (l) applyLoaded(l); start(); },
+  onNew() {
+    if (hasSave()) { resetting = true; clearSave(); location.reload(); return; }
+    start();
+  },
+  onResume: () => start(),
+});
+function start() { menu.hide(); input.requestLock(); playing = true; }
+input.onLockChange((locked) => { if (!locked && playing) { playing = false; save(); menu.show(); } });
+if (playing) menu.hide();
+canvas.addEventListener('click', () => { if (!input.locked && playing) input.requestLock(); });
+addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+const _view = new THREE.Vector3();
+window.__debug = { player, heightfield, sand, surv, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+
+function syncCamera() {
+  const c = cameraFromPlayer(player);
+  camera.position.copy(c.position);
+  camera.quaternion.copy(c.quaternion);
+}
+syncCamera();
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let last = performance.now(), fpsAcc = 0, fpsN = 0;
+window.__stats = { fps: 0, drawCalls: 0, chunksVisible: 0 };
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, MAX_DT);
+  last = now;
+  const inp = input.sample();
+  if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());
+  if (window.__debug.autoWalk) { inp.moveZ = 1; inp.sprint = true; inp.lookDX = 0.08 * dt; }
+  hud.setVisible(playing);
+  if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  saveTimer += dt;
+  if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
+  tickPile(sand, dt);
+  if (surv.passedOut) {
+    // Fade out, then wake up at home.
+    hud.setFaint(true);
+    faintTimer += dt;
+    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); faintTimer = 0; hud.setFaint(false); }
+  } else {
+    stepPlayer(player, inp, dt, heightfield);
+    const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
+    if (inp.interact) { if (nearGlass) scoop(sand, player.pos); else if (atPond) usePond(surv, player.pos); }
+    if (inp.drink) drink(surv);
+    const ctx = survivalContext(player.pos, heightfield);
+    tickSurvival(surv, ctx, dt);
+
+    _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const target = throwTarget(camera.position, _view, heightfield);
+    if (inp.throw && sand.carried > 0) {
+      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)));
+      const { used } = throwSand(sand, target, heightfield);
+      if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
+    }
+    marker.visible = sand.carried > 0;
+    if (marker.visible) {
+      marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.heightAtDir(target)) + 0.08);
+      marker.quaternion.setFromUnitVectors(_Y, target);
+    }
+    let hintText = '';
+    if (nearGlass && sand.carried < CARRY_MAX) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug and drink';
+    else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
+    else if (surv.water < 25 && surv.mugSips > 0) hintText = 'F — drink from your mug';
+    else if (surv.water < 25) hintText = 'You need water! Head to the pond or the hourglass shade';
+    hud.update({ surv, sand, hintText, inShade: ctx.inShade });
+  }
+  syncCamera();
+  hourglass.update(dt, sand.pile);
+  throwFx.update(dt);
+  terrain.update(camera);
+  renderer.render(scene, camera);
+  fpsAcc += dt; fpsN++;
+  if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+  window.__stats.drawCalls = renderer.info.render.calls;
+  window.__stats.chunksVisible = terrain.stats().visible;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
