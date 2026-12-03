@@ -23,7 +23,7 @@ const POSES = {
   // reaching for the pile: fingers just slightly opened and relaxed (not stretched flat)
   reach: { fingers: [[0.3, 0.3], [0.32, 0.32], [0.38, 0.36], [0.42, 0.4]], thumb: [0.1, 0.15] },
   // fist through the mug handle, thumb resting on top of the handle
-  grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.95, 0.55] },
+  grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.55, 0.3] },
 };
 
 function capsule(r, len, mat) {
@@ -227,7 +227,7 @@ export function createHands() {
         // grip point: inside the curl of the middle finger (between its middle joint and fingertip)
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
-        mug.position.copy(grip).sub(_v.set(0.043, 0.0, 0).applyQuaternion(mug.quaternion));
+        mug.position.copy(grip).sub(_v.set(0.047, 0.016, 0).applyQuaternion(mug.quaternion));
         const f = mugSips / MUG_SIPS;
         water.visible = f > 0;
         water.position.y = -0.04 + 0.075 * f;
