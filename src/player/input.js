@@ -12,7 +12,7 @@ export function filterLook(dx, dy, prev = { dx: 0, dy: 0 }) {
 export function createInput(canvas) {
   const keys = new Set();
   let lastMove = { dx: 0, dy: 0 };
-  let dx = 0, dy = 0, interact = false, drink = false, throwing = false, admin = false;
+  let dx = 0, dy = 0, interact = false, throwing = false, admin = false, slot = -1, wheel = 0;
   const lockCbs = [], escCbs = [];
   const api = {
     locked: false,
@@ -26,9 +26,9 @@ export function createInput(canvas) {
         sprint: k('ShiftLeft') || k('ShiftRight'),
         jump: k('Space'),
         lookDX: dx * SENSITIVITY, lookDY: dy * SENSITIVITY,
-        interact, drink, throw: throwing, admin,
+        interact, throw: throwing, admin, slot, slotDelta: wheel,
       };
-      dx = dy = 0; interact = drink = throwing = admin = false;
+      dx = dy = 0; interact = throwing = admin = false; slot = -1; wheel = 0;
       return out;
     },
     onLockChange(cb) { lockCbs.push(cb); },
@@ -49,7 +49,7 @@ export function createInput(canvas) {
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;
-    if (e.code === 'KeyF' && !e.repeat) drink = true;
+    if (!e.repeat && /^Digit[1-3]$/.test(e.code)) slot = Number(e.code[5]) - 1;
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
@@ -59,6 +59,7 @@ export function createInput(canvas) {
     lastMove = { dx: e.movementX, dy: e.movementY };
     dx += f.dx; dy += f.dy;
   });
+  addEventListener('wheel', (e) => { if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY); }, { passive: true });
   addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) throwing = true; });
   document.addEventListener('pointerlockchange', () => {
     api.locked = document.pointerLockElement === canvas;

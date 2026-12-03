@@ -12,6 +12,9 @@ import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, CARRY_MAX, MUG_SIPS, WATER_MAX, THROW_RADIUS } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, drink, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
+import { createHotbar } from './ui/hotbar.js';
+import { createHands } from './render/hands.js';
+import { newInventory, selectSlot, cycleSlot, held, actionBlock } from './game/inventory.js';
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint } from './game/admin.js';
@@ -40,6 +43,18 @@ createProps(scene, heightfield);
 const throwFx = createThrowFx(scene);
 const surv = newSurvival();
 const hud = createHud();
+const hotbar = createHotbar();
+const hands = createHands();
+const inv = newInventory();
+// Short message when something is refused (e.g. switching to the mug with sand in your hand).
+let flashText = '', flashTimer = 0;
+const REFUSE = {
+  handFull: 'Your hand is full — throw the sand first',
+  locked: 'Locked — tools come later',
+  needHands: 'Put the mug away first (1)',
+  needMug: 'Take out your mug (2)',
+};
+function refuse(reason) { flashText = REFUSE[reason] || ''; flashTimer = 1.8; hotbar.shake(); }
 let faintTimer = 0;
 const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
@@ -122,9 +137,22 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  hands.resize(w / h);
 }
 addEventListener('resize', resize);
 resize();
+
+// World first, then the first-person hands in their own scene on top (depth cleared so they never clip).
+renderer.info.autoReset = false;
+function renderAll(withHands) {
+  renderer.info.reset();
+  renderer.render(scene, camera);
+  if (!withHands) return;
+  renderer.autoClear = false;
+  renderer.clearDepth();
+  renderer.render(hands.scene, hands.camera);
+  renderer.autoClear = true;
+}
 
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
 window.__stats = { fps: 0, drawCalls: 0, chunksVisible: 0 };
@@ -143,7 +171,8 @@ function frame(now) {
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: PILE_RATE,
       carried: sand.carried, water: surv.water, fps: window.__stats.fps });
   }
-  if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  hotbar.setVisible(playing);
+  if (!playing) { hourglass.update(dt, sand.pile); terrain.update(camera); renderAll(false); requestAnimationFrame(frame); return; }
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt);
@@ -155,37 +184,57 @@ function frame(now) {
   } else {
     stepPlayer(player, inp, dt, heightfield);
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
-    if (inp.interact) { if (nearGlass) scoop(sand, player.pos); else if (atPond) usePond(surv, player.pos); }
-    if (inp.drink) drink(surv);
+    // switch what's in hand (1/2/3, mouse wheel)
+    if (inp.slot >= 0 || inp.slotDelta) {
+      const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
+      if (!r.ok) refuse(r.reason);
+      hands.setHeld(held(inv));
+    }
+    if (inp.interact) {
+      if (nearGlass) { const b = actionBlock(inv, 'scoop'); if (b) refuse(b); else scoop(sand, player.pos); }
+      else if (atPond) { const b = actionBlock(inv, 'fillMug'); if (b) refuse(b); else usePond(surv, player.pos); }
+    }
     const ctx = survivalContext(player.pos, heightfield);
     tickSurvival(surv, ctx, dt);
 
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
-    if (inp.throw && sand.carried > 0) {
-      const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
-      const { used } = throwSand(sand, target, heightfield);
-      if (used > 0) throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land);
+    // click: throw sand (hands) or take a sip (mug)
+    if (inp.throw) {
+      if (held(inv) === 'mug') {
+        if (surv.mugSips > 0) { drink(surv); hands.drinkSip(); }
+        else { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
+      } else if (sand.carried > 0) {
+        const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
+        const { used } = throwSand(sand, target, heightfield);
+        if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
+      }
     }
-    marker.visible = sand.carried > 0;
+    marker.visible = sand.carried > 0 && held(inv) === 'hands';
     if (marker.visible) {
       marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
       marker.quaternion.setFromUnitVectors(_Y, target);
     }
+    const mugOut = held(inv) === 'mug';
+    flashTimer -= dt;
     let hintText = '';
     if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
-    else if (nearGlass && sand.carried < CARRY_MAX) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
-    else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug and drink';
+    else if (flashTimer > 0) hintText = flashText;
+    else if (nearGlass && sand.carried < CARRY_MAX && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    else if (nearGlass && sand.carried < CARRY_MAX && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
+    else if (atPond && (surv.mugSips < MUG_SIPS || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
-    else if (surv.water < 25 && surv.mugSips > 0) hintText = 'F — drink from your mug';
-    else if (surv.water < 25) hintText = 'You need water! Head to the pond or the hourglass shade';
+    else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
+    else if (surv.water < 25) hintText = 'You need water! Head to the pond';
     hud.update({ surv, sand, hintText, inShade: ctx.inShade });
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips });
   }
   syncCamera();
   hourglass.update(dt, sand.pile);
   throwFx.update(dt);
   terrain.update(camera);
-  renderer.render(scene, camera);
+  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  renderAll(!surv.passedOut);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   window.__stats.drawCalls = renderer.info.render.calls;

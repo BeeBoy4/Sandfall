@@ -1,0 +1,246 @@
+// First-person right hand in a work glove, drawn in its own small scene on top of the world (so it never
+// clips into terrain). Poses: relaxed, pinching a little heap of sand, holding the mug. Animations: walk bob,
+// switch (drop down / come back up), throw (flick, grains fly), drink (mug to the mouth, tilt).
+import * as THREE from 'three';
+import { MUG_SIPS } from '../config.js';
+
+const GLOVE = new THREE.MeshLambertMaterial({ color: '#c9a46c', flatShading: true });
+const GLOVE_DARK = new THREE.MeshLambertMaterial({ color: '#9c7646', flatShading: true });
+const STITCH = new THREE.MeshLambertMaterial({ color: '#7a5a34', flatShading: true });
+const SAND = new THREE.MeshLambertMaterial({ color: '#e9cf8f', flatShading: true });
+const CLAY = new THREE.MeshLambertMaterial({ color: '#b8653f', flatShading: true });
+const CLAY_IN = new THREE.MeshLambertMaterial({ color: '#7d3f24', flatShading: true, side: THREE.BackSide });
+const WATER = new THREE.MeshLambertMaterial({ color: '#5fb6d9', transparent: true, opacity: 0.9 });
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+// Finger curl poses: [base joint, middle joint] per finger (index, middle, ring, pinky), thumb [swing, curl].
+const POSES = {
+  relaxed: { fingers: [[0.35, 0.35], [0.4, 0.4], [0.45, 0.45], [0.5, 0.5]], thumb: [0.25, 0.2] },
+  pinch: { fingers: [[0.95, 0.75], [1.05, 0.7], [1.4, 1.3], [1.5, 1.35]], thumb: [0.95, 0.35] },
+  open: { fingers: [[-0.05, 0], [-0.05, 0], [0, 0], [0.05, 0]], thumb: [-0.1, 0] },
+  grip: { fingers: [[0.95, 0.9], [1.0, 0.9], [1.05, 0.95], [1.1, 1.0]], thumb: [0.55, 0.35] },
+};
+
+function capsule(r, len, mat) {
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 2, 6), mat);
+  m.rotation.x = Math.PI / 2; // along -z (forward)
+  m.position.z = -len / 2;
+  return m;
+}
+
+/** A finger: two segments that curl downward (rotation about x). */
+function makeFinger(r, l1, l2) {
+  const base = new THREE.Group();
+  base.add(capsule(r, l1, GLOVE));
+  const mid = new THREE.Group();
+  mid.position.z = -l1 - r * 0.6;
+  mid.add(capsule(r * 0.95, l2, GLOVE));
+  const tip = new THREE.Object3D(); tip.position.z = -l2 - r; mid.add(tip);
+  base.add(mid);
+  return { base, mid, tip };
+}
+
+function buildHand() {
+  const hand = new THREE.Group();
+  // palm: a slightly squashed rounded block, knuckle side forward
+  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.032, 0.09, 2, 1, 2), GLOVE);
+  palm.geometry.translate(0, 0, -0.045);
+  hand.add(palm);
+  // seam stitch across the back of the hand
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.005), STITCH);
+  seam.position.set(0, 0.017, -0.05); hand.add(seam);
+  // cuff
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.07, 8), GLOVE_DARK);
+  cuff.rotation.x = Math.PI / 2; cuff.scale.set(1, 1, 0.62); cuff.position.z = 0.03; hand.add(cuff);
+  const fingers = [];
+  // right hand, palm down: index on the thumb side (-x), pinky outside (+x)
+  const specs = [[0.0115, 0.032, 0.028, -0.03], [0.012, 0.035, 0.03, -0.009], [0.0115, 0.033, 0.028, 0.012], [0.01, 0.026, 0.022, 0.032]];
+  for (const [r, l1, l2, x] of specs) {
+    const f = makeFinger(r, l1, l2);
+    f.base.position.set(x, 0, -0.088);
+    hand.add(f.base); fingers.push(f);
+  }
+  // thumb: from the inner side, angled forward-inward
+  const thumbRoot = new THREE.Group();
+  thumbRoot.position.set(-0.044, -0.008, -0.035);
+  thumbRoot.rotation.y = 0.85;
+  const thumb = makeFinger(0.013, 0.03, 0.026);
+  thumbRoot.add(thumb.base);
+  hand.add(thumbRoot);
+  return { hand, fingers, thumb, thumbRoot };
+}
+
+function buildMug() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.085, 10, 1, true), CLAY);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.029, 0.083, 10, 1, true), CLAY_IN);
+  const bottom = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.006, 10), CLAY);
+  bottom.position.y = -0.0425;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0345, 0.0035, 4, 12), CLAY);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.0425;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 4, 8, Math.PI), CLAY);
+  handle.rotation.z = Math.PI / 2; handle.position.x = 0.036; // toward the hand
+  const water = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), WATER);
+  water.rotation.x = -Math.PI / 2;
+  g.add(body, inner, bottom, rim, handle, water);
+  return { mug: g, water };
+}
+
+export function createHands() {
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 5);
+  scene.add(new THREE.HemisphereLight('#fff4dc', '#7a6a50', 1.15));
+  const sun = new THREE.DirectionalLight('#fff1d0', 1.1); sun.position.set(0.6, 1, 0.4); scene.add(sun);
+
+  const rig = new THREE.Group(); // moves for bob / switch / throw / drink
+  scene.add(rig);
+  const { hand, fingers, thumb, thumbRoot } = buildHand();
+  rig.add(hand);
+  // rest pose: lower right, palm facing a bit inward, fingers forward
+  // rest pose: lower right; rolled so the thumb is on top and the palm faces the screen centre,
+  // fingers angled up, forward and a little left — the pinch faces you
+  const REST = { x: 0.17, y: -0.14, z: -0.38, rx: 0.85, ry: 0.4, rz: -1.3 };
+
+  // sand heap held in the pinch: small grains clustered between thumb tip and index tip
+  const GRAINS = 60;
+  const grainGeo = new THREE.IcosahedronGeometry(0.0058, 0);
+  const heap = new THREE.InstancedMesh(grainGeo, SAND, GRAINS);
+  heap.frustumCulled = false;
+  const heapOffsets = [];
+  for (let i = 0; i < GRAINS; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.02, y = Math.random() * 0.016;
+    heapOffsets.push(new THREE.Vector3(Math.cos(a) * r, y - r * 0.4, Math.sin(a) * r));
+  }
+  rig.add(heap);
+
+  // grains trickling down from the pinch, and grains flung by a throw (camera-space particles)
+  const PMAX = 80;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(PMAX * 3); pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: '#e9cf8f', size: 0.006, sizeAttenuation: true }));
+  parts.frustumCulled = false; scene.add(parts);
+  const pVel = new Float32Array(PMAX * 3), pLife = new Float32Array(PMAX);
+  let pNext = 0;
+  function emit(p, v) {
+    const i = pNext; pNext = (pNext + 1) % PMAX;
+    pPos.set([p.x, p.y, p.z], i * 3); pVel.set([v.x, v.y, v.z], i * 3); pLife[i] = 0.9;
+  }
+
+  const { mug, water } = buildMug();
+  rig.add(mug);
+
+  let shown = 'hands', want = 'hands';
+  let switchT = 1; // 0..1: drop down then up
+  let throwT = 1, drinkT = 1; // 0..1 animation progress
+  let bobT = 0, trickleT = 0, mugTilt = 0;
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  const cur = JSON.parse(JSON.stringify(POSES.relaxed));
+  const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+  function applyPose(target, k) {
+    for (let f = 0; f < 4; f++) for (let j = 0; j < 2; j++) cur.fingers[f][j] = lerp(cur.fingers[f][j], target.fingers[f][j], k);
+    cur.thumb[0] = lerp(cur.thumb[0], target.thumb[0], k); cur.thumb[1] = lerp(cur.thumb[1], target.thumb[1], k);
+    fingers.forEach((fg, f) => { fg.base.rotation.x = -cur.fingers[f][0]; fg.mid.rotation.x = -cur.fingers[f][1]; });
+    thumbRoot.rotation.x = -cur.thumb[0] * 0.6;
+    thumb.base.rotation.y = -cur.thumb[0] * 0.9; thumb.mid.rotation.x = -cur.thumb[1];
+  }
+
+  return {
+    scene, camera,
+    /** Item in hand changed ('hands' | 'mug'): play the drop-and-raise switch. */
+    setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
+    throwFlick() { throwT = 0; },
+    drinkSip() { drinkT = 0; },
+    resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
+    update(dt, { carried, mugSips, moving, sprint }) {
+      // switch: first half drops out of view, swap, second half comes back
+      if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
+      const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
+      throwT = Math.min(1, throwT + dt / 0.38);
+      drinkT = Math.min(1, drinkT + dt / 0.9);
+      bobT += dt * (moving ? (sprint ? 13 : 9) : 1.6);
+      const bobAmp = moving ? (sprint ? 0.014 : 0.009) : 0.003;
+
+      // pose
+      let target = POSES.relaxed;
+      if (shown === 'mug') target = POSES.grip;
+      else if (carried > 0) target = POSES.pinch;
+      if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
+      applyPose(target, Math.min(1, dt * 14));
+
+      // rig position: rest + bob + switch drop + throw flick + drink lift
+      let x = REST.x + Math.cos(bobT) * bobAmp, y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp, z = REST.z;
+      let rx = REST.rx, ry = REST.ry, rz = REST.rz;
+      if (shown === 'hands' && throwT < 1) {
+        const t = throwT;
+        const wind = t < 0.3 ? ease(t / 0.3) : 1 - ease((t - 0.3) / 0.7);
+        const fling = t < 0.3 ? -0.3 * ease(t / 0.3) : Math.sin(((t - 0.3) / 0.7) * Math.PI);
+        z -= 0.12 * fling; y += 0.05 * fling + 0.02 * wind; rx += 0.6 * fling - 0.3 * wind;
+      }
+      if (shown === 'mug') {
+        // hand wrapped round the mug from the right, fingers pointing forward-left; drinking lifts it to the mouth
+        x = 0.18; y += 0.0; z = -0.39; rx = 0.1; ry = 0.55; rz = -1.35;
+        mugTilt = 0;
+        if (drinkT < 1) {
+          const t = drinkT, k = t < 0.3 ? ease(t / 0.3) : t > 0.75 ? 1 - ease((t - 0.75) / 0.25) : 1;
+          x = lerp(x, 0.06, k); y = lerp(y, -0.03, k); z = lerp(z, -0.25, k); mugTilt = 1.0 * k;
+        }
+      }
+      rig.position.set(x, y, z);
+      rig.rotation.set(rx, ry, rz);
+      // mug placement in the hand's grip
+      mug.visible = shown === 'mug';
+      if (mug.visible) {
+        // in the palm (palm side is -y in hand space); kept upright on screen whatever the hand's angle,
+        // tilted toward you while drinking
+        mug.position.set(0.0, -0.075, -0.065);
+        _q.setFromEuler(_e.set(mugTilt, 0, 0));
+        mug.quaternion.copy(rig.quaternion).invert().multiply(_q);
+        const f = mugSips / MUG_SIPS;
+        water.visible = f > 0;
+        water.position.y = -0.04 + 0.075 * f;
+        const s = 0.88 + 0.12 * f; water.scale.set(s, s, 1);
+      }
+
+      // sand heap at the pinch point (between the thumb tip and the index/middle tips)
+      const pinchHeap = shown === 'hands' && carried > 0 && !(throwT < 1 && throwT >= 0.35);
+      heap.visible = pinchHeap;
+      rig.updateMatrixWorld(true);
+      thumb.tip.getWorldPosition(_tipA); fingers[0].tip.getWorldPosition(_tipB);
+      const centre = _tipA.add(_tipB).multiplyScalar(0.5);
+      rig.worldToLocal(centre);
+      if (pinchHeap) {
+        const n = Math.min(GRAINS, Math.round(26 + 17 * carried));
+        heap.count = n;
+        const sc = 0.75 + 0.25 * Math.min(1, carried / 2);
+        for (let i = 0; i < n; i++) {
+          _v.copy(heapOffsets[i]).multiplyScalar(sc).add(centre);
+          heap.setMatrixAt(i, _m.makeTranslation(_v.x, _v.y, _v.z));
+        }
+        heap.instanceMatrix.needsUpdate = true;
+        // now and then a grain slips out and falls
+        trickleT -= dt;
+        if (trickleT <= 0) {
+          trickleT = 0.12 + Math.random() * 0.5;
+          _v.copy(centre); rig.localToWorld(_v);
+          emit(_v, { x: (Math.random() - 0.5) * 0.02, y: -0.05, z: 0 });
+        }
+      }
+      // a throw flings a spray of grains forward out of the fingertips
+      if (shown === 'hands' && throwT >= 0.35 && throwT - dt / 0.38 < 0.35) {
+        _v.copy(centre); rig.localToWorld(_v);
+        for (let k = 0; k < 24; k++) emit(_v, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
+      }
+      // particles: fall under gravity in camera space, fade by dropping off-screen
+      for (let i = 0; i < PMAX; i++) {
+        if (pLife[i] <= 0) { pPos[i * 3 + 1] = -10; continue; }
+        pLife[i] -= dt;
+        pVel[i * 3 + 1] -= 2.5 * dt;
+        pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+      }
+      pGeo.attributes.position.needsUpdate = true;
+    },
+  };
+}

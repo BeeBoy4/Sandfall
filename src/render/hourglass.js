@@ -37,7 +37,7 @@ export function createHourglass(scene, groundH) {
   const N = 300, pos = new Float32Array(N * 3), speed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3 + 1] = Math.random() * NECK; speed[i] = 1 + Math.random() * 0.5; }
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stream = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#f3d58c', size: 0.18 }));
+  const stream = new THREE.Points(pg, new THREE.PointsMaterial({ color: '#f3d58c', size: 0.045 }));
   stream.frustumCulled = false; g.add(stream);
   // pile
   const pile = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 16), SAND);

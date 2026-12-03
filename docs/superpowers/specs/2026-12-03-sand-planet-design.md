@@ -196,7 +196,14 @@ to get out before a monster grabs them and pulls them under. Build this with thi
 On the home island. Sells all upgrades for money. (Some things — stations —
 cost sand instead.)
 
-### 7.12 Saving
+### 7.12 Hands and hotbar (part 2)
+- First-person gloved right hand. One thing in hand at a time; hotbar slots: 1 hands (sand), 2 mug,
+  3 locked (tools later). Switch with 1/2/3 or the mouse wheel. Can't take the mug out with sand in hand.
+- Hands: E scoops at the hourglass, click throws. Mug: E fills at the pond, click drinks (F removed).
+- Hand poses: relaxed, pinching a heap of grains (size grows with carried sand, grains trickle), mug grip.
+  Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
+
+### 7.13 Saving
 Auto-save to the browser regularly; continue from the main menu.
 
 ## 8. Build stages (each playable)

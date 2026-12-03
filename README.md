@@ -23,12 +23,12 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **W A S D** | Move |
 | **Shift** | Run |
 | **Mouse** | Look |
-| **E** | Scoop sand at the hourglass · fill your mug at the pond |
-| **Click** | Throw sand (the ring shows where it lands) |
-| **F** | Drink from your mug |
+| **1 / 2** or **mouse wheel** | Hands / mug — one thing in your hand at a time (you can't take the mug out with sand in your hand) |
+| **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) |
+| **Click** | Throw sand (hands — the ring shows where it lands) · drink (mug) |
 | **Space** | Jump |
-| **F3** | Admin view: green = walkable, yellow = almost land, red = water, plus the numbers |
-| **Esc** | Pause (the game saves) |
+| **F3** | Admin view: green = walk, blue = wade, yellow = almost land, red = water, plus the numbers |
+| **Esc** | Pause (the game saves) · Esc again to continue |
 
 The game saves automatically every 30 seconds, when you pause, and when you close the tab.
 
