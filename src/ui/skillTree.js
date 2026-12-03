@@ -7,8 +7,8 @@ const ICONS = {
   crack: `<svg viewBox="0 0 32 32"><path d="M8 4h16M8 28h16" stroke="#6b4524" stroke-width="2.4" stroke-linecap="round"/><path d="M10 5c0 6 5 8 5 11s-5 5-5 11h12c0-6-5-8-5-11s5-5 5-11z" fill="#dff3f7" stroke="#5c7d86" stroke-width="1.4"/><path d="M12 26c1-3 3-4 4-6 1 2 3 3 4 6z" fill="#f1c96f"/><path d="M19 7l-2 3 2 1-2 3" fill="none" stroke="#2c4a52" stroke-width="1.2"/></svg>`,
   // sack of sand
   carry: `<svg viewBox="0 0 32 32"><path d="M12 9c-4 4-7 9-7 13 0 4 3 6 11 6s11-2 11-6c0-4-3-9-7-13z" fill="#c9a36a" stroke="#5c4123" stroke-width="1.4" stroke-linejoin="round"/><path d="M11 6l3 3h4l3-3" fill="none" stroke="#5c4123" stroke-width="1.6"/><path d="M12 9h8" stroke="#5c4123" stroke-width="2"/></svg>`,
-  // hand flinging sand
-  throw: `<svg viewBox="0 0 32 32"><path d="M5 25c3-1 6-4 8-8l3-6c.8-1.6 3-.6 2.4 1L16 17h7c1.6 0 1.6 2.4 0 2.4h-3 3.4c1.6 0 1.6 2.4 0 2.4H20h2.4c1.4 0 1.4 2.2 0 2.2H14c-3 0-5 1-7 2z" fill="#d2ae74" stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"/><circle cx="22" cy="8" r="1.4" fill="#e8c27a"/><circle cx="26" cy="11" r="1.1" fill="#e8c27a"/><circle cx="25" cy="5" r="1" fill="#e8c27a"/><circle cx="28.5" cy="7" r=".9" fill="#e8c27a"/></svg>`,
+  // shovel: the sand-tool ladder
+  tool: `<svg viewBox="0 0 32 32"><path d="M5 28L18 15" stroke="#a8743f" stroke-width="2.8" stroke-linecap="round"/><path d="M3 27l3 3M3.5 30.5l3-3" stroke="#6b4524" stroke-width="2" stroke-linecap="round"/><path d="M16 13l6-6c2-2 6-2 7 1s-1 5-3 7l-6 6z" fill="#c4ccd1" stroke="#5f6a70" stroke-width="1.3" stroke-linejoin="round"/><circle cx="24" cy="9" r="2.4" fill="#e9cf8f"/></svg>`,
   // rubber boot
   boots: `<svg viewBox="0 0 32 32"><path d="M10 4h9v15l7 3c2 1 2 3 2 5v1H8V24c0-2 2-4 2-6z" fill="#e0b13a" stroke="#5a4313" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 25h20" stroke="#5a4313" stroke-width="1.4"/><path d="M10 8h9" stroke="#5a4313" stroke-width="1.2"/></svg>`,
   mug: `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.4 19a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M21.6 12h2.4a3.2 3.2 0 0 1 0 6.4h-2.8" fill="none" stroke="#5a2c16" stroke-width="1.6"/><ellipse cx="14.5" cy="8" rx="7.5" ry="1.8" fill="#6cc6ea" stroke="#5a2c16" stroke-width="1.2"/></svg>`,
@@ -97,7 +97,7 @@ export function createSkillTree({ onBuy, onClose }) {
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw, or shake the bank when there isn't enough sand. */
     result(r, id) {
-      if (r.ok) { const b = BRANCHES.find((x) => x.id === id); say(`${b.title}: ${b.levels[up.levels[id]].name}!`); }
+      if (r.ok) { const b = BRANCHES.find((x) => x.id === id), l = b.levels[up.levels[id]]; say(`${b.title}: ${l.name}!${l.tool ? ' Press 3 to hold it.' : ''}`); }
       else if (r.reason === 'poor') { say('Not enough sand in the bench yet.'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
       render();
     },

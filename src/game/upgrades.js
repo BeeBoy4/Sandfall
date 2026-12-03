@@ -15,6 +15,7 @@ export const BRANCHES = [
       { name: 'Broken bottom', pileRate: 2 },
     ],
     costs: [4, 12, 30, 70, 150],
+    value: (l) => l.pileRate,
     show: (l) => `${Math.round(l.pileRate * 60)} sand / min`,
   },
   {
@@ -27,18 +28,24 @@ export const BRANCHES = [
       { name: 'Sand sack', carryMax: 20 },
     ],
     costs: [3, 10, 25, 60],
+    value: (l) => l.carryMax,
     show: (l) => `carry ${l.carryMax} sand`,
   },
   {
-    id: 'throw', title: 'Throw', unit: 'sand',
+    // The sand-tool ladder (design §7.3). Bare hands and the glove throw from slot 1; from the spoon on, the tool
+    // sits in slot 3 and throws more. Wheelbarrow, cannon, truck and the big machine come with money later.
+    id: 'tool', title: 'Sand tools',
     levels: [
-      { name: 'Pinch', throwAmount: THROW_AMOUNT, throwRadius: THROW_RADIUS },
-      { name: 'Handful', throwAmount: 2, throwRadius: 1.4 },
-      { name: 'Double handful', throwAmount: 3, throwRadius: 1.7 },
-      { name: 'Big scoop', throwAmount: 5, throwRadius: 2.1 },
+      { name: 'Bare hands', tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS, toolAmount: 0, toolRadius: 0 },
+      { name: 'Work glove', tool: null, handAmount: 2, handRadius: 1.4, toolAmount: 0, toolRadius: 0 },
+      { name: 'Spoon', tool: 'spoon', handAmount: 2, handRadius: 1.4, toolAmount: 3, toolRadius: 1.6 },
+      { name: 'Toy shovel', tool: 'toyShovel', handAmount: 2, handRadius: 1.4, toolAmount: 5, toolRadius: 1.9 },
+      { name: 'Shovel', tool: 'shovel', handAmount: 2, handRadius: 1.4, toolAmount: 8, toolRadius: 2.3 },
+      { name: 'Bucket', tool: 'bucket', handAmount: 2, handRadius: 1.4, toolAmount: 12, toolRadius: 2.8 },
     ],
-    costs: [6, 20, 50],
-    show: (l) => `${l.throwAmount} sand per throw`,
+    costs: [5, 12, 30, 70, 150],
+    value: (l) => Math.max(l.handAmount, l.toolAmount),
+    show: (l) => (l.tool ? `${l.toolAmount} sand per throw (slot 3)` : `${l.handAmount} sand per throw`),
   },
   {
     id: 'boots', title: 'Boots', unit: 'm',
@@ -49,6 +56,7 @@ export const BRANCHES = [
       { name: 'Wading boots', wadeDist: 3 },
     ],
     costs: [5, 18, 45],
+    value: (l) => l.wadeDist,
     show: (l) => `wade ${l.wadeDist} m out`,
   },
   {
@@ -60,6 +68,7 @@ export const BRANCHES = [
       { name: 'Canteen', mugSips: 8 },
     ],
     costs: [5, 16, 40],
+    value: (l) => l.mugSips,
     show: (l) => `${l.mugSips} sips`,
   },
 ];
@@ -108,9 +117,16 @@ export function sanitizeUpgrades(d) {
   const up = newUpgrades();
   if (!d || typeof d !== 'object') return up;
   if (Number.isFinite(d.bank) && d.bank > 0) up.bank = d.bank;
+  // the first version had a 'throw' ladder (pinch → big scoop): carry its level over to the tool ladder
+  if (d.levels && d.levels.tool === undefined && Number.isInteger(d.levels.throw)) d = { ...d, levels: { ...d.levels, tool: d.levels.throw } };
   for (const b of BRANCHES) {
     const l = d.levels?.[b.id];
     if (Number.isInteger(l)) up.levels[b.id] = Math.max(0, Math.min(b.levels.length - 1, l));
   }
   return up;
+}
+
+/** How much sand you can hold right now: a tool always fits at least one full load of its own. */
+export function carryLimit(stats, holding) {
+  return holding === 'tool' ? Math.max(stats.carryMax, stats.toolAmount) : stats.carryMax;
 }

@@ -12,6 +12,14 @@ const CLAY = new THREE.MeshLambertMaterial({ color: '#b8653f', flatShading: true
 const CLAY_IN = new THREE.MeshLambertMaterial({ color: '#7d3f24', flatShading: true, side: THREE.BackSide });
 const WATER = new THREE.MeshLambertMaterial({ color: '#5fb6d9', transparent: true, opacity: 0.9 });
 
+const METAL = new THREE.MeshLambertMaterial({ color: '#b9c2c8', flatShading: true });
+const METAL_IN = new THREE.MeshLambertMaterial({ color: '#8e989f', flatShading: true, side: THREE.BackSide });
+const WOOD = new THREE.MeshLambertMaterial({ color: '#a8743f', flatShading: true });
+const TOY_RED = new THREE.MeshLambertMaterial({ color: '#e5483b', flatShading: true });
+const TOY_BLUE = new THREE.MeshLambertMaterial({ color: '#2f8fdc', flatShading: true });
+const TOY_YELLOW = new THREE.MeshLambertMaterial({ color: '#f5c933', flatShading: true });
+const PAIL = new THREE.MeshLambertMaterial({ color: '#3f9b6a', flatShading: true, side: THREE.DoubleSide });
+
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
@@ -93,6 +101,56 @@ function buildMug() {
   return { mug: g, water };
 }
 
+/** Sand tools held in the fist. Each is built with the grip at the origin, the handle running forward (-z), up = +y.
+ *  `spot` is where carried sand sits (its +y is up from the blade/bowl), `r` the size of the heap there.
+ *  pitch/yaw/roll: how it's held in view (camera space). */
+function buildTool(kind) {
+  const g = new THREE.Group(), spot = new THREE.Object3D();
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  const rod = (r, len, mat, z0) => add(new THREE.CylinderGeometry(r, r, len, 7), mat, 0, 0, z0 - len / 2, Math.PI / 2);
+  // a shallow tray: floor plus low side and back walls (sand sits on the floor)
+  const tray = (w, d, lip, mat, z0) => {
+    add(new THREE.BoxGeometry(w, 0.004, d), mat, 0, 0, z0 - d / 2);
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.004, lip, d), mat, sx * w / 2, lip / 2, z0 - d / 2);
+    add(new THREE.BoxGeometry(w, lip, 0.004), mat, 0, lip / 2, z0);
+  };
+  let r = 0.02, pitch = 0.12, yaw = 0.3, roll = 0;
+  if (kind === 'spoon') {
+    rod(0.0045, 0.12, METAL, 0.035);
+    const bowl = add(new THREE.SphereGeometry(0.024, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), METAL, 0, 0.008, -0.1);
+    bowl.scale.set(1, 0.55, 1.35);
+    const bowlIn = add(new THREE.SphereGeometry(0.0235, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), METAL_IN, 0, 0.0085, -0.1);
+    bowlIn.scale.set(1, 0.55, 1.35);
+    spot.position.set(0, 0.0, -0.1); r = 0.018;
+    g.scale.setScalar(1.35);
+  } else if (kind === 'toyShovel') {
+    rod(0.007, 0.14, TOY_RED, 0.04);
+    add(new THREE.SphereGeometry(0.011, 8, 6), TOY_RED, 0, 0, 0.045);
+    add(new THREE.BoxGeometry(0.022, 0.012, 0.02), TOY_YELLOW, 0, 0.002, -0.105);
+    tray(0.07, 0.075, 0.016, TOY_BLUE, -0.11);
+    spot.position.set(0, 0.004, -0.15); r = 0.026;
+  } else if (kind === 'shovel') {
+    rod(0.0085, 0.26, WOOD, 0.1);
+    add(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 7), METAL, 0, 0, -0.175, Math.PI / 2);
+    tray(0.095, 0.11, 0.018, METAL, -0.185);
+    // rounded front edge
+    add(new THREE.CylinderGeometry(0.0475, 0.0475, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.295).scale.set(1, 1, 0.35);
+    spot.position.set(0, 0.004, -0.24); r = 0.036; pitch = 0.1; yaw = 0.36;
+  } else if (kind === 'bucket') {
+    // held by the bail: the pail hangs below the fist, rim tipped toward you so you see the sand inside
+    const body = add(new THREE.CylinderGeometry(0.055, 0.044, 0.09, 12, 1, true), PAIL, 0, -0.085, 0);
+    body.userData.body = true;
+    add(new THREE.CylinderGeometry(0.044, 0.044, 0.004, 12), PAIL, 0, -0.13, 0);
+    add(new THREE.TorusGeometry(0.055, 0.003, 4, 14), METAL, 0, -0.04, 0, Math.PI / 2);
+    add(new THREE.TorusGeometry(0.056, 0.0025, 4, 12, Math.PI), METAL, 0, -0.04, 0, 0, Math.PI / 2, 0);
+    const fill = add(new THREE.CircleGeometry(0.05, 12), SAND, 0, -0.12, 0, -Math.PI / 2);
+    g.userData.fill = fill;
+    spot.position.set(0, -0.12, 0); r = 0.04; pitch = 0.75; yaw = 0; roll = 0;
+  }
+  g.add(spot);
+  return { group: g, spot, r, pitch, yaw, roll, kind };
+}
+
 export function createHands() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 5);
@@ -136,6 +194,17 @@ export function createHands() {
   const { mug, water } = buildMug();
   rig.add(mug);
 
+  // the current sand tool (null until you make one), and the heap of sand on it
+  let tool = null;
+  const TGRAINS = 110;
+  const toolHeap = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.0062, 0), SAND, TGRAINS);
+  toolHeap.frustumCulled = false;
+  const toolOffsets = [];
+  for (let i = 0; i < TGRAINS; i++) {
+    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random());
+    toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
+  }
+
   let shown = 'hands', want = 'hands';
   let switchT = 1; // 0..1: drop down then up
   let throwT = 1, drinkT = 1; // 0..1 animation progress
@@ -154,7 +223,14 @@ export function createHands() {
 
   return {
     scene, camera,
-    /** Item in hand changed ('hands' | 'mug'): play the drop-and-raise switch. */
+    /** Which sand tool you own ('spoon' | 'toyShovel' | 'shovel' | 'bucket' | null). */
+    setTool(kind) {
+      if ((tool?.kind || null) === kind) return;
+      if (tool) { scene.remove(tool.group); tool.spot.remove(toolHeap); }
+      tool = kind ? buildTool(kind) : null;
+      if (tool) { scene.add(tool.group); tool.spot.add(toolHeap); tool.group.visible = false; }
+    },
+    /** Item in hand changed ('hands' | 'mug' | 'tool'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     throwFlick() { throwT = 0; },
     drinkSip() { drinkT = 0; },
@@ -163,7 +239,7 @@ export function createHands() {
     /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -178,7 +254,7 @@ export function createHands() {
 
       // pose
       let target = POSES.relaxed;
-      if (shown === 'mug') target = POSES.grip;
+      if (shown === 'mug' || shown === 'tool') target = POSES.grip;
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
@@ -214,8 +290,58 @@ export function createHands() {
           x = lerp(x, 0.1, k); y = lerp(y, -0.05, k); z = lerp(z, -0.33, k); mugTilt = lerp(0.35, 1.05, k);
         }
       }
+      // tool: same upright fist as the mug; scooping dips the blade into the pile, throwing swings it forward
+      let tPitch = 0, tRoll = 0;
+      if (shown === 'tool' && tool) {
+        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        if (tool.kind === 'bucket') { y += 0.05; x -= 0.01; }
+        if (scoopT < 1) { const k = bell(scoopT, 0.35, 0.55); y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; tPitch -= 0.7 * k; }
+        if (throwT < 1) {
+          const t = throwT;
+          const wind = t < 0.3 ? ease(t / 0.3) : 1 - ease((t - 0.3) / 0.7);
+          const fling = t < 0.3 ? 0 : Math.sin(((t - 0.3) / 0.7) * Math.PI);
+          z += 0.03 * wind - 0.1 * fling; y += 0.05 * fling - 0.02 * wind; tPitch += -0.3 * wind + 0.8 * fling;
+          if (tool.kind === 'bucket') tPitch += 0.6 * fling; else tRoll = 0.9 * fling; // bucket tips out, blades flick over
+        }
+      }
       rig.position.set(x, y, z);
       rig.rotation.set(rx, ry, rz);
+      if (tool) {
+        tool.group.visible = shown === 'tool';
+        if (tool.group.visible) {
+          rig.updateMatrixWorld(true);
+          // grip: inside the curl of the middle finger, like the mug handle
+          fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
+          tool.group.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
+          tool.group.rotation.set(tool.pitch + tPitch, tool.yaw, tool.roll + tRoll, 'YXZ');
+          const full = Math.min(1, carried / Math.max(1, toolAmount));
+          const showHeap = carried > 0 && !(throwT < 1 && throwT >= 0.4) && !(scoopT < 0.45);
+          toolHeap.visible = showHeap;
+          if (tool.group.userData.fill) {
+            // bucket: the sand level rises inside
+            const fill = tool.group.userData.fill;
+            fill.visible = carried > 0 && !(throwT < 1 && throwT >= 0.4);
+            fill.position.y = -0.125 + 0.07 * full; tool.spot.position.y = fill.position.y;
+            const s = 0.82 + 0.2 * full; fill.scale.set(s, s, 1);
+          }
+          if (showHeap) {
+            const n = Math.min(TGRAINS, Math.round(18 + (TGRAINS - 18) * full));
+            toolHeap.count = n;
+            const hs = tool.r * (0.7 + 0.3 * full);
+            for (let i = 0; i < n; i++) {
+              _v.copy(toolOffsets[i]).multiplyScalar(hs);
+              toolHeap.setMatrixAt(i, _m.makeTranslation(_v.x, _v.y, _v.z));
+            }
+            toolHeap.instanceMatrix.needsUpdate = true;
+          }
+          if (throwT >= 0.4 && throwT - dt / 0.38 < 0.4) {
+            tool.group.updateMatrixWorld(true);
+            tool.spot.getWorldPosition(_v);
+            const nSpray = 16 + Math.round(16 * full);
+            for (let k = 0; k < nSpray; k++) emit(_v, { x: (Math.random() - 0.5) * 0.5, y: 0.2 + Math.random() * 0.35, z: -1.2 - Math.random() * 0.9 });
+          }
+        }
+      }
       // mug placement in the hand's grip
       mug.visible = shown === 'mug';
       if (mug.visible) {

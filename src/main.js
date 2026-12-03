@@ -21,7 +21,7 @@ import { classifyPoint } from './game/admin.js';
 import { createMenu } from './ui/menu.js';
 import { createWorkbench } from './render/workbench.js';
 import { createSkillTree } from './ui/skillTree.js';
-import { newUpgrades, statsFor, buy, deposit } from './game/upgrades.js';
+import { newUpgrades, statsFor, buy, deposit, carryLimit } from './game/upgrades.js';
 import { WORKBENCH_DIR, groundDistance } from './world/landmarks.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
@@ -53,7 +53,7 @@ const inv = newInventory();
 let flashText = '', flashTimer = 0;
 const REFUSE = {
   handFull: 'Your hand is full — throw the sand first',
-  locked: 'Locked — tools come later',
+  locked: 'Make a sand tool at the workbench first',
   needHands: 'Put the mug away first (1)',
   needMug: 'Take out your mug (2)',
 };
@@ -76,9 +76,12 @@ let stats = statsFor(upgrades);
 function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist;
-  marker.scale.setScalar(stats.throwRadius / THROW_RADIUS);
+  inv.tool = stats.tool; hands.setTool(stats.tool);
+  if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
 }
 applyStats();
+/** [sand per throw, spread radius] for what's in your hand: the tool in slot 3, or your (gloved) hands. */
+const throwPower = () => (held(inv) === 'tool' ? [stats.toolAmount, stats.toolRadius] : [stats.handAmount, stats.handRadius]);
 const workbench = createWorkbench(scene, heightfield);
 let benchOpen = false;
 const skillTree = createSkillTree({
@@ -121,7 +124,7 @@ function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   applyStats();
-  sand.carried = Math.min(sand.carried, stats.carryMax); // older saves allowed more
+  sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
   surv.mugSips = Math.min(surv.mugSips, stats.mugSips);
 }
 const menu = createMenu({
@@ -244,7 +247,7 @@ function frame(now) {
       else if (nearGlass) {
         const b = actionBlock(inv, 'scoop');
         if (b) refuse(b);
-        else { const before = sand.carried; scoop(sand, player.pos, stats.carryMax); if (sand.carried > before) hands.scoopSand(); }
+        else { const before = sand.carried; scoop(sand, player.pos, carryLimit(stats, held(inv))); if (sand.carried > before) hands.scoopSand(); }
       } else if (atPond) {
         const b = actionBlock(inv, 'fillMug');
         if (b) refuse(b);
@@ -263,11 +266,12 @@ function frame(now) {
         else { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
       } else if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
-        const { used } = throwSand(sand, target, heightfield, stats.throwAmount, stats.throwRadius);
+        const { used } = throwSand(sand, target, heightfield, ...throwPower());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
-    marker.visible = sand.carried > 0 && held(inv) === 'hands';
+    marker.visible = sand.carried > 0 && held(inv) !== 'mug';
+    marker.scale.setScalar(throwPower()[1] / THROW_RADIUS);
     if (marker.visible) {
       marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
       marker.quaternion.setFromUnitVectors(_Y, target);
@@ -278,20 +282,20 @@ function frame(now) {
     if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
     else if (flashTimer > 0) hintText = flashText;
     else if (nearBench) hintText = sand.carried > 0 ? 'E — put your sand in the workbench' : 'E — open the workbench';
-    else if (nearGlass && sand.carried < stats.carryMax && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
-    else if (nearGlass && sand.carried < stats.carryMax && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
+    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
+    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
     else if (atPond && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
     else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
     else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Click — drink from your mug' : 'Thirsty — take out your mug (2)';
     else if (surv.water < 25) hintText = 'You need water! Head to the pond';
     hud.update({ surv, hintText });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips });
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool });
   }
   syncCamera();
   hourglass.update(dt, sand.pile);
   throwFx.update(dt);
   terrain.update(camera);
-  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut);
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }

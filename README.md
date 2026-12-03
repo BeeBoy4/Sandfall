@@ -23,7 +23,7 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **W A S D** | Move |
 | **Shift** | Run |
 | **Mouse** | Look |
-| **1 / 2** or **mouse wheel** | Hands / mug — one thing in your hand at a time (you can't take the mug out with sand in your hand) |
+| **1 / 2 / 3** or **mouse wheel** | Hands / mug / sand tool (made at the workbench) — one thing in your hand at a time (you can't switch while holding sand) |
 | **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades, paid with the sand you bring) |
 | **Click** | Throw sand (hands — the ring shows where it lands) · drink (mug) |
 | **Space** | Jump |

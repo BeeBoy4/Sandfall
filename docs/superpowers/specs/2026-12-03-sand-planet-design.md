@@ -214,7 +214,11 @@ While the screen is open you don't move or get thirsty, but the hourglass keeps 
 Five branches, each a ladder (first step cheap, then steadily more expensive):
 - **Hourglass crack:** sand per minute 8 → 15 → 27 → 45 → 72 → 120 (costs 4, 12, 30, 70, 150)
 - **Carry:** 2 → 4 → 7 → 12 → 20 sand (3, 10, 25, 60)
-- **Throw:** 1 / 2 / 3 / 5 sand per throw, with a wider landing ring (6, 20, 50)
+- **Sand tools** (the §7.3 ladder): bare hands 1 → work glove 2 (both thrown from slot 1) → spoon 3 → toy shovel 5 →
+  shovel 8 → bucket 12 sand per throw (5, 12, 30, 70, 150). From the spoon on, the tool sits in hotbar slot 3
+  (locked until then) and is drawn in your hand, with its own scoop and throw swing; a new tool replaces the old one.
+  A tool always holds at least one full load of its own (carry limit = the bigger of Carry and the tool's load).
+  Wheelbarrow, sand cannon, truck and the big machine come later, paid with money.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
 All numbers live in `src/game/upgrades.js`.

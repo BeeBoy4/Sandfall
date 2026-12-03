@@ -3,9 +3,9 @@ import { newInventory, SLOTS, selectSlot, cycleSlot, held, actionBlock } from '.
 
 const sandOf = (n) => ({ pile: 0, carried: n });
 
-test('starts with empty hands selected; three slots: hands, mug, locked', () => {
+test('starts with empty hands selected; three slots: hands, mug, tool', () => {
   const inv = newInventory();
-  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'locked']);
+  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'tool']);
   expect(held(inv)).toBe('hands');
 });
 test('switching to the mug works with empty hands', () => {
@@ -21,7 +21,7 @@ test('cannot take out the mug while sand is in your hand', () => {
   expect(r.ok).toBe(false); expect(r.reason).toBe('handFull');
   expect(held(inv)).toBe('hands');
 });
-test('the locked slot cannot be selected yet', () => {
+test('the tool slot is locked until you have a tool', () => {
   const inv = newInventory();
   const r = selectSlot(inv, 2, sandOf(0));
   expect(r.ok).toBe(false); expect(r.reason).toBe('locked');
@@ -49,4 +49,14 @@ test('actions need the right thing in hand', () => {
   expect(actionBlock(inv, 'throw')).toBe('needHands');
   expect(actionBlock(inv, 'drink')).toBe(null);
   expect(actionBlock(inv, 'fillMug')).toBe(null);
+});
+
+test('with a tool: slot 3 works, it scoops and throws, and sand on it keeps it in hand', () => {
+  const inv = newInventory(); inv.tool = 'shovel';
+  expect(selectSlot(inv, 2, sandOf(0)).ok).toBe(true);
+  expect(held(inv)).toBe('tool');
+  expect(actionBlock(inv, 'scoop')).toBe(null); expect(actionBlock(inv, 'throw')).toBe(null);
+  expect(selectSlot(inv, 0, sandOf(3)).reason).toBe('handFull');
+  selectSlot(inv, 0, sandOf(0));
+  cycleSlot(inv, -1, sandOf(0)); expect(held(inv)).toBe('tool'); // wheel now reaches slot 3
 });
