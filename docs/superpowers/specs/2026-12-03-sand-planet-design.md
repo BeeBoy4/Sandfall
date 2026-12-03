@@ -180,6 +180,9 @@ takes over.
   bigger magazine, scope, accuracy, faster fire, burst (hit several monsters).
   More mods may be added.
 
+**Designer addition (playtest 2):** the player can fall into the water, but has only a short time
+to get out before a monster grabs them and pulls them under. Build this with this stage.
+
 ### 7.10 Ending
 - The giant sea monster lives in the Abyss.
 - Defeat it, then fill its lair with sand → the planet is all land → game ends
