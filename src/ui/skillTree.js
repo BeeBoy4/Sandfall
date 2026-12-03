@@ -42,6 +42,7 @@ export function createSkillTree({ onBuy, onClose }) {
     #skilltree .node.owned { background: #e8c27a; color: #3a2a10; }
     #skilltree .node.owned span { opacity: .75; }
     #skilltree .node.later { opacity: .45; }
+    #skilltree .node.shop { font-size: 12px; font-style: italic; border: 2px dashed rgba(255,255,255,.4); }
     #skilltree button.node { cursor: pointer; border-color: #ffe08a; background: rgba(255,224,138,.18); }
     #skilltree button.node:hover { background: rgba(255,224,138,.32); }
     #skilltree button.node.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
@@ -79,7 +80,8 @@ export function createSkillTree({ onBuy, onClose }) {
         }
         return `<div class="node later">${body}<div class="cost">${GRAIN}${b.costs[i - 1]}</div></div>`;
       }).join('');
-      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? 'Fully upgraded' : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}</div></div>`;
+      const later = b.later ? `<div class="node later shop">${b.later}</div>` : '';
+      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? 'Fully upgraded' : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}${later}</div></div>`;
     }).join('');
     cols.querySelectorAll('button.node').forEach((btn) => { btn.onclick = () => onBuy(btn.dataset.b); });
   }

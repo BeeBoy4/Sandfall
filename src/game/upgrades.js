@@ -20,8 +20,8 @@ export const BRANCHES = [
   },
   {
     // Sand tools (design §7.3, with the carry ladder merged in, designer request): each step lets you carry more and
-    // throw more. Hands throw from slot 1; from the spoon on, the tool sits in slot 3. Wheelbarrow, cannon, truck and
-    // the big machine come with money later.
+    // throw more. Hands throw from slot 1; from the spoon on, the tool sits in slot 3. The workbench (paid with sand)
+    // goes up to the toy shovel; everything after it is bought with money in the shop (SHOP_TOOLS).
     id: 'tool', title: 'Sand tools',
     levels: [
       { name: 'One hand', glove: false, carryLook: 'one', carryMax: CARRY_MAX, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS, toolAmount: 0, toolRadius: 0 },
@@ -29,11 +29,9 @@ export const BRANCHES = [
       { name: 'Work gloves', glove: true, carryLook: 'both', carryMax: 5, tool: null, handAmount: 3, handRadius: 1.5, toolAmount: 0, toolRadius: 0 },
       { name: 'Spoon', glove: true, carryLook: 'both', carryMax: 6, tool: 'spoon', handAmount: 3, handRadius: 1.5, toolAmount: 4, toolRadius: 1.7 },
       { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9 },
-      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
-      { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
-      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 24, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8 },
     ],
-    costs: [3, 6, 12, 25, 45, 80, 150],
+    costs: [3, 6, 12, 25],
+    later: 'Shovel, sand sack and bucket: bought with money in the shop (coming later)',
     value: (l) => l.carryMax,
     show: (l) => `carry ${l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`,
   },
@@ -62,6 +60,14 @@ export const BRANCHES = [
     show: (l) => `${l.mugSips} sips`,
   },
 ];
+/** The next steps of the sand-tool ladder, sold for money in the shop once the steam money loop exists (not buyable
+ *  yet). Prices in money to be set then. Wheelbarrow, sand cannon, truck and the big machine follow. */
+export const SHOP_TOOLS = [
+      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
+      { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
+      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 24, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8 },
+];
+
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
 export function newUpgrades() {
@@ -118,6 +124,11 @@ export function sanitizeUpgrades(d) {
     const levels = { ...d.levels, tool: t }; delete levels.carry;
     up.bank += refund;
     d = { ...d, levels };
+  }
+  // the shovel, sand sack and bucket moved from the workbench to the (money) shop: refund their sand
+  if (d.levels && Number.isInteger(d.levels.tool) && d.levels.tool > 4) {
+    const OLD_COSTS = [3, 6, 12, 25, 45, 80, 150];
+    up.bank += OLD_COSTS.slice(4, Math.min(7, d.levels.tool)).reduce((x, y) => x + y, 0);
   }
   for (const b of BRANCHES) {
     const l = d.levels?.[b.id];

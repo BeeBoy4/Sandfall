@@ -217,11 +217,11 @@ While the screen is open you don't move or get thirsty, but the hourglass keeps 
 Five branches, each a ladder (first step cheap, then steadily more expensive):
 - **Hourglass crack:** sand per minute 8 → 15 → 27 → 45 → 72 → 120 (costs 4, 12, 30, 70, 150)
 - **Sand tools** (the §7.3 ladder with carrying merged in, designer request): each step carries more and throws more.
-  One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5) →
-  Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12); costs 3, 6, 12, 25, 45, 80, 150. From the spoon on,
+  On the workbench (paid with sand): One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) →
+  Spoon (6, 4) → Toy shovel (8, 5); costs 3, 6, 12, 25. Then in the shop, paid with money (designer request):
+  Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12), then wheelbarrow, cannon, truck, big machine. From the spoon on,
   the tool sits in hotbar slot 3 and is drawn in your hand with its own scoop and throw swing. A tool always holds at
   least one full load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
-  Wheelbarrow, sand cannon, truck and the big machine come later, paid with money.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a

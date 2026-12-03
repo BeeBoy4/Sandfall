@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { BRANCHES, newUpgrades, statsFor, nextCost, buy, deposit, sanitizeUpgrades } from '../src/game/upgrades.js';
+import { BRANCHES, SHOP_TOOLS, newUpgrades, statsFor, nextCost, buy, deposit, sanitizeUpgrades } from '../src/game/upgrades.js';
 import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
@@ -80,23 +80,27 @@ test('boots: a wider wade distance lets you stand further out', () => {
 import { dirFromPole } from '../src/world/landmarks.js';
 const dirFromPoleT = (m) => dirFromPole(m, 0);
 
-test('sand tools (carry merged in): every step carries more; hands, gloves, then tools, the sack and the bucket', () => {
+test('sand tools (carry merged in): workbench ladder goes up to the toy shovel; shovel, sack and bucket are for the shop', () => {
   const b = BRANCHES.find((x) => x.id === 'tool');
-  expect(b.levels.map((l) => l.name)).toEqual(['One hand', 'Both hands', 'Work gloves', 'Spoon', 'Toy shovel', 'Shovel', 'Sand sack', 'Bucket']);
+  expect(b.levels.map((l) => l.name)).toEqual(['One hand', 'Both hands', 'Work gloves', 'Spoon', 'Toy shovel']);
+  expect(SHOP_TOOLS.map((l) => l.name)).toEqual(['Shovel', 'Sand sack', 'Bucket']);
   expect(BRANCHES.find((x) => x.id === 'carry')).toBeUndefined();
   const up = newUpgrades(); up.bank = 1e6;
   expect(statsFor(up).tool).toBe(null);
   buy(up, 'tool'); expect(statsFor(up).carryLook).toBe('both'); expect(statsFor(up).handAmount).toBe(2);
   buy(up, 'tool'); expect(statsFor(up).glove).toBe(true);
   buy(up, 'tool'); expect(statsFor(up).tool).toBe('spoon'); expect(statsFor(up).toolAmount).toBeGreaterThan(statsFor(up).handAmount);
-  for (let i = 0; i < 3; i++) buy(up, 'tool');
-  expect(statsFor(up).carryLook).toBe('sack'); expect(statsFor(up).tool).toBe('shovel');
+  buy(up, 'tool'); expect(statsFor(up).tool).toBe('toyShovel');
+  expect(buy(up, 'tool')).toEqual({ ok: false, reason: 'max' });
 });
 test('old saves: throw ladder → tool level; separate Carry → tool moved to its new step and carry refunded', () => {
   expect(sanitizeUpgrades({ bank: 1, levels: { throw: 2 } }).levels.tool).toBe(2);
-  const up = sanitizeUpgrades({ bank: 5, levels: { crack: 1, carry: 2, tool: 4, boots: 0, mug: 0 } }); // old shovel, pockets
-  expect(up.levels.tool).toBe(5); // shovel
+  const up = sanitizeUpgrades({ bank: 5, levels: { crack: 1, carry: 2, tool: 3, boots: 0, mug: 0 } }); // old toy shovel, pockets
+  expect(up.levels.tool).toBe(4); // toy shovel
   expect(up.bank).toBe(5 + 3 + 10); // carry refunded
+  // a shovel/sack/bucket bought on the workbench moves to the shop: back to the toy shovel, its sand refunded
+  const s2 = sanitizeUpgrades({ bank: 0, levels: { tool: 6 } });
+  expect(s2.levels.tool).toBe(4); expect(s2.bank).toBe(45 + 80);
   expect(up.levels.carry).toBeUndefined();
 });
 import { carryLimit } from '../src/game/upgrades.js';
