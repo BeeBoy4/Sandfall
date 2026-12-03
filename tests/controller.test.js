@@ -7,7 +7,7 @@ import { WALK_SPEED, PLANET_RADIUS, EYE_HEIGHT, ISLAND_ANGLE } from '../src/conf
 
 const hf = new Heightfield();
 const idle = { moveX: 0, moveZ: 0, sprint: false, lookDX: 0, lookDY: 0 };
-const run = (s, input, seconds, h = hf, each) => { for (let t = 0; t < seconds * 60; t++) { stepPlayer(s, input, 1 / 60, h); each?.(s); } return s; };
+const run = (s, input, seconds, h = hf, each, obstacles) => { for (let t = 0; t < seconds * 60; t++) { stepPlayer(s, input, 1 / 60, h, obstacles); each?.(s); } return s; };
 const validFrame = (s) => {
   const up = s.pos.clone().normalize();
   expect(Number.isFinite(s.pos.x + s.pos.y + s.pos.z)).toBe(true);
@@ -41,13 +41,13 @@ test('can walk onto new sand', () => {
 test('walking over the pole keeps a valid frame', () => {
   const s = spawnState(hf);
   run(s, { ...idle, lookDX: Math.PI / 30 }, 0.5); // turn around 180°
-  run(s, { ...idle, moveZ: 1 }, 3, hf, validFrame);
+  run(s, { ...idle, moveZ: 1 }, 3, hf, validFrame, []); // no obstacles: the hourglass stands on the pole
   expect(s.pos.z).toBeLessThan(0); // crossed over the pole
 });
 test('walking across face seams keeps a valid frame', () => {
   const allLand = { groundHeight: () => 0.2, standable: () => true };
   const s = spawnState(hf);
-  run(s, { ...idle, moveZ: 1, moveX: 0.3, sprint: true }, 120, allLand, validFrame);
+  run(s, { ...idle, moveZ: 1, moveX: 0.3, sprint: true }, 120, allLand, validFrame, []);
 });
 test('pitch is clamped', () => {
   const s = spawnState(hf);

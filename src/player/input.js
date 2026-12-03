@@ -1,8 +1,17 @@
 // Keyboard + mouse (pointer lock). sample() returns movement and one-shot action flags since the last call.
 const SENSITIVITY = 0.0022;
+/** Drop bogus pointer-lock spikes (Chrome sometimes reports one huge jump — it spun the player around).
+ *  A spike is a single big event far bigger than the previous one; a real fast flick builds up, so it's kept. */
+export function filterLook(dx, dy, prev = { dx: 0, dy: 0 }) {
+  const big = Math.max(Math.abs(dx), Math.abs(dy));
+  const before = Math.max(Math.abs(prev.dx), Math.abs(prev.dy));
+  if (big > 400 && big > 4 * before + 50) return { dx: 0, dy: 0 };
+  return { dx, dy };
+}
 
 export function createInput(canvas) {
   const keys = new Set();
+  let lastMove = { dx: 0, dy: 0 };
   let dx = 0, dy = 0, interact = false, drink = false, throwing = false, admin = false;
   const lockCbs = [];
   const api = {
@@ -21,7 +30,13 @@ export function createInput(canvas) {
       return out;
     },
     onLockChange(cb) { lockCbs.push(cb); },
-    requestLock() { canvas.requestPointerLock?.(); },
+    requestLock() {
+      // Raw mouse input avoids OS acceleration jumps; fall back where unsupported.
+      try {
+        const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
+        if (p && p.catch) p.catch(() => canvas.requestPointerLock?.());
+      } catch { canvas.requestPointerLock?.(); }
+    },
   };
   addEventListener('keydown', (e) => {
     if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) admin = true; return; }
@@ -33,7 +48,12 @@ export function createInput(canvas) {
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  addEventListener('mousemove', (e) => { if (api.locked) { dx += e.movementX; dy += e.movementY; } });
+  addEventListener('mousemove', (e) => {
+    if (!api.locked) return;
+    const f = filterLook(e.movementX, e.movementY, lastMove);
+    lastMove = { dx: e.movementX, dy: e.movementY };
+    dx += f.dx; dy += f.dy;
+  });
   addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) throwing = true; });
   document.addEventListener('pointerlockchange', () => {
     api.locked = document.pointerLockElement === canvas;

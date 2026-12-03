@@ -44,7 +44,7 @@ function valueNoise(x, y, z) {
 
 export function seabedHeight(dir) {
   const a = angleFromPole(dir);
-  if (a < ISLAND_ANGLE) { const t = a / ISLAND_ANGLE; return 0.3 + 1.2 * (1 - t * t); }
+  if (a < ISLAND_ANGLE) { const t = a / ISLAND_ANGLE; return 0.3 + 0.3 * (1 - t * t); }
   const l = Math.hypot(dir.x, dir.y, dir.z);
   const n = valueNoise((dir.x / l) * 40, (dir.y / l) * 40, (dir.z / l) * 40) * 0.3;
   return Math.min(-0.3, profile(a) + n);

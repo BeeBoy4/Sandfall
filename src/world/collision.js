@@ -1,0 +1,49 @@
+// Solid things on the island: palm trunks and hourglass pillars (always block) and the hourglass base ring
+// (blocks unless you jump higher than its top).
+import * as THREE from 'three';
+import { PALM_SPOTS, HOURGLASS_PILLARS, dirFromPole, groundDistance } from './landmarks.js';
+
+export const PLAYER_RADIUS = 0.35;
+const POLE = { x: 0, y: 1, z: 0 };
+
+export const OBSTACLES = [
+  ...PALM_SPOTS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.45, top: Infinity })),
+  ...HOURGLASS_PILLARS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.6, top: Infinity })),
+  { kind: 'ring', inner: 5.8, outer: 6.6, top: 0.75 },
+];
+
+/** Is a player standing at dir (feet this high above the ground) inside an obstacle? */
+export function blocked(dir, feetAboveGround, obstacles = OBSTACLES) {
+  for (const o of obstacles) {
+    if (feetAboveGround >= o.top) continue;
+    if (o.kind === 'circle') {
+      if (groundDistance(dir, o.dir) < o.radius + PLAYER_RADIUS) return true;
+    } else {
+      const d = groundDistance(dir, POLE);
+      if (d > o.inner - PLAYER_RADIUS && d < o.outer + PLAYER_RADIUS) return true;
+    }
+  }
+  return false;
+}
+
+const _n = new THREE.Vector3(), _up = new THREE.Vector3();
+/** Outward direction (tangent to the ground at dir) away from the obstacle within `margin` metres of blocking dir, or null. */
+export function obstacleNormal(dir, feetAboveGround, obstacles = OBSTACLES, margin = 0) {
+  _up.set(dir.x, dir.y, dir.z).normalize();
+  for (const o of obstacles) {
+    if (feetAboveGround >= o.top) continue;
+    if (o.kind === 'circle') {
+      if (groundDistance(dir, o.dir) >= o.radius + PLAYER_RADIUS + margin) continue;
+      _n.copy(_up).sub(o.dir);
+    } else {
+      const d = groundDistance(dir, POLE);
+      if (!(d > o.inner - PLAYER_RADIUS - margin && d < o.outer + PLAYER_RADIUS + margin)) continue;
+      _n.set(-_up.x, 1 - _up.y, -_up.z); // toward the pole
+      if (d > (o.inner + o.outer) / 2) _n.negate();
+    }
+    _n.addScaledVector(_up, -_n.dot(_up));
+    if (_n.lengthSq() < 1e-14) return null;
+    return _n.normalize().clone();
+  }
+  return null;
+}

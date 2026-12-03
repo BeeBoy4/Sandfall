@@ -20,3 +20,4 @@ test('ocean is never above -0.3 and gets deeper further out', () => {
   const r = [0.3, 1.2, 2.0, 3.0].map(avg);
   for (let i = 1; i < r.length; i++) expect(r[i]).toBeLessThan(r[i - 1]);
 });
+test('island peak is at most 0.6 m', () => { expect(seabedHeight({ x: 0, y: 1, z: 0 })).toBeLessThanOrEqual(0.6 + 1e-9); });

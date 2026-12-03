@@ -75,7 +75,7 @@ export class TerrainChunks {
       maxH = Math.max(maxH, h);
       const r = R + h, k = (b * n + a) * 3;
       pos[k] = d.x * r; pos[k + 1] = d.y * r; pos[k + 2] = d.z * r;
-      if (h >= 0) c.copy(playerSand ? C_PLAYER : h > 0.6 ? C_GRASS : C_SAND);
+      if (h >= 0) c.copy(playerSand ? C_PLAYER : h > 0.45 ? C_GRASS : C_SAND);
       else c.copy(C_SHALLOW).lerp(C_DEEP, Math.min(1, -h / 12));
       col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
     }
