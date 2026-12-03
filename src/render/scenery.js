@@ -13,7 +13,7 @@ export function createScenery(scene) {
   scene.add(sun);
   const water = new THREE.Mesh(
     new THREE.SphereGeometry(PLANET_RADIUS, 160, 120),
-    new THREE.MeshPhongMaterial({ color: '#2aa7d6', transparent: true, opacity: 0.78, shininess: 80, specular: '#bfefff' }),
+    new THREE.MeshPhongMaterial({ color: '#38bde6', transparent: true, opacity: 0.62, shininess: 80, specular: '#bfefff' }),
   );
   water.renderOrder = 1;
   scene.add(water);

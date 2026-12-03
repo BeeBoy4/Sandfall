@@ -1,10 +1,10 @@
 // All tuning numbers live here.
-export const PLANET_RADIUS = 400; // sea-level radius, metres
-export const GRID_N = 320; // cells per cube-face edge (~2 m cells)
+export const PLANET_RADIUS = 1000; // sea-level radius, metres (400 put the horizon on the island edge)
+export const GRID_N = 640; // cells per cube-face edge (~2.45 m cells)
 export const CHUNK_CELLS = 32; // cells per chunk edge
 export const BEACH_HEIGHT = 0.5; // max height above sea level for thrown sand
 export const LOD_FAR_DISTANCE = 120;
-export const ISLAND_ANGLE = 0.10; // rad from north pole (+Y)
+export const ISLAND_ANGLE = 0.04; // rad from north pole (+Y): 40 m island
 export const RING_ANGLES = [0.70, 1.57, 2.44];
 export const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 6;

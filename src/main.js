@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Heightfield } from './world/heightfield.js';
 import { TerrainChunks } from './render/terrainChunks.js';
 import { createScenery } from './render/scenery.js';
-import { PLANET_RADIUS, MAX_DT } from './config.js';
+import { MAX_DT } from './config.js';
+import { spawnState, stepPlayer, cameraFromPlayer } from './player/controller.js';
+import { createInput } from './player/input.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -14,9 +16,17 @@ createScenery(scene);
 const heightfield = new Heightfield();
 const terrain = new TerrainChunks(scene, heightfield);
 
-// Temporary debug camera (replaced by the player in Task 4).
-camera.position.set(0, PLANET_RADIUS + 60, 90);
-camera.lookAt(0, PLANET_RADIUS, 0);
+const input = createInput(canvas);
+canvas.addEventListener('click', () => { if (!input.locked) input.requestLock(); });
+const player = spawnState(heightfield);
+window.__debug = { player, heightfield, autoWalk: false };
+
+function syncCamera() {
+  const c = cameraFromPlayer(player);
+  camera.position.copy(c.position);
+  camera.quaternion.copy(c.quaternion);
+}
+syncCamera();
 
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -32,6 +42,10 @@ window.__stats = { fps: 0, drawCalls: 0, chunksVisible: 0 };
 function frame(now) {
   const dt = Math.min((now - last) / 1000, MAX_DT);
   last = now;
+  const inp = input.sample();
+  if (window.__debug.autoWalk) { inp.moveZ = 1; inp.lookDX = 0.6 * dt; }
+  stepPlayer(player, inp, dt, heightfield);
+  syncCamera();
   terrain.update(camera);
   renderer.render(scene, camera);
   fpsAcc += dt; fpsN++;

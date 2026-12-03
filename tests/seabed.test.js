@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest';
 import { seabedHeight, ringOf, angleFromPole } from '../src/world/seabed.js';
+import { ISLAND_ANGLE } from '../src/config.js';
 
 const atAngle = (a, phi = 0.3) => ({ x: Math.sin(a) * Math.cos(phi), y: Math.cos(a), z: Math.sin(a) * Math.sin(phi) });
 
@@ -12,7 +13,7 @@ test('angleFromPole', () => {
   expect(angleFromPole({ x: 0, y: 0, z: 3 })).toBeCloseTo(Math.PI / 2);
 });
 test('island stays above 0.3 everywhere inside ISLAND_ANGLE*0.9', () => {
-  for (let k = 0; k < 50; k++) expect(seabedHeight(atAngle(0.09 * (k / 50), k))).toBeGreaterThanOrEqual(0.3);
+  for (let k = 0; k < 50; k++) expect(seabedHeight(atAngle(ISLAND_ANGLE * 0.9 * (k / 50), k))).toBeGreaterThanOrEqual(0.3);
 });
 test('ocean is never above -0.3 and gets deeper further out', () => {
   const avg = (a) => { let s = 0; for (let k = 0; k < 40; k++) { const h = seabedHeight(atAngle(a, k * 0.157)); expect(h).toBeLessThanOrEqual(-0.3); s += h; } return s / 40; };
