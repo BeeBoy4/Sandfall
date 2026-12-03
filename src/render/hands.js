@@ -130,8 +130,8 @@ function buildMug(kind = 'mug') {
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
     // round flask with a cloth cover and a metal rim, its flat side pressed into the palm (the hand is on its +x
-    // side), held up beside the fist; turned a little toward you so you see its round face
-    const R0 = 0.04, T = 0.026, TURN = 0.6;
+    // side) and its edge inside the curled fingers, held up beside the fist; turned toward you so you see its round face
+    const R0 = 0.04, T = 0.026, TURN = 1.0, IN = 0.006;
     add(new THREE.CylinderGeometry(R0, R0, T, 18), CANVAS, 0, 0, 0, 0, 0, Math.PI / 2);
     add(new THREE.TorusGeometry(R0, 0.004, 4, 22), METAL, 0, 0, 0, 0, Math.PI / 2, 0);
     // stitched cloth seam on the face you see
@@ -140,7 +140,7 @@ function buildMug(kind = 'mug') {
     add(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 10), METAL, 0, R0 + 0.025, 0);
     g.rotation.y = TURN;
     // grip point = the middle of the flat side the palm presses on (turned with the flask)
-    offset = new THREE.Vector3(T / 2 + 0.016, -0.004, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), TURN);
+    offset = new THREE.Vector3(T / 2 + IN, -0.004, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), TURN);
   }
   return { mug, offset, setFill, kind };
 }
