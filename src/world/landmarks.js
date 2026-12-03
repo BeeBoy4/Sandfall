@@ -15,3 +15,12 @@ export const POND_DIR = dirFromPole(POND_OFFSET, Math.PI * 0.75);
 export function groundDistance(a, b) {
   return new THREE.Vector3(a.x, a.y, a.z).angleTo(new THREE.Vector3(b.x, b.y, b.z)) * R;
 }
+
+/** Palm trees: [metres from pole, compass angle]. Used by both drawing and collision. */
+export const PALM_SPOTS = [[14, 1.2], [20, 2.0], [24, 2.9], [17, 3.7], [27, 4.4], [12, 5.1], [22, 5.8], [30, 0.6], [32, 3.2], [9, 2.5]];
+
+/** Hourglass pillars: drawn at (cos a·6, sin a·6) in the hourglass frame, a = k·π/2 + π/4. */
+export const HOURGLASS_PILLARS = [0, 1, 2, 3].map((k) => {
+  const a = (k * Math.PI) / 2 + Math.PI / 4;
+  return [6, Math.atan2(Math.cos(a) * 6, Math.sin(a) * 6)];
+});

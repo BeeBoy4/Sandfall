@@ -1,5 +1,6 @@
 // First-person movement on a sphere. Pure math: no DOM, no rendering.
 import * as THREE from 'three';
+import { blocked, OBSTACLES } from '../world/collision.js';
 import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY } from '../config.js';
 
 const R = PLANET_RADIUS;
@@ -16,15 +17,16 @@ export function spawnState(heightfield) {
 }
 
 /** Move sideways along the surface; keeps the current elevation (vertical is handled after). */
-function tryMove(state, delta, hf) {
+function tryMove(state, delta, hf, obstacles) {
   const e = state.pos.length() - R;
   _cand.copy(state.pos).add(delta).normalize();
   if (!hf.standable(_cand)) return false;
+  if (obstacles.length && blocked(_cand, e - hf.groundHeight(_cand), obstacles)) return false;
   state.pos.copy(_cand).multiplyScalar(R + e);
   return true;
 }
 
-export function stepPlayer(state, input, dt, hf) {
+export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   dt = Math.min(dt, MAX_DT);
   _up.copy(state.pos).normalize();
   if (input.lookDX) state.forward.applyAxisAngle(_up, -input.lookDX);
@@ -35,11 +37,11 @@ export function stepPlayer(state, input, dt, hf) {
   const len = _move.length();
   if (len > 0) {
     _move.multiplyScalar(((input.sprint ? SPRINT_SPEED : WALK_SPEED) * dt) / Math.max(1, len));
-    if (!tryMove(state, _move, hf)) {
+    if (!tryMove(state, _move, hf, obstacles)) {
       // slide: try forward part and sideways part separately
       const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
       const r = _right.clone().multiplyScalar(_move.dot(_right));
-      if (!tryMove(state, f, hf)) tryMove(state, r, hf);
+      if (!tryMove(state, f, hf, obstacles)) tryMove(state, r, hf, obstacles);
     }
   }
   // Vertical: jump, gravity, landing. Grounded players follow the ground surface.

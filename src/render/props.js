@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { POND_RADIUS } from '../config.js';
 import { placeOnPlanet } from './place.js';
-import { dirFromPole, POND_DIR } from '../world/landmarks.js';
+import { dirFromPole, POND_DIR, PALM_SPOTS } from '../world/landmarks.js';
 
 const TRUNK = new THREE.MeshLambertMaterial({ color: '#8b5a2b' });
 const LEAF = new THREE.MeshLambertMaterial({ color: '#2f9e44', side: THREE.DoubleSide });
@@ -37,8 +37,7 @@ export function createProps(scene, heightfield) {
   placeOnPlanet(pond, POND_DIR, heightfield.groundHeight(POND_DIR));
   scene.add(pond);
 
-  const spots = [[14, 1.2], [20, 2.0], [24, 2.9], [17, 3.7], [27, 4.4], [12, 5.1], [22, 5.8], [30, 0.6], [32, 3.2], [9, 2.5]];
-  spots.forEach(([m, phi], i) => {
+  PALM_SPOTS.forEach(([m, phi], i) => {
     const d = dirFromPole(m, phi);
     scene.add(placeOnPlanet(palm(i), d, heightfield.groundHeight(d) - 0.1, i));
   });
