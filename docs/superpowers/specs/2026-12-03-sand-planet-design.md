@@ -1,6 +1,6 @@
 # Sand Planet — Game Design
 
-Status: draft for approval · 2026-12-03
+Status: awaiting final approval · 2026-12-03
 
 ## 1. Intent
 
@@ -83,6 +83,11 @@ glowing outlines appear where water stations can be built there.
 - You **cannot walk on water** — you must throw sand ahead of you to extend land.
 - Sand thrown spreads a little around where it lands so land grows in a
   natural blob, not single pixels.
+- **Land stops rising at a low beach height** just above sea level — no hills.
+  Sand thrown onto finished land rolls/spreads to the nearest water instead
+  (or is not accepted), so every grain goes toward filling the ocean.
+- **The hourglass is the only sand source.** The player can never dig sand back
+  up from land or beaches. (The big machine only scoops from its own sand bed.)
 
 ## 6. Performance requirements (designer's explicit ask)
 
@@ -192,6 +197,9 @@ Auto-save to the browser regularly; continue from the main menu.
 1. **Core**: planet with curved horizon, home island, hourglass sand pile,
    pond + mug, pick up and throw sand, land rising out of water, walk on new
    land, heat/water meter, chunked terrain + culling, save/load.
+   **Test pace:** stage 1 uses a temporary generous throw (no tool ladder yet)
+   so the designer can quickly see land grow and walk on it. The real slow
+   start (bare hands, 1–2 grains) comes in with stage 2's tool ladder.
 2. **Money & upgrades**: wall, pumps, evaporator, steam sales, treasure, shelf,
    shop, tool/suit/mug/hourglass ladders.
 3. **Stations & rings**: planet meter, ring unlocks, station outlines/build/upgrade.
