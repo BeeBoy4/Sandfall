@@ -146,7 +146,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
 | `ui/menu.js` | Title and pause menus |
-| `ui/hud.js`, `ui/hud.css` | Water bar, hints, pass-out fade |
+| `ui/hud.js`, `ui/hud.css` | Water bar, key prompts (E / F at things), pass-out fade |
 | `ui/hotbar.js` | Hotbar slots, icons, sip dots, carry counter |
 | `ui/skillTree.js` | The workbench upgrade screen |
 | `ui/adminPanel.js` | The F3 numbers panel |

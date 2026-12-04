@@ -49,15 +49,9 @@ const hud = createHud();
 const hotbar = createHotbar();
 const hands = createHands();
 const inv = newInventory();
-// Short message when something is refused (e.g. switching to the mug with sand in your hand).
+// Short message after an action (e.g. sand put in the workbench). Refused actions just shake the hotbar.
 let flashText = '', flashTimer = 0;
-const REFUSE = {
-  handFull: 'Your hand is full — throw the sand first',
-  locked: 'Make a sand tool at the workbench first',
-  needHands: 'Put the mug away first (1)',
-  needMug: 'Take out your mug (2)',
-};
-function refuse(reason) { flashText = REFUSE[reason] || ''; flashTimer = 1.8; hotbar.shake(); }
+function refuse() { hotbar.shake(); }
 let faintTimer = 0;
 const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
@@ -264,9 +258,11 @@ function frame(now) {
     // F at the workbench: put the sand you're holding into it
     if (inp.deposit && nearBench) {
       const n = deposit(upgrades, sand);
-      flashText = n > 0 ? `+${Math.round(n)} sand in the workbench (${Math.floor(upgrades.bank + 1e-6)} total)` : 'Nothing to put in — bring sand from the hourglass';
-      flashTimer = 1.8;
-      if (n > 0) { hands.throwFlick(); save(); }
+      if (n > 0) {
+        flashText = `+${Math.round(n)} sand in the workbench (${Math.floor(upgrades.bank + 1e-6)} total)`;
+        flashTimer = 1.8;
+        hands.throwFlick(); save();
+      }
     }
     const ctx = survivalContext(player.pos, heightfield);
     tickSurvival(surv, ctx, dt);
@@ -282,8 +278,6 @@ function frame(now) {
         slurpTimer -= dt;
         if (slurpTimer <= 0) { slurpTimer = 0.55; if (slurp(surv) > 0) hands.slurp(); }
       } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
-      if (inp.throw && surv.mugSips <= 0) { flashText = 'Your mug is empty — fill it at the pond'; flashTimer = 1.8; }
-      else if (inp.throw && !thirsty) { flashText = "You're not thirsty"; flashTimer = 1.4; }
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
     if (inp.throw && held(inv) !== 'mug') {
@@ -305,12 +299,8 @@ function frame(now) {
     if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
     else if (flashTimer > 0) hintText = flashText;
     else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
-    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut) hintText = sand.pile >= 1 ? 'E — scoop sand' : 'The pile is empty — wait for more sand';
-    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && sand.pile >= 1) hintText = 'Put the mug away (1) to scoop sand';
-    else if (atPond && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = mugOut ? 'E — fill your mug and drink' : 'Take out your mug (2) to fill it';
-    else if (sand.carried > 0) hintText = 'Click — throw sand into the water';
-    else if (surv.water < 25 && surv.mugSips > 0) hintText = mugOut ? 'Hold click — drink from your mug' : 'Thirsty — take out your mug (2)';
-    else if (surv.water < 25) hintText = 'You need water! Head to the pond';
+    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
+    else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText });
     hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
