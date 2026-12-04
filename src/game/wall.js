@@ -6,7 +6,8 @@
 //   water   sips of seawater still inside (cap = full); floor = the lowest sea-floor height inside (the empty level)
 // The heightfield asks `onBand` / `inside` / `level` (see Heightfield.setWall) so the wall top is walkable ground and
 // the drained part of the seabed is dry. groundHeight is hot, so every test starts with one dot-product reject.
-import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
+import { cellToDir } from '../world/cubeSphere.js';
+import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
 
 export { WALL_TOP };
 const HALF = WALL_THICKNESS / 2;
@@ -179,4 +180,42 @@ export function wallFromSave(d) {
   const cap = fin(d.cap) && d.cap > 0 ? d.cap : WALL_WATER;
   const floor = fin(d.floor) && d.floor < 0 && d.floor > -200 ? d.floor : -1;
   return makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor });
+}
+
+/** When the wall is picked up, the ring of ground under it keeps the shape of what was built inside: every grid cell under the
+ *  wall's band that borders inside cells which are land (height >= 0) is raised to the average height of those land cells, so
+ *  it becomes player sand like thrown sand (changed + saved, terrain chunks updated). Where the inside is still water the band
+ *  stays as it is, and so does any band cell that is already land. Call BEFORE hf.setWall(null). Returns the cells raised. */
+export function fillBand(hf, w) {
+  if (!w) return [];
+  const step = 0.3, n = Math.ceil((w.radius + 1) / step), cell = (R * Math.PI / 2) / GRID_N;
+  const bandCells = new Set(), insideCells = new Set(), d = { x: 0, y: 0, z: 0 };
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    localToDir(w, i * step, j * step, d);
+    if (onBand(w, d.x, d.y, d.z)) bandCells.add(hf.cellAt(d));
+  }
+  // inside cells: judged by where the cell's centre is
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const c = hf.cellAt(localToDir(w, i * step, j * step, d));
+    if (insideCells.has(c)) continue;
+    cellToDir(c, d);
+    if (inside(w, d.x, d.y, d.z)) insideCells.add(c);
+  }
+  const pos = (c) => { const q = cellToDir(c, { x: 0, y: 0, z: 0 }); return q; };
+  const inPos = [...insideCells].map((c) => [c, pos(c)]);
+  const raised = [], newH = [];
+  for (const c of bandCells) {
+    if (hf.height(c) >= 0) continue;
+    const p = pos(c);
+    let sum = 0, cnt = 0;
+    for (const [o, q] of inPos) {
+      if (o === c || hf.height(o) < 0) continue;
+      const dist = Math.acos(Math.max(-1, Math.min(1, p.x * q.x + p.y * q.y + p.z * q.z))) * R;
+      if (dist <= cell * 1.6) { sum += hf.height(o); cnt++; }
+    }
+    if (cnt) { raised.push(c); newH.push(sum / cnt); }
+  }
+  raised.forEach((c, k) => hf.setHeight(c, newH[k], true)); // all decided first, so the order doesn't matter
+  if (raised.length) hf.emit(raised);
+  return raised;
 }

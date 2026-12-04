@@ -100,3 +100,43 @@ test('the start is slow: the pile starts empty, gives 2 sand in 15 s, and you ca
   tickPile(s, 15); expect(s.pile).toBeCloseTo(2, 5);
   expect(CARRY_MAX).toBe(2);
 });
+
+// ---- Round 2: deep water needs the wall ----
+import { canBuildAt } from '../src/game/sand.js';
+import { DEEP_SAND_LIMIT } from '../src/config.js';
+import { makeWall, drain, localToDir, level } from '../src/game/wall.js';
+import { cellsInDisc } from '../src/world/heightfield.js';
+const dirAt = (m) => new THREE.Vector3(0, Math.cos(m / R), Math.sin(m / R));
+test('sand only builds where the water is shallower than DEEP_SAND_LIMIT', () => {
+  const hf = new Heightfield();
+  for (const c of cellsInDisc(dirAt(60), 6).keys()) hf.setHeight(c, -1.0);
+  for (const c of cellsInDisc(dirAt(80), 6).keys()) hf.setHeight(c, -2.5);
+  expect(canBuildAt(hf, dirAt(10))).toBe(true); // land
+  expect(canBuildAt(hf, dirAt(60))).toBe(true); // 1 m of water
+  expect(canBuildAt(hf, dirAt(80))).toBe(false); // 2.5 m
+  for (const c of cellsInDisc(dirAt(60), 6).keys()) hf.setHeight(c, -DEEP_SAND_LIMIT - 0.01);
+  expect(canBuildAt(hf, dirAt(60))).toBe(false);
+});
+test('inside a drained wall you can always build; inside a full wall the rule is the same as outside', () => {
+  const hf = new Heightfield();
+  for (const c of cellsInDisc(dirAt(80), 8).keys()) hf.setHeight(c, -3);
+  const w = makeWall(dirAt(80), 0, { water: 10, cap: 10, floor: -3 });
+  hf.setWall(w);
+  const mid = localToDir(w, 0, 0), outside = localToDir(w, 7, 0);
+  expect(canBuildAt(hf, mid, w)).toBe(false); // full of water, 3 m
+  expect(canBuildAt(hf, mid, null)).toBe(false);
+  drain(w, 5); expect(level(w)).toBeCloseTo(-1.5, 5);
+  expect(canBuildAt(hf, mid, w)).toBe(false); // 1.5 m of water left on a 3 m floor
+  drain(w, 3); expect(canBuildAt(hf, mid, w)).toBe(true); // 0.75 m left
+  drain(w, 10); expect(canBuildAt(hf, mid, w)).toBe(true); // dry
+  expect(canBuildAt(hf, outside, w)).toBe(false); // outside the wall the deep sea is still too deep
+});
+test('the wall top over deep water is not buildable, even though you can stand on it', () => {
+  const hf = new Heightfield();
+  for (const c of cellsInDisc(dirAt(80), 8).keys()) hf.setHeight(c, -3);
+  const w = makeWall(dirAt(80), 0, { water: 0, cap: 10, floor: -3 });
+  hf.setWall(w);
+  const band = localToDir(w, w.apothem, 0.1);
+  expect(hf.groundHeight(band)).toBeGreaterThan(0);
+  expect(canBuildAt(hf, band, w)).toBe(false);
+});

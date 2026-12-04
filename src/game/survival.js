@@ -1,7 +1,7 @@
 // Heat and thirst: a water meter that drains in the sun, a mug to drink from, the pond and shade to recover.
 import {
   WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, GRASS_MULT, GRASS_HEIGHT, SHADE_RADIUS, POND_RADIUS, INTERACT_RANGE,
-  MUG_SIPS, SIP_RESTORE, MAX_DT, HEALTH_MAX, SWIM_DAMAGE, HEALTH_REGEN,
+  MUG_SIPS, SIP_RESTORE, MAX_DT, HEALTH_MAX, SWIM_DAMAGE, SHALLOW_DAMAGE, HEALTH_REGEN, DEATH_MONEY_LOSS,
 } from '../config.js';
 import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
 import { angleFromPole } from '../world/seabed.js';
@@ -33,17 +33,18 @@ export function tickSurvival(surv, ctx, dt) {
   if (surv.passedOut) return surv;
   surv.water = Math.max(0, surv.water - drainRate(ctx) * dt);
   if (surv.water <= 0) { surv.passedOut = true; surv.faintCause = 'heat'; return surv; }
-  return tickHealth(surv, !!ctx.swimming, dt);
+  return tickHealth(surv, ctx.inWater ?? !!ctx.swimming, dt);
 }
 
-/** Health drains in deep water (a full bar lasts HEALTH_MAX / SWIM_DAMAGE seconds) and refills on land.
- *  At 0 you pass out (cause 'drowned'). */
-export function tickHealth(surv, swimming, dt) {
+/** Health drains in deep water (a full bar lasts HEALTH_MAX / SWIM_DAMAGE seconds), slowly in shallow water, and refills on land.
+ *  `water`: 'swim' (or true), 'shallow', or null/false. At 0 you pass out (cause 'drowned'). */
+export function tickHealth(surv, water, dt) {
   dt = Math.min(dt, MAX_DT);
   if (surv.passedOut) return surv;
   if (!Number.isFinite(surv.health)) surv.health = HEALTH_MAX;
-  surv.health = swimming
-    ? Math.max(0, surv.health - SWIM_DAMAGE * dt)
+  const damage = water === 'shallow' ? SHALLOW_DAMAGE : water ? SWIM_DAMAGE : 0;
+  surv.health = damage > 0
+    ? Math.max(0, surv.health - damage * dt)
     : Math.min(HEALTH_MAX, surv.health + HEALTH_REGEN * dt);
   if (surv.health <= 0) { surv.passedOut = true; surv.faintCause = 'drowned'; }
   return surv;
@@ -77,11 +78,19 @@ export function usePond(surv, playerPos, mugSips = MUG_SIPS) {
   return surv;
 }
 
-/** After passing out: wake at home, lose carried sand only. */
+/** Passing out costs DEATH_MONEY_LOSS of your coins (floored). Takes them out of `wallet` ({ money }) and returns how many. */
+export function loseCoins(wallet) {
+  if (!wallet || !Number.isFinite(wallet.money) || wallet.money <= 0) return 0;
+  const lost = Math.floor(wallet.money * DEATH_MONEY_LOSS);
+  wallet.money -= lost;
+  return lost;
+}
+
+/** After passing out: wake at home, lose the carried sand (the coins go when you faint, see loseCoins). */
 export function respawn(game) {
   const fresh = spawnState(game.heightfield);
   game.player.pos.copy(fresh.pos); game.player.forward.copy(fresh.forward); game.player.pitch = 0;
-  game.player.vy = 0; game.player.grounded = true; game.player.swimming = false;
+  game.player.vy = 0; game.player.grounded = true; game.player.swimming = false; game.player.inWater = null;
   game.player.lastSafe?.copy(fresh.pos);
   game.sand.carried = 0;
   Object.assign(game.surv, newSurvival());

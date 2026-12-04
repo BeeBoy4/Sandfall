@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { blocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
 import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY,
-  SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT } from '../config.js';
+  SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT, SHALLOW_DEPTH, SHALLOW_SPEED } from '../config.js';
 
 const R = PLANET_RADIUS;
 const PITCH_LIMIT = 1.45;
+const SHALLOW_REENTRY = 0.15; // swimming back into water this much shallower than SHALLOW_DEPTH lets you stand (no flicker at the edge)
+const SINK_SPEED = 4; // m/s you sink to the floor after landing in shallow water
 const STEP_DOWN = 0.8; // a drop bigger than this (off the wall into the drained pit) is a fall, not a slope
 const _up = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3();
 const _cand = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
@@ -15,7 +17,7 @@ export function spawnState(heightfield) {
   const a = SPAWN_OFFSET / R;
   const dir = new THREE.Vector3(0, Math.cos(a), Math.sin(a));
   const pos = dir.clone().multiplyScalar(R + Math.max(0, heightfield.groundHeight(dir)));
-  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true, swimming: false, lastSafe: pos.clone() };
+  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true, swimming: false, inWater: null, lastSafe: pos.clone() };
 }
 
 /** Move sideways along the surface; keeps the current elevation (vertical is handled after). */
@@ -68,17 +70,38 @@ function slideAlongWater(state, move, hf, obstacles) {
   return false;
 }
 
-/** One swim step: free over water (obstacles still apply). Stepping onto walkable ground climbs you out. */
-function swimMove(state, delta, hf, obstacles) {
+/** You are in water that isn't walkable ground: standing on the sea floor when it is shallow (inWater 'shallow', you wade
+ *  and sink to the floor), otherwise swimming at sea level (inWater 'swim'). `limit` = how deep still counts as shallow. */
+function enterWater(state, hf, limit = SHALLOW_DEPTH) {
+  state.grounded = true; state.vy = 0;
+  if (hf.groundHeight(state.pos) > -limit) { state.inWater = 'shallow'; state.swimming = false; }
+  else { state.inWater = 'swim'; state.swimming = true; }
+}
+/** Public: put a player who is in the water at their position into the right water state (wall pick-up uses it). */
+export function settleInWater(state, hf) {
+  enterWater(state, hf);
+  if (state.swimming) state.pos.setLength(R);
+}
+
+/** One step in the water (swimming at sea level, or wading on the sea floor): free over water (obstacles still apply).
+ *  Stepping onto walkable ground climbs you out; wading into deep water starts a swim; swimming into shallows stands you up. */
+function waterMove(state, delta, hf, obstacles) {
   _cand.copy(state.pos).add(delta).normalize();
-  if (obstacles.length && blocked(_cand, -hf.groundHeight(_cand), obstacles)) return false;
+  const e = state.pos.length() - R, g = hf.groundHeight(_cand);
+  if (obstacles.length && blocked(_cand, (state.swimming ? 0 : e) - g, obstacles)) return false;
   if (hf.walkable(_cand)) {
     // climb out: stand on the ground there
-    state.swimming = false; state.grounded = true; state.vy = 0;
-    state.pos.copy(_cand).multiplyScalar(R + hf.groundHeight(_cand));
+    state.swimming = false; state.inWater = null; state.grounded = true; state.vy = 0;
+    state.pos.copy(_cand).multiplyScalar(R + g);
     return true;
   }
-  state.pos.copy(_cand).multiplyScalar(R);
+  if (state.swimming) {
+    if (g > -(SHALLOW_DEPTH - SHALLOW_REENTRY)) { state.swimming = false; state.inWater = 'shallow'; state.pos.copy(_cand).multiplyScalar(R + e); return true; }
+    state.pos.copy(_cand).multiplyScalar(R);
+    return true;
+  }
+  if (g > -SHALLOW_DEPTH) { state.pos.copy(_cand).multiplyScalar(R + Math.max(e, g)); return true; } // still shallow: keep wading
+  state.swimming = true; state.inWater = 'swim'; state.pos.copy(_cand).multiplyScalar(R); // stepped into deep water
   return true;
 }
 
@@ -91,13 +114,16 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   _right.crossVectors(state.forward, _up).normalize();
   _move.set(0, 0, 0).addScaledVector(state.forward, input.moveZ || 0).addScaledVector(_right, input.moveX || 0);
   const len = _move.length();
-  if (state.swimming) {
+  // `swimming` is the deep case; `inWater` is 'swim' | 'shallow' | null (kept in step with it)
+  if (state.swimming) state.inWater = 'swim'; else if (state.inWater === 'swim') state.inWater = null;
+  if (state.inWater) {
     if (len > 0) {
-      _move.multiplyScalar(((input.sprint ? SWIM_SPRINT : SWIM_SPEED) * dt) / Math.max(1, len));
-      if (!swimMove(state, _move, hf, obstacles)) {
+      const speed = state.swimming ? (input.sprint ? SWIM_SPRINT : SWIM_SPEED) : SHALLOW_SPEED;
+      _move.multiplyScalar((speed * dt) / Math.max(1, len));
+      if (!waterMove(state, _move, hf, obstacles)) {
         const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
         const r = _right.clone().multiplyScalar(_move.dot(_right));
-        if (!(f.lengthSq() > 1e-12 && swimMove(state, f, hf, obstacles))) if (r.lengthSq() > 1e-12) swimMove(state, r, hf, obstacles);
+        if (!(f.lengthSq() > 1e-12 && waterMove(state, f, hf, obstacles))) if (r.lengthSq() > 1e-12) waterMove(state, r, hf, obstacles);
       }
     }
   } else if (len > 0) {
@@ -124,10 +150,13 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   if (!state.lastSafe) state.lastSafe = state.pos.clone();
   const ground = hf.groundHeight(state.pos);
   let e = state.pos.length() - R;
-  if (state.grounded && !state.swimming && e - ground > STEP_DOWN) { state.grounded = false; state.vy = 0; }
+  if (state.inWater === 'shallow' && hf.walkable(state.pos)) state.inWater = null; // (safety) already back on walkable ground
+  if (state.grounded && !state.inWater && e - ground > STEP_DOWN) { state.grounded = false; state.vy = 0; }
   if (state.swimming) { state.vy = 0; e = 0; } // floats at sea level; Space does nothing
+  else if (state.inWater === 'shallow') { state.vy = 0; } // wading: no jumping
   else if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
   if (state.swimming) { /* stays at sea level */ }
+  else if (state.inWater === 'shallow') e = ground > e ? ground : Math.max(ground, e - SINK_SPEED * dt); // sink to the sea floor
   else if (state.grounded) e = ground;
   else {
     state.vy -= GRAVITY * dt;
@@ -138,14 +167,14 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
       state.vy = 0; state.grounded = true;
       if (walk) e = ground;
       else {
-        // Fell in deep water: you land in it and swim.
-        state.swimming = true; e = 0;
+        // Landed in the water: stand on the floor if it is shallow, else swim. (A shallow landing starts at the surface and sinks.)
+        e = 0; enterWater(state, hf);
         state.splash = true; // one-shot flag for the splash effect (main clears it)
       }
     }
   }
   state.pos.setLength(R + e);
-  if (state.grounded && !state.swimming && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
+  if (state.grounded && !state.inWater && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
 
   // Keep forward tangent to the new surface (parallel transport).
   _up.copy(state.pos).normalize();

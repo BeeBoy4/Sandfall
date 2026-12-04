@@ -1,6 +1,7 @@
 // Sand: the hourglass pile (the only sand source), carrying, and throwing into the sea.
 import * as THREE from 'three';
-import { PILE_RATE, PILE_MAX, CARRY_MAX, SCOOP_RANGE, THROW_AMOUNT, THROW_RADIUS, THROW_RANGE, PLANET_RADIUS as R } from '../config.js';
+import { PILE_RATE, PILE_MAX, CARRY_MAX, SCOOP_RANGE, THROW_AMOUNT, THROW_RADIUS, THROW_RANGE, DEEP_SAND_LIMIT, PLANET_RADIUS as R } from '../config.js';
+import { inside, level } from './wall.js';
 
 export const PILE_START = 0;
 const POLE = new THREE.Vector3(0, 1, 0);
@@ -50,4 +51,14 @@ export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, r
   if (sand.carried < 1e-4) sand.carried = 0; // float leftovers from Float32 heights
 
   return { sand, used };
+}
+
+
+/** Can thrown sand build at `dir`? Only where the water is shallower than DEEP_SAND_LIMIT (land always works). Inside your
+ *  placed wall the depth counts from the water left in there, so once it is drained you can build anywhere inside.
+ *  The terrain is read without the wall top (a throw at the wall itself follows the sea floor under it). */
+export function canBuildAt(hf, dir, wall = null) {
+  const g = (hf.baseGroundHeight || hf.groundHeight).call(hf, dir);
+  if (wall && inside(wall, dir.x, dir.y, dir.z)) return level(wall) - g < DEEP_SAND_LIMIT;
+  return -g < DEEP_SAND_LIMIT;
 }

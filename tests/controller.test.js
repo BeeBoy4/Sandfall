@@ -140,7 +140,7 @@ test('jumping toward water stops at the shore and lands', () => {
   run(s, { ...idle, moveZ: 1, jump: true }, 3);
   run(s, idle, 1);
   // holding jump toward open sea: you never stand on water — you either stand on land or swim
-  expect(s.swimming || hf.walkable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
+  expect(s.swimming || s.inWater === 'shallow' || hf.walkable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
 });
 test('stepPlayer snaps a resting player onto the surface', () => {
   const s = spawnState(hf);
@@ -287,4 +287,84 @@ test('camera eye is low while swimming', () => {
   const s = spawnState(hf);
   s.swimming = true;
   expect(cameraFromPlayer(s).position.distanceTo(s.pos)).toBeCloseTo(SWIM_EYE_HEIGHT, 4);
+});
+
+// ---- Round 2: shallow water (stand on the floor, no swimming) ----
+import { SHALLOW_DEPTH, SHALLOW_SPEED, SWIM_SPEED } from '../src/config.js';
+/** A pond 24 m from the pole: `depth` m deep everywhere within r metres of its centre. */
+const pondField = (depth, r = 4) => { const h = new Heightfield(); for (const c of cellsInDisc(dirFromPole(24, 0), r).keys()) h.setHeight(c, -depth); return h; };
+/** Jump from the shore into the pond's middle. */
+const jumpIn = (h) => {
+  const t = spawnState(h);
+  run(t, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
+  run(t, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
+  run(t, { ...idle, moveZ: 1 }, 0.6, h, undefined, []);
+  run(t, idle, 1.5, h, undefined, []);
+  return t;
+};
+test('landing in shallow water: you stand on the sea floor and do not swim', () => {
+  const h = pondField(1.0);
+  const t = jumpIn(h);
+  expect(t.inWater).toBe('shallow'); expect(t.swimming).toBe(false); expect(t.grounded).toBe(true);
+  expect(h.walkable(t.pos)).toBe(false);
+  expect(t.pos.length() - PLANET_RADIUS).toBeCloseTo(h.groundHeight(t.pos), 3); // feet on the floor
+  expect(t.pos.length() - PLANET_RADIUS).toBeLessThan(-0.5);
+  const cam = cameraFromPlayer(t); // normal eye height above the floor
+  expect(cam.position.distanceTo(t.pos)).toBeCloseTo(EYE_HEIGHT, 3);
+});
+test('landing in shallow water splashes; landing in deep water swims and splashes', () => {
+  const h = pondField(1.0);
+  const s = jumpIn(h); expect(s.inWater).toBe('shallow');
+  const hd = pondField(2.5); const d = jumpIn(hd);
+  expect(d.inWater).toBe('swim'); expect(d.swimming).toBe(true);
+  // the one-shot flag is raised on landing
+  const u = spawnState(h);
+  run(u, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
+  let splashed = false;
+  run(u, { ...idle, moveZ: 1, jump: true }, 3, h, (p) => { if (p.splash) splashed = true; }, []);
+  expect(splashed).toBe(true);
+});
+test('walking in shallow water is slow (SHALLOW_SPEED) and you cannot jump out of it', () => {
+  const h = pondField(1.0, 6);
+  const t = jumpIn(h);
+  const start = t.pos.clone();
+  run(t, { ...idle, moveZ: 1, sprint: true }, 0.5, h, undefined, []);
+  const moved = t.pos.distanceTo(start);
+  expect(moved).toBeGreaterThan(SHALLOW_SPEED * 0.5 * 0.8); expect(moved).toBeLessThan(SHALLOW_SPEED * 0.5 * 1.1);
+  expect(SHALLOW_SPEED).toBeLessThan(WALK_SPEED); expect(SHALLOW_SPEED).toBeGreaterThan(SWIM_SPEED);
+  run(t, { ...idle, jump: true }, 0.3, h, undefined, []);
+  expect(t.inWater).toBe('shallow'); expect(t.pos.length() - PLANET_RADIUS).toBeLessThan(-0.5);
+});
+test('from shallow water you can walk back out onto land', () => {
+  const h = pondField(1.0, 6);
+  const t = jumpIn(h);
+  expect(t.inWater).toBe('shallow');
+  t.forward.negate(); // face the island
+  run(t, { ...idle, moveZ: 1 }, 6, h, undefined, []);
+  expect(t.inWater).toBeNull(); expect(t.swimming).toBe(false);
+  expect(h.walkable(t.pos)).toBe(true); expect(h.groundHeight(t.pos)).toBeGreaterThanOrEqual(-WADE_DEPTH);
+});
+test('walking from shallow into deeper water starts a swim; swimming back into the shallows stands you up', () => {
+  const h = new Heightfield();
+  // shallow 1.0 near the shore (up to 27 m from the pole), deep 3.0 beyond
+  for (const c of cellsInDisc(dirFromPole(27, 0), 9).keys()) h.setHeight(c, -1.0);
+  for (const c of cellsInDisc(dirFromPole(36, 0), 4).keys()) h.setHeight(c, -3.0);
+  const t = spawnState(h);
+  run(t, { ...idle, moveZ: 1 }, 1.4, h, undefined, []);
+  run(t, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
+  run(t, { ...idle, moveZ: 1 }, 0.6, h, undefined, []);
+  run(t, idle, 1, h, undefined, []);
+  expect(t.inWater).toBe('shallow');
+  run(t, { ...idle, moveZ: 1 }, 6, h, undefined, []);
+  expect(t.inWater).toBe('swim'); expect(t.swimming).toBe(true);
+  expect(t.pos.length()).toBeCloseTo(PLANET_RADIUS, 3);
+  t.forward.negate();
+  run(t, { ...idle, moveZ: 1 }, 6, h, undefined, []);
+  expect(t.swimming).toBe(false); expect(t.inWater).not.toBe('swim');
+});
+test('walking from land into shallow water stays blocked (you must jump in)', () => {
+  const h = pondField(1.0);
+  const s = spawnState(h);
+  run(s, { ...idle, moveZ: 1 }, 6, h, (p) => expect(h.walkable(p.pos)).toBe(true), []);
+  expect(s.inWater).toBeNull();
 });

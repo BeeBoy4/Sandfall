@@ -126,3 +126,37 @@ test('respawn after drowning: full health, not swimming, back home', () => {
   expect(surv.health).toBe(HEALTH_MAX); expect(surv.passedOut).toBe(false); expect(surv.faintCause).toBeNull();
   expect(player.swimming).toBe(false);
 });
+
+// ---- Round 2: shallow water damage, losing coins ----
+import { SHALLOW_DAMAGE, DEATH_MONEY_LOSS } from '../src/config.js';
+import { loseCoins } from '../src/game/survival.js';
+test('shallow water drains health at a third of the swim rate', () => {
+  expect(SHALLOW_DAMAGE).toBeCloseTo(SWIM_DAMAGE / 3, 5);
+  const s = newSurvival();
+  for (let i = 0; i < 5 * 60; i++) tickSurvival(s, { ...inShade, inWater: 'shallow' }, 1 / 60);
+  expect(s.health).toBeCloseTo(HEALTH_MAX - SHALLOW_DAMAGE * 5, 1);
+  expect(s.passedOut).toBe(false);
+  const d = newSurvival(); tickHealth(d, 'swim', 0.1);
+  expect(d.health).toBeCloseTo(HEALTH_MAX - SWIM_DAMAGE * 0.1, 5);
+  const e = newSurvival(); tickHealth(e, 'shallow', 0.1); tickHealth(e, null, 0.1);
+  expect(e.health).toBeCloseTo(Math.min(HEALTH_MAX, HEALTH_MAX - SHALLOW_DAMAGE * 0.1 + HEALTH_REGEN * 0.1), 5);
+});
+test('a full bar lasts about 30 s in shallow water, then you drown', () => {
+  const s = newSurvival();
+  for (let i = 0; i < 31 * 60; i++) tickSurvival(s, { ...inShade, inWater: 'shallow' }, 1 / 60);
+  expect(s.passedOut).toBe(true); expect(s.faintCause).toBe('drowned');
+});
+test('passing out costs 25% of your coins, floored', () => {
+  expect(DEATH_MONEY_LOSS).toBe(0.25);
+  const w = { money: 50 };
+  expect(loseCoins(w)).toBe(12); expect(w.money).toBe(38);
+  const f = { money: 7.9 }; expect(loseCoins(f)).toBe(1); expect(f.money).toBeCloseTo(6.9, 5);
+  const z = { money: 3 }; expect(loseCoins(z)).toBe(0); expect(z.money).toBe(3);
+  expect(loseCoins({ money: 0 })).toBe(0);
+});
+test('respawn clears the water state too', () => {
+  const heightfield = new Heightfield();
+  const player = spawnState(heightfield); player.inWater = 'shallow';
+  respawn({ player, sand: { carried: 1 }, surv: { ...newSurvival(), passedOut: true }, heightfield });
+  expect(player.inWater).toBeNull();
+});

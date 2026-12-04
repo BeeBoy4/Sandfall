@@ -27,13 +27,14 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Thirst:**
   - A water bar drains in the sun: faster on thrown sand and further from home, at half speed on the island's grass, and not at all in the hourglass's shade.
   - Hold click with the mug out to drink, a slurp at a time. E at the pond refills the mug.
-  - If the bar runs out you pass out and wake at home, losing only the sand you were carrying.
+  - If the bar runs out you pass out and wake at home, losing the sand you were carrying and a quarter of your coins (shown under the faint message, e.g. "−12 coins").
 - **Falling in and swimming:**
   - Walking still slides along deep water (no accidental falls). Jump and come down over deep water and you land in it and swim.
+  - Shallow water (deeper than wading depth, under 1.2 m): you stand on the sea floor, normal eye height, 2.2 m/s, no jumping, hands stay usable; health drains slowly (a full bar lasts 30 s). Walk out onto land, or on into deeper water to swim. Walking from land into it is still blocked: you jump in.
   - Swimming: 2 m/s (Shift 2.8), camera just above the water and bobbing gently, no jumping, hands lowered out of view; no scooping, throwing, drinking or depositing.
   - You climb out by swimming onto walkable ground.
   - A red health bar (heart icon) appears above the water bar when hurt; deep water drains it (a full bar lasts 10 s) and it refills fast on land. Red vignette when low, blue-green tint while swimming.
-  - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand. Thirst keeps draining while you swim.
+  - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand and 25% of your coins. Thirst keeps draining while you swim.
 - **Hands and hotbar:**
   - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the scoop pail, or the hand pump while you carry one). The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
   - Animations for scooping, throwing, drinking and filling the mug.
@@ -45,6 +46,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **The wall (money loop, slice A):**
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
+  - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
   - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out (and no pump stands on it).
 - **The evaporator and money (money loop, slice B):**
   - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.
@@ -112,7 +114,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 ## 5. Controls
 | Key | Action |
 |---|---|
-| W A S D / Shift / Space / mouse | move, run, jump (swim if you land in deep water), look |
+| W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail, or the hand pump while you carry it) |
 | E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty (wall or pail out, near it) |
 | F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
@@ -146,15 +148,15 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `boot.js` | Shows the loading screen, then loads the game |
 | `main.js` | Wires everything together: world, rendering, player, UI, save, the frame loop |
 | `config.js` | Tuning numbers (planet size, grid, speeds, thirst, sand rates…) |
-| `game/sand.js` | Pile growth, scooping, where a throw lands, throwing |
-| `game/survival.js` | Water bar, shade/grass/sand drain, health (swim damage, regen), slurp, pond , pass out and respawn |
+| `game/sand.js` | Pile growth, scooping, where a throw lands, throwing, `canBuildAt` (deep water needs the wall) |
+| `game/survival.js` | Water bar, shade/grass/sand drain, health (swim and shallow damage, regen), slurp, pond, pass out (coin loss) and respawn |
 | `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
 | `game/pail.js` | The scoop pail: scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money |
 | `game/pump.js` | The placed hand pump's rules: placement spot, pumping into the sack, pick-up, pouring the sack, save data |
-| `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, save data |
+| `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, `fillBand` (the ring turns to sand on pick-up), save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
 | `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
@@ -162,7 +164,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules, the wall hook (`setWall`: wall top is ground, drained inside is dry) |
 | `world/landmarks.js` | Where things are: hourglass, pond, workbench, evaporator, shop stall, palms, pillars |
 | `world/collision.js` | Solid things and pushing the player around them |
-| `player/controller.js` | Walking on the sphere, jumping, swimming, sliding along water and obstacles, the camera |
+| `player/controller.js` | Walking on the sphere, jumping, wading in shallow water, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
 | `render/terrainChunks.js` | Terrain meshes in chunks, low detail far away, horizon culling |
 | `render/visibility.js` | The "past the horizon?" and level-of-detail tests |

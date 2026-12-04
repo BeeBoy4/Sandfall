@@ -23,7 +23,9 @@ export function createHud() {
     </div>`;
   const faint = document.createElement('div');
   faint.id = 'faint';
-  faint.textContent = FAINT_TEXT.heat;
+  faint.innerHTML = '<div class="msg"></div><div class="loss"></div>';
+  const faintMsg = faint.querySelector('.msg'), faintLoss = faint.querySelector('.loss');
+  faintMsg.textContent = FAINT_TEXT.heat;
   document.body.append(root, faint);
   const $ = (s) => root.querySelector(s);
   const bar = $('.panel:not(.hp) .bar'), fill = $('.panel:not(.hp) .bar > i');
@@ -55,7 +57,7 @@ export function createHud() {
       }
       if (hint.textContent !== hintText) hint.textContent = hintText;
     },
-    setFaint(on, cause = 'heat') { if (on) faint.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
+    setFaint(on, cause = 'heat', coinsLost = 0) { if (on) { faintMsg.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faintLoss.textContent = coinsLost > 0 ? `\u2212${coinsLost} coins` : ''; } faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
     setVisible(on) { root.style.display = on ? '' : 'none'; },
   };
 }

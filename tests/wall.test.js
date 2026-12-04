@@ -6,9 +6,10 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave } from '../src/game/wall.js';
+  distanceToOutline, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
+import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
 import { newUpgrades } from '../src/game/upgrades.js';
 
 // On the home island's east side (compass 1.0) the beach ends about 41.5 m from the pole and the sea floor is -0.3 m.
@@ -226,4 +227,72 @@ test('columnOnLand hides columns on the island and keeps shoreline and water one
   expect(columnOnLand(shore, w, 0, 0, 1, 0, 0.5)).toBe(false);
   // just above sea level is still shoreline
   expect(columnOnLand(stub(() => 0.02), w, 0, 0, 1, 0, 0.5)).toBe(false);
+});
+
+// ---- Round 2: the wall leaves its shape ----
+/** Cells inside the wall (judged by their centre) and cells under its band. */
+function wallCells(hf, w) {
+  const inn = new Set(), band = new Set(), d = { x: 0, y: 0, z: 0 };
+  for (let x = -4.2; x <= 4.2; x += 0.2) for (let y = -4.2; y <= 4.2; y += 0.2) {
+    localToDir(w, x, y, d);
+    const c = hf.cellAt(d);
+    if (onBand(w, d.x, d.y, d.z)) band.add(c);
+    if (inside(w, d.x, d.y, d.z)) inn.add(c);
+  }
+  return { inn, band };
+}
+test('picking up a wall whose inside was filled with sand turns the ring under it into sand too', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const { inn, band } = wallCells(hf, w);
+  for (const c of inn) if (hf.seabed(c) < 0) hf.setHeight(c, 0.4); // the inside is filled
+  const before = [...band].filter((c) => hf.height(c) < 0);
+  expect(before.length).toBeGreaterThan(8);
+  const raised = fillBand(hf, w);
+  hf.setWall(null);
+  expect(raised.length).toBeGreaterThan(8);
+  const stillWet = before.filter((c) => hf.height(c) < 0);
+  expect(stillWet.length).toBeLessThan(before.length * 0.35); // only band cells too far from the inside stay (outer part of straddling bands)
+  for (const c of raised) {
+    expect(hf.height(c)).toBeGreaterThanOrEqual(0); expect(hf.height(c)).toBeLessThanOrEqual(0.4 + 1e-6);
+    expect(hf.isPlayerSand(c)).toBe(true); // counts as player sand
+    expect([...hf.changedCells()]).toContain(c); // so it gets saved
+  }
+});
+test('the ring is raised to the same land height and the terrain is told about it', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const { inn } = wallCells(hf, w);
+  for (const c of inn) if (hf.seabed(c) < 0) hf.setHeight(c, 0.3);
+  let told = [];
+  hf.onChange((cells) => told.push(...cells));
+  const raised = fillBand(hf, w);
+  expect(told.length).toBe(raised.length);
+  for (const c of raised) { expect(hf.height(c)).toBeCloseTo(0.3, 5); expect(distanceToOutline(w, { x: cellCentre(c).x * R, y: cellCentre(c).y * R, z: cellCentre(c).z * R })).toBeLessThan(1.2); } // a cell under the band
+});
+test('if the inside is still water the ring stays as it is', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const { band } = wallCells(hf, w);
+  const heights = [...band].map((c) => hf.height(c));
+  expect(fillBand(hf, w)).toEqual([]);
+  expect([...band].map((c) => hf.height(c))).toEqual(heights);
+  expect(fillBand(hf, null)).toEqual([]);
+});
+test('a half-filled wall only raises the ring where it borders filled ground', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const { inn } = wallCells(hf, w);
+  const d = { x: 0, y: 0, z: 0 };
+  let filled = 0;
+  for (const c of inn) { // fill only the half toward +t1
+    const q = hf.cellAt(localToDir(w, 0, 0, d)); void q;
+    if (hf.seabed(c) < 0) { const cd = cellCentre(c); const x = (cd.x - w.c.x) * w.t1.x + (cd.y - w.c.y) * w.t1.y + (cd.z - w.c.z) * w.t1.z; if (x > 0.3 / R) { hf.setHeight(c, 0.4); filled++; } }
+  }
+  expect(filled).toBeGreaterThan(2);
+  const raised = fillBand(hf, w);
+  expect(raised.length).toBeGreaterThan(2);
+  const { band } = wallCells(hf, w);
+  const stillWet = [...band].filter((c) => hf.height(c) < 0);
+  expect(stillWet.length).toBeGreaterThan(5); // the empty side keeps its water
 });

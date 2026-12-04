@@ -3,14 +3,14 @@ import { Heightfield } from './world/heightfield.js';
 import { TerrainChunks } from './render/terrainChunks.js';
 import { createScenery } from './render/scenery.js';
 import { MAX_DT } from './config.js';
-import { spawnState, stepPlayer, cameraFromPlayer } from './player/controller.js';
+import { spawnState, stepPlayer, cameraFromPlayer, settleInWater } from './player/controller.js';
 import { createInput } from './player/input.js';
-import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourglass } from './game/sand.js';
+import { newSandState, tickPile, scoop, throwTarget, throwSand, canBuildAt, distanceToHourglass } from './game/sand.js';
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
-import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn } from './game/survival.js';
+import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn, loseCoins } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
 import { createHands } from './render/hands.js';
@@ -38,7 +38,7 @@ import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
-import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, level as wallLevel } from './game/wall.js';
+import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
 import { WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, SCOOP_SIPS, PUMP_TANK } from './config.js';
 
@@ -67,7 +67,7 @@ const legs = createLegs(scene);
 const inv = newInventory();
 // Refused actions just shake the hotbar (no text hints).
 function refuse() { hotbar.shake(); }
-let faintTimer = 0, wallTimer = 0, ghostCheck = null;
+let faintCharged = false, faintLoss = 0, faintTimer = 0, wallTimer = 0, ghostCheck = null;
 const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
 let adminOn = false;
@@ -191,7 +191,7 @@ let gameStarted = playing;
 const save = () => { if (gameStarted && !resetting) saveGame(game); };
 function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
-  player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.grounded = true; player.vy = 0; // never load into the water
+  player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.inWater = null; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); wallet.money = l.money;
   applyStats(); // also sets the evaporator's level from the furnace steps you own, before it boils for the time you were away
@@ -325,10 +325,11 @@ function frame(now) {
   tickPile(sand, dt, stats.pileRate);
   if (surv.passedOut) {
     // Fade out, then wake up at home.
-    hud.setFaint(true, surv.faintCause || 'heat');
+    if (!faintCharged) { faintCharged = true; faintLoss = loseCoins(wallet); } // passing out costs a quarter of your coins
+    hud.setFaint(true, surv.faintCause || 'heat', faintLoss);
     hands.setSwimming(false);
     faintTimer += dt;
-    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); surv.mugSips = stats.mugSips; faintTimer = 0; hud.setFaint(false); eyeH = EYE_HEIGHT; }
+    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); surv.mugSips = stats.mugSips; faintTimer = 0; faintCharged = false; hud.setFaint(false); eyeH = EYE_HEIGHT; save(); }
   } else {
     stepPlayer(player, inp, dt, heightfield);
     const swimming = !!player.swimming;
@@ -401,8 +402,8 @@ function frame(now) {
         // If you stood on it or inside it you end up in the sea.
         if (pickupBlock(wall, pump)) refuse();
         else {
-          heightfield.setWall(null); wallView.sync(null); pumpStation.setPlaced(null, null); hands.throwFlick(); save();
-          if (!heightfield.walkable(player.pos)) { player.swimming = true; player.grounded = true; player.vy = 0; player.pos.setLength(PLANET_RADIUS); }
+          fillBand(heightfield, wall); heightfield.setWall(null); wallView.sync(null); pumpStation.setPlaced(null, null); hands.throwFlick(); save();
+          if (!heightfield.walkable(player.pos)) settleInWater(player, heightfield);
         }
       } else if (atWater) {
         refuse(); // the pail is full
@@ -430,7 +431,7 @@ function frame(now) {
       else refuse();
     }
     const ctx = survivalContext(player.pos, heightfield);
-    ctx.swimming = swimming;
+    ctx.swimming = swimming; ctx.inWater = player.inWater;
     tickSurvival(surv, ctx, dt);
 
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -446,9 +447,11 @@ function frame(now) {
       } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
+    const canBuild = canBuildAt(heightfield, target, wall);
     if (inp.throw && swimming) refuse();
     else if (inp.throw && holdsSand(held(inv))) {
-      if (sand.carried > 0) {
+      if (sand.carried > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
+      else if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
         const { used } = throwSand(sand, target, heightfield, ...throwPower());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
@@ -457,6 +460,7 @@ function frame(now) {
     marker.visible = !swimming && sand.carried > 0 && holdsSand(held(inv));
     marker.scale.setScalar(throwPower()[1] / THROW_RADIUS);
     if (marker.visible) {
+      marker.material.color.set(canBuild ? '#fff3c4' : '#ff5a4a');
       marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
       marker.quaternion.setFromUnitVectors(_Y, target);
     }

@@ -10,6 +10,8 @@
 #hud .hint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 17px; background: rgba(20,60,80,.35); padding: 6px 12px; border-radius: 8px; }
 #hud .hint:empty { display: none; }
 #faint { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255,170,90,.0); color: #fff; font: 600 26px "Trebuchet MS", system-ui, sans-serif; opacity: 0; transition: opacity .6s, background .6s; pointer-events: none; }
+#faint { text-align: center; align-content: center; }
+#faint .loss { margin-top: 10px; font-size: 20px; font-weight: 600; color: #ffe37a; }
 #faint.on { opacity: 1; background: rgba(200,110,50,.85); }
 
 #hud .panel.hp { opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; }

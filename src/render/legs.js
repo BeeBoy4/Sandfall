@@ -17,9 +17,10 @@ const WADER_DARK = mat('#1f4228');
 
 export const LOOKS = ['bare', 'sandals', 'rubber', 'waders'];
 
-const HIP_Y = 0.93, THIGH = 0.44, SHIN = 0.44;
-const LEAN = 0.42; // legs angled forward from the hips (rad)
-const BODY_Z = 0.12; // hips this far behind the camera (m), so nothing blocks the view down to the feet
+const HIP_Y = 0.74, THIGH = 0.42, SHIN = 0.42;
+const LEAN = 0.65; // legs angled forward from the hips (rad): the feet end up about half a metre ahead of the camera
+const BODY_Z = 0.06; // hips this far behind the camera (m)
+const HIP_X = 0.1;
 
 const cyl = (rt, rb, h, m, seg = 7) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
@@ -27,7 +28,7 @@ const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeo
 const tube = (g, rt, rb, top, h, m) => { const c = cyl(rt, rb, h, m); c.position.y = top - h / 2; g.add(c); return c; };
 
 function buildLeg(side) {
-  const hip = new THREE.Group(); hip.position.set(side * 0.12, HIP_Y, 0);
+  const hip = new THREE.Group(); hip.position.set(side * HIP_X, HIP_Y, 0);
   const knee = new THREE.Group(); knee.position.y = -THIGH; hip.add(knee);
   const ankle = new THREE.Group(); ankle.position.y = -SHIN; knee.add(ankle);
 
@@ -39,19 +40,19 @@ function buildLeg(side) {
 
   // thighs: khaki shorts over bare skin; waders are one green tube up to the hip
   for (const l of ['bare', 'sandals', 'rubber']) {
-    tube(thigh[l], 0.1, 0.085, 0, 0.27, KHAKI); // shorts leg
-    tube(thigh[l], 0.085, 0.07, -0.27, THIGH - 0.27, SKIN);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), SKIN); knob.position.y = -THIGH; thigh[l].add(knob); // knee
+    tube(thigh[l], 0.072, 0.068, 0, 0.17, KHAKI); // short shorts leg
+    tube(thigh[l], 0.062, 0.052, -0.17, THIGH - 0.17, SKIN);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), SKIN); knob.position.y = -THIGH; thigh[l].add(knob); // knee
   }
-  tube(thigh.waders, 0.125, 0.105, 0, THIGH, WADER);
-  const wk = new THREE.Mesh(new THREE.SphereGeometry(0.105, 6, 4), WADER); wk.position.y = -THIGH; thigh.waders.add(wk);
+  tube(thigh.waders, 0.09, 0.08, 0, THIGH, WADER);
+  const wk = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), WADER); wk.position.y = -THIGH; thigh.waders.add(wk);
 
   // shins
-  for (const l of ['bare', 'sandals']) tube(shin[l], 0.068, 0.05, 0, SHIN - 0.04, SKIN);
-  tube(shin.rubber, 0.068, 0.05, 0, SHIN - 0.3, SKIN); // skin above the boot top...
-  tube(shin.rubber, 0.083, 0.072, -(SHIN - 0.3), 0.3 + 0.04, RUBBER); // ...a yellow boot up to mid-shin
-  tube(shin.rubber, 0.088, 0.088, -(SHIN - 0.3), 0.03, RUBBER_SOLE); // dark rim at the top
-  tube(shin.waders, 0.1, 0.075, 0, SHIN, WADER);
+  for (const l of ['bare', 'sandals']) tube(shin[l], 0.05, 0.04, 0, SHIN - 0.04, SKIN);
+  tube(shin.rubber, 0.05, 0.042, 0, SHIN - 0.3, SKIN); // skin above the boot top...
+  tube(shin.rubber, 0.072, 0.066, -(SHIN - 0.3), 0.3 + 0.04, RUBBER); // ...a yellow boot up to mid-shin
+  tube(shin.rubber, 0.076, 0.076, -(SHIN - 0.3), 0.03, RUBBER_SOLE); // dark rim at the top
+  tube(shin.waders, 0.08, 0.068, 0, SHIN, WADER);
 
   // feet: forward is -z, soles at ankle.y = -0.04 .. the ground
   const skinFoot = (g) => {

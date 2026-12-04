@@ -86,6 +86,10 @@ glowing outlines appear where water stations can be built there.
 - **Land stops rising at a low beach height** just above sea level — no hills.
   Sand thrown onto finished land rolls/spreads to the nearest water instead
   (or is not accepted), so every grain goes toward filling the ocean.
+- **Deep water needs the wall (round 2).** Thrown sand only builds where the water is shallower than `DEEP_SAND_LIMIT` (1.5 m).
+  Aim at deeper water and the throw ring turns red; click does nothing (the hotbar shakes, the sand stays in your hand) —
+  EXCEPT inside your placed wall once it is drained: there you can always throw (§7.16). The rule is `canBuildAt(hf, dir, wall)`
+  in `game/sand.js` (inside the wall the depth is counted from the water left in there).
 - **The hourglass is the only sand source.** The player can never dig sand back
   up from land or beaches. (The big machine only scoops from its own sand bed.)
 
@@ -114,8 +118,9 @@ glowing outlines appear where water stations can be built there.
 - You drink from your **mug** (carried water). Fill the mug at the pond or at
   water stations.
 - Running out of water → you pass out and wake at home (relaxing-friendly
-  penalty: lose carried sand/unsold cargo, not money or upgrades).
-  *Builder/our call — designer did not specify the death penalty.*
+  penalty: lose carried sand and **25 % of your coins** (`DEATH_MONEY_LOSS`, rounded down), never upgrades).
+  The faint overlay shows the loss under the message, e.g. "−12 coins" (`loseCoins` in `game/survival.js`, charged once when you
+  pass out). Drowning (health at 0) costs the same.
 
 ### 7.2 Sand source: the hourglass
 Sand falls continuously from the broken bottom into a pile the player scoops
@@ -215,21 +220,30 @@ cost sand instead.) The first slice (sand tools after the toy shovel, and the ha
 - **Swimming:** free movement over water (solid things still block), `SWIM_SPEED` 2.0 m/s, Shift `SWIM_SPRINT` 2.8 m/s.
   No jumping. The camera eye drops to `SWIM_EYE_HEIGHT` 0.25 m and bobs 0.05 m at 0.5 Hz. A light blue-green tint
   covers the screen edges. Thirst drains at the normal rate.
+- **Shallow water (round 2):** a jump that comes down over water that is not walkable but SHALLOW (the sea floor is deeper
+  than `WADE_DEPTH` and shallower than `SHALLOW_DEPTH` 1.2 m) does not make you swim. `player.inWater = 'shallow'`: you stand on
+  the sea floor (you sink to it from the surface at 4 m/s), the camera stays at normal `EYE_HEIGHT` above the floor (waist/chest
+  deep), and you walk at `SHALLOW_SPEED` 2.2 m/s (no sprint, no jumping). Your hands stay usable (you can throw sand), and the
+  health bar drains at `SHALLOW_DAMAGE` (a third of `SWIM_DAMAGE`, a full bar lasts 30 s). Walking from land into the shallows
+  stays blocked (the edge slide): you only get in by jumping. From the shallows a step onto walkable ground walks you out; a step
+  into water deeper than 1.2 m starts a swim; swimming into water shallower than 1.05 m (a little hysteresis) stands you up.
+  The splash plays when you land in either. `player.inWater` is `'shallow' | 'swim' | null`; `swimming` stays the deep case.
 - **Climbing out:** a swim step onto a walkable cell (including wading cells) puts you on the ground there
   (`swimming = false`, `lastSafe` updated).
 - **Hands:** lowered out of view while swimming; scooping, throwing (the hotbar shakes), drinking, filling the mug
   and depositing do nothing. The throw ring is hidden.
 - **Health:** `health` 0..`HEALTH_MAX` (100) in the survival state, saved with the game (old saves load at full).
-  Swimming drains `SWIM_DAMAGE` 10/s (a full bar lasts 10 s); on land it refills at `HEALTH_REGEN` 15/s. The red bar
+  Swimming drains `SWIM_DAMAGE` 10/s (a full bar lasts 10 s), shallow water `SHALLOW_DAMAGE` (10/3 per s); on land it refills at `HEALTH_REGEN` 15/s. The red bar
   (heart icon) shows above the water bar only when health is below max; a red vignette grows as it drops.
-  At 0 you pass out ("You were dragged under…", blue overlay), wake at home losing carried sand, with full health.
+  At 0 you pass out ("You were dragged under…", blue overlay), wake at home losing carried sand and 25 % of your coins, with full health.
   The rules are pure functions in `game/survival.js` (`tickHealth`).
 - **Saving:** the save keeps `lastSafe`. If the saved position isn't walkable (saved mid-swim) the game loads at
   `lastSafe`, or at home if that is gone too: it never loads into the water.
 - Still to come with the monsters: a monster grabs and pulls you under if you stay in too long.
 
 ### 7.13 Saving
-Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too.
+Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too. Passing out (the
+coin loss, §7.1) is saved when you wake up.
 
 ### 7.14 Workbench and skill tree (part 5, designer request)
 A workbench stands in the work yard on the home island (see Station layout below), a short walk ahead and to the left of where you wake up. Walk up:
@@ -282,7 +296,9 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   surface inside sits between sea level (full) and the lowest sea floor inside (`floor`, empty): level = floor × (1 − water/40).
   A full enclosure is sea you cannot enter. Drained, every cell whose ground is above the level is dry and walkable
   (the seabed itself, below sea level). Sand thrown in works as normal. Picking the wall up puts the sea back (you
-  end up swimming if you stood on it or inside).
+  end up swimming, or standing in the shallows, if you stood on it or inside).
+  **Deep water needs the wall (§5.3):** inside a drained wall you can throw sand anywhere (the ring stays normal); outside, and
+  on the wall top, only where the water is shallower than 1.5 m.
 - **Scooping (the pail):** the wall comes with a **scoop pail** (free, no purchase). Slot 4, once the wall stands, holds the pail
   (unless you carry the hand pump, §7.18). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
   E scoops `SCOOP_SIPS` = 4 sips of **seawater** (as much as the wall has left) into the pail (capacity 4; `game/pail.js`). F at the
@@ -305,6 +321,11 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
 - **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`. Only when **all the water is out**
   (`pickupBlock(w, pump)` is null); with water inside, or while a hand pump stands on the wall, the click is refused with the hotbar
   shake and no text (`'water'` / `'pump'`).
+- **The wall leaves its shape (round 2):** on pick-up, `fillBand(hf, w)` (`game/wall.js`) raises every grid cell under the wall's
+  band that is still water and borders inside cells that are land (height >= 0) to the average height of those land cells (set
+  through `Heightfield.setHeight`, so the terrain chunks update, the cells count as player sand and are saved like thrown sand).
+  So a wall whose inside you filled with sand leaves a full octagon of land including the ring where the bags stood. Where the
+  inside is still water the band stays as it was.
 - **Saving:** the placed wall (centre direction, rotation, water left, floor) and the pail (`pail: {sips}`); old saves load with no wall
   and an empty pail.
 - **Admin (F3):** shows the water left in the wall and its current level.
