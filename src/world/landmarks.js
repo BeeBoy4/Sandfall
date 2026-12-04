@@ -17,6 +17,10 @@ export const WORKBENCH_DIR = dirFromPole(...WORKBENCH_SPOT);
 export const EVAPORATOR_SPOT = [13, 4.35];
 export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
 
+/** The shop stall: south of the hourglass, 14 m out, 8 m or more from the palms, pond, pillars, spawn, workbench and evaporator. */
+export const SHOP_SPOT = [14, 3.15];
+export const SHOP_DIR = dirFromPole(...SHOP_SPOT);
+
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {
   return new THREE.Vector3(a.x, a.y, a.z).angleTo(new THREE.Vector3(b.x, b.y, b.z)) * R;

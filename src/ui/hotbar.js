@@ -1,6 +1,6 @@
 // Hotbar: what's in your hand. Three slots with our own drawn icons (no emoji), the selected one highlighted.
 import { SLOTS } from '../game/inventory.js';
-import { MUG_SIPS } from '../config.js';
+import { MUG_SIPS, PUMP_TANK } from '../config.js';
 
 const ICONS = {
   // work glove, palm facing us, fingers up
@@ -20,7 +20,7 @@ const MUG_ICONS = {
   canteen: `<svg viewBox="0 0 32 32"><path d="M14 3h4v4h-4z" fill="#b9c2c8" stroke="#5f6a70" stroke-width="1"/><circle cx="16" cy="18" r="10.5" fill="#7d8a4c" stroke="#4a5428" stroke-width="1.4"/><circle cx="16" cy="18" r="7.5" fill="none" stroke="#9aa767" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M26 15c3 0 3 6 0 6" fill="none" stroke="#6e5232" stroke-width="1.8"/></svg>`,
 };
 // carry counter: what you carry sand in
-const CARRY_ICONS = {
+export const CARRY_ICONS = {
   one: ICONS_HAND(), both: `<svg viewBox="0 0 32 32"><g transform="translate(-4 2) scale(.8)">${ICONS_HAND_PATH()}</g><g transform="translate(36 2) scale(-.8 .8)">${ICONS_HAND_PATH()}</g></svg>`,
   pockets: `<svg viewBox="0 0 32 32"><path d="M5 5h22v13c0 6-5 10-11 10S5 24 5 18z" fill="#4f6f8f" stroke="#26394c" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 10h22" stroke="#26394c" stroke-width="1.4" stroke-dasharray="2 1.6"/><path d="M11 14h10" stroke="#e9cf8f" stroke-width="2.4" stroke-linecap="round"/></svg>`,
   pouch: `<svg viewBox="0 0 32 32"><path d="M13 7h6l-1 4c5 2 8 6 8 10 0 5-4 8-10 8S6 26 6 21c0-4 3-8 8-10z" fill="#8a5432" stroke="#4d2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 10.5h8" stroke="#6e5232" stroke-width="2"/><path d="M11 6l2-3M21 6l-2-3" stroke="#6e5232" stroke-width="1.5"/></svg>`,
@@ -29,11 +29,14 @@ const CARRY_ICONS = {
 function ICONS_HAND_PATH() { return '<path d="M9 29v-5c-2-2-4-5-4-8 0-1.6 2-1.8 3-.4l2 3V7.5a1.7 1.7 0 0 1 3.4 0V14V5.2a1.7 1.7 0 0 1 3.4 0V14V6a1.7 1.7 0 0 1 3.4 0v8.5V9a1.6 1.6 0 0 1 3.2 0v9c0 4-1.5 6-3 7.5V29z" fill="#d2ae74" stroke="#5c4123" stroke-width="1.6" stroke-linejoin="round"/>'; }
 function ICONS_HAND() { return `<svg viewBox="0 0 32 32">${ICONS_HAND_PATH()}</svg>`; }
 
+// the hand pump for slot 4 once the wall stands: a red nozzle grip with a black ring and silver end, a coiled hose with red cuffs
+export const PUMP_ICON = `<svg viewBox="0 0 32 32"><path d="M5 25c0 3 3 4 7 4 6 0 11-2 11-6s-5-5-9-5-8-1-8-4 4-4 9-4" fill="none" stroke="#cfd8dc" stroke-width="3.6" stroke-linecap="round"/><path d="M5 25c0 3 3 4 7 4 6 0 11-2 11-6s-5-5-9-5-8-1-8-4 4-4 9-4" fill="none" stroke="#6f7f86" stroke-width="1" stroke-linecap="round" opacity=".7"/><g stroke="#8e1f1a" stroke-width="1"><rect x="3.600" y="22" width="3.600" height="2.400" rx=".8" fill="#e5483b"/><rect x="18" y="28.600" width="2.400" height="2.800" rx=".8" fill="#e5483b" transform="rotate(-70 19 30)"/><rect x="21" y="17" width="2.400" height="3.200" rx=".8" fill="#e5483b" transform="rotate(-20 22 18)"/></g><g stroke="#1d1d1d" stroke-width="1" stroke-linejoin="round"><path d="M17 5.500l5-1.800 4.600 6.800-5 2.400z" fill="#e5483b"/><path d="M13 7.800l5-1.700 1.400 3.600-4.800 2z" fill="#2b2b2b"/><path d="M6.500 9.600l6.600-2.300 1.300 3.300-6.200 2.700z" fill="#c9d1d6" stroke="#5f6a70"/></g></svg>`;
+
 // the sandbag wall for slot 4: a short run of stacked burlap bags
 const WALL_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
 
 // sand tools for slot 3
-const TOOL_ICONS = {
+export const TOOL_ICONS = {
   spoon: `<svg viewBox="0 0 32 32"><path d="M8 26L19 13" stroke="#9aa5ac" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="22.5" cy="9.5" rx="5" ry="6.5" transform="rotate(42 22.5 9.5)" fill="#c9d1d6" stroke="#5f6a70" stroke-width="1.3"/><ellipse cx="22.8" cy="9.2" rx="2.6" ry="3.6" transform="rotate(42 22.8 9.2)" fill="#e9cf8f"/></svg>`,
   toyShovel: `<svg viewBox="0 0 32 32"><path d="M6 27L17 15" stroke="#e5483b" stroke-width="3.2" stroke-linecap="round"/><path d="M15 12l7-7 6 6-7 7z" fill="#2f8fdc" stroke="#174e7a" stroke-width="1.3" stroke-linejoin="round"/><path d="M14.5 15.5l3-3 2 2-3 3z" fill="#f5c933"/></svg>`,
   shovel: `<svg viewBox="0 0 32 32"><path d="M5 28L18 15" stroke="#a8743f" stroke-width="2.8" stroke-linecap="round"/><path d="M3 27l3 3M3.5 30.5l3-3" stroke="#6b4524" stroke-width="2" stroke-linecap="round"/><path d="M16 13l6-6c2-2 6-2 7 1s-1 5-3 7l-6 6z" fill="#c4ccd1" stroke="#5f6a70" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
@@ -62,10 +65,13 @@ export function createHotbar() {
     #hotbar .sips b { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.25); }
     #hotbar .sips b.full { background: #6cc6ea; }
     #hotbar .sips.salt b.full { background: #8aa592; }
+    #hotbar .pumpbar { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
+    #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #8aa592; }
+    #hotbar .slot.haspump .pumpbar { display: block; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
   </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
-    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'mug' ? `<span class="sips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
+    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'wall' ? '<span class="pumpbar"><i></i></span>' : s.id === 'mug' ? `<span class="sips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.sips');
@@ -79,7 +85,7 @@ export function createHotbar() {
   let sips = [...sipBox.querySelectorAll('b')];
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, mugSalt = false, wall = null, wallPlaced = false, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, mugSalt = false, wall = null, wallPlaced = false, pump = false, pumpTank = 0, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
@@ -90,13 +96,16 @@ export function createHotbar() {
         toolSlot.querySelector('.icon').innerHTML = tool ? TOOL_ICONS[tool] : ICONS.tool;
         toolSlot.classList.toggle('locked', !tool);
       }
-      if (wall !== wallShown) {
-        // padlock until you buy the wall, then the sandbag wall
-        wallShown = wall;
-        wallSlot.querySelector('.icon').innerHTML = wall ? WALL_ICON : ICONS.wall;
+      // slot 4: padlock until you buy the wall, then the sandbag wall; once it stands and you own the hand pump, the pump with its tank bar
+      const wallLook = !wall ? 'lock' : pump && wallPlaced ? 'pump' : 'wall';
+      if (wallLook !== wallShown) {
+        wallShown = wallLook;
+        wallSlot.querySelector('.icon').innerHTML = wallLook === 'lock' ? ICONS.wall : wallLook === 'pump' ? PUMP_ICON : WALL_ICON;
         wallSlot.classList.toggle('locked', !wall);
+        wallSlot.classList.toggle('haspump', wallLook === 'pump');
       }
-      wallSlot.classList.toggle('placed', !!wall && wallPlaced); // dimmed while the wall stands in the water
+      if (wallLook === 'pump') wallSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, pumpTank / PUMP_TANK)) * 100}%`;
+      wallSlot.classList.toggle('placed', !!wall && wallPlaced && !pump); // dimmed while the wall stands in the water and there is no pump to hold
       sipBox.classList.toggle('salt', !!mugSalt);
       if (sips.length !== mugMax) { sipBox.innerHTML = '<b></b>'.repeat(mugMax); sips = [...sipBox.querySelectorAll('b')]; }
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));

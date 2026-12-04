@@ -5,11 +5,13 @@ export const SLOTS = [
   { id: 'hands', key: '1' },
   { id: 'mug', key: '2' },
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
-  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade; dimmed while the wall stands in the water
+  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade; once the wall stands (and you own the hand pump) it holds the pump
 ];
 
-export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false }; }
-export function held(inv) { return SLOTS[inv.slot].id; }
+export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false }; }
+/** Slot 4 is the wall until it is placed; after that it holds the hand pump (when you own one). */
+export function slot4(inv) { return inv.pump && inv.wallPlaced ? 'pump' : 'wall'; }
+export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id; }
 /** Is slot i usable yet? */
 export function unlocked(inv, i) {
   const id = SLOTS[i].id;

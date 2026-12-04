@@ -10,12 +10,18 @@ export function pourBlock(evap, surv) {
   return null;
 }
 
+/** Pour `amount` sips of seawater into the tank (only what fits). Returns how much went in. */
+export function pourAmount(evap, amount) {
+  const poured = Math.max(0, Math.min(amount, EVAP_TANK - evap.tank));
+  if (poured > 0) { evap.tank += poured; evap.used = true; }
+  return poured;
+}
+
 /** Pour all the seawater in the mug into the tank (only what fits). The mug empties when everything went in. */
 export function pour(evap, surv) {
   const block = pourBlock(evap, surv);
   if (block) return { ok: false, reason: block, poured: 0 };
-  const poured = Math.min(surv.mugSips, EVAP_TANK - evap.tank);
-  evap.tank += poured; evap.used = true;
+  const poured = pourAmount(evap, surv.mugSips);
   surv.mugSips -= poured;
   if (surv.mugSips < 1e-6) { surv.mugSips = 0; surv.mugSalt = false; }
   return { ok: true, poured };

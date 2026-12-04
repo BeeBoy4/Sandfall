@@ -31,6 +31,9 @@ const WOOD = new THREE.MeshLambertMaterial({ color: '#a8743f', flatShading: true
 const TOY_RED = new THREE.MeshLambertMaterial({ color: '#e5483b', flatShading: true });
 const TOY_BLUE = new THREE.MeshLambertMaterial({ color: '#2f8fdc', flatShading: true });
 const TOY_YELLOW = new THREE.MeshLambertMaterial({ color: '#f5c933', flatShading: true });
+const PUMP_RED = new THREE.MeshLambertMaterial({ color: '#d93a2f', flatShading: true });
+const PUMP_BLACK = new THREE.MeshLambertMaterial({ color: '#25282b', flatShading: true });
+const PUMP_SILVER = new THREE.MeshLambertMaterial({ color: '#c9d1d6', flatShading: true });
 const PAIL = new THREE.MeshLambertMaterial({ color: '#3f9b6a', flatShading: true, side: THREE.DoubleSide });
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -240,6 +243,22 @@ function buildTool(kind) {
   return { group: g, spot, r, pitch, yaw, roll, kind };
 }
 
+/** The hand pump's nozzle: a chunky red plastic grip with a black ring and a short silver end (the hose leaves from
+ *  `tip`, 17 cm in front of the fist). Built with the grip at the origin, pointing forward (-z). */
+function buildPumpNozzle() {
+  const g = new THREE.Group(), tip = new THREE.Object3D();
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.022, 0.025, 0.15, 10), PUMP_RED, 0, 0, -0.02, Math.PI / 2); // the grip
+  add(new THREE.SphereGeometry(0.025, 8, 6), PUMP_RED, 0, 0, 0.055).scale.z = 0.7; // rounded back
+  for (const z of [0.02, -0.005]) add(new THREE.TorusGeometry(0.0235, 0.0035, 4, 12), PUMP_BLACK, 0, 0, z); // grip ridges
+  add(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), PUMP_BLACK, 0, 0, -0.1, Math.PI / 2); // the black ring
+  add(new THREE.CylinderGeometry(0.0165, 0.019, 0.055, 10), PUMP_SILVER, 0, 0, -0.135, Math.PI / 2); // the short silver end
+  add(new THREE.CylinderGeometry(0.0215, 0.0175, 0.012, 10), PUMP_SILVER, 0, 0, -0.169, Math.PI / 2); // flared lip
+  tip.position.set(0, 0, -0.178); g.add(tip);
+  g.scale.setScalar(0.72); // g.scale also shrinks the tip's world position, which is what the hose uses
+  return { group: g, tip };
+}
+
 export function createHands() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 5);
@@ -322,6 +341,8 @@ export function createHands() {
     toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
   }
 
+  const nozzle = buildPumpNozzle(); nozzle.group.visible = false; scene.add(nozzle.group); // slot 4 once the wall stands and you own the pump
+  let pumping = false;
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   let shown = 'hands', want = 'hands';
   let swimming = false, swimK = 0; // 0..1: hands lowered out of view while swimming
@@ -374,6 +395,17 @@ export function createHands() {
     /** True once the hands are completely out of view (the caller can skip drawing them). */
     isHidden() { return swimK >= 0.995; },
     throwFlick() { throwT = 0; },
+    /** Holding the click with the pump aimed at water: the nozzle trembles. */
+    setPumping(on) { pumping = on; },
+    /** Where the nozzle's end is and which way it points, in the hands' camera space (the same as screen space).
+     *  False while the pump isn't in your hand (or is still being raised). */
+    pumpTip(outPos, outDir) {
+      if (!nozzle.group.visible) return false;
+      nozzle.group.updateMatrixWorld(true);
+      nozzle.tip.getWorldPosition(outPos);
+      outDir.set(0, 0, -1).applyQuaternion(nozzle.group.quaternion);
+      return true;
+    },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
     setDrinking(on) { drinking = on; },
     /** One slurp: a small extra tip of the mug. */
@@ -406,7 +438,7 @@ export function createHands() {
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
-      else if (shown === 'tool' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
+      else if (shown === 'tool' || shown === 'pump' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
       else if (shown === 'wall') target = POSES.relaxed; // the wall stands in the water: empty hand
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
@@ -488,6 +520,12 @@ export function createHands() {
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y -= 0.05 * k; z -= 0.06 * k; }
       }
+      if (shown === 'pump') {
+        // the nozzle held like the tool, trembling a little while it sucks
+        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        if (pumping) { y += Math.sin(bobT * 5.5 + 1) * 0.0025; z += Math.sin(bobT * 7.1) * 0.003; }
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; }
+      }
       rig.position.set(x, y, z);
       rig.rotation.order = pairHands ? 'YXZ' : 'XYZ';
       rig.rotation.set(rx, ry, rz);
@@ -530,6 +568,13 @@ export function createHands() {
             for (let k = 0; k < nSpray; k++) emit(_v, { x: (Math.random() - 0.5) * 0.5, y: 0.2 + Math.random() * 0.35, z: -1.2 - Math.random() * 0.9 });
           }
         }
+      }
+      nozzle.group.visible = shown === 'pump' && switchT >= 0.5;
+      if (nozzle.group.visible) {
+        rig.updateMatrixWorld(true);
+        fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
+        nozzle.group.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
+        nozzle.group.rotation.set(0.22 + (pumping ? Math.sin(bobT * 6) * 0.01 : 0), 0.3, 0, 'YXZ');
       }
       sandbag.visible = shown === 'wall' && !wallPlaced;
       if (sandbag.visible) {

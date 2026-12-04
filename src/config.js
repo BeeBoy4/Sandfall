@@ -59,3 +59,9 @@ export const EVAP_RATE = 0.5; // sips boiled per second
 export const MONEY_PER_SIP = 1; // coins for each boiled sip
 export const EVAP_RANGE = 2.8; // metres from the evaporator's centre where F pours
 export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still counts while the game was closed
+// Shop and hand pump (money loop, slice C)
+export const SHOP_RANGE = 3.2; // metres from the stall's centre where E opens the shop
+export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins
+export const PUMP_REACH = 5; // metres: how far the intake reaches onto the water inside your wall
+export const PUMP_RATE = 2.5; // sips pumped per second while you hold the click
+export const PUMP_TANK = 20; // sips the pump holds

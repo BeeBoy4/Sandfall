@@ -198,12 +198,12 @@ to get out before a monster grabs them and pulls them under. Build this with thi
 
 ### 7.11 Shop
 On the home island. Sells all upgrades for money. (Some things — stations —
-cost sand instead.)
+cost sand instead.) The first slice (sand tools after the toy shovel, and the hand pump) is built: see §7.18.
 
 ### 7.12 Hands and hotbar (part 2)
 - First-person gloved right hand. One thing in hand at a time; hotbar slots: 1 hands (sand), 2 mug,
   3 sand tool (locked until you make one), 4 wall (locked until you buy the sandbag wall; a padlock until then, then a
-  sandbag-wall icon; dimmed while the wall stands in the water). Switch with 1/2/3/4 or the mouse wheel. Can't take the mug out with sand in hand.
+  sandbag-wall icon; dimmed while the wall stands in the water; once the wall stands and you own the hand pump, the slot holds the pump, §7.18). Switch with 1/2/3/4 or the mouse wheel. Can't take the mug out with sand in hand.
 - Hands: E scoops at the hourglass, click throws. Mug: E fills at the pond, click drinks (F removed).
 - Hand poses: relaxed, pinching a heap of grains (size grows with carried sand, grains trickle), mug grip.
   Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
@@ -316,6 +316,47 @@ coins is the next slice; nothing spends them yet. No tutorial text: only a key p
 - **Key prompt:** `F — pour seawater in`, only with the mug out holding seawater, near the evaporator, with room in the tank.
 - **Saving:** `money`, and `evap` = `{tank, coinFrac, used, at}`; old saves load with 0 money and an empty tank.
 - **Admin (F3):** shows the tank level and the money.
+
+### 7.18 Shop and hand pump (money loop, slice C)
+Spend the coins: a market stall on the island sells the next sand tools and the first pump. No tutorial text: key prompts at
+things, the shop cards, and small counters only.
+- **Stall:** `SHOP_SPOT` = 14 m from the pole at compass 3.15 rad (south of the hourglass; at least 8 m from palms, pond,
+  pillars, spawn, workbench and evaporator). Solid (circle obstacle, radius 1.5 m). `render/shop.js`: wooden counter, four posts,
+  a striped red and cream cloth awning with a valance, goods on the counter (a small shovel, a sack of sand, a bucket) and a
+  gold coin sign that sways on two cords. Its front faces the hourglass. About 45 meshes, nothing allocated per frame.
+- **Opening it:** E within `SHOP_RANGE` = 3.2 m of the stall; the key prompt is `E — open the shop`. The screen (`ui/shop.js`) looks
+  like the workbench: wooden board with a striped awning strip, a coin counter, two columns (Sand tools, Pump), cards with drawn
+  icons, the price next to a coin, a Buy button. A card is greyed with a padlock while the step before it (or the wall) is missing,
+  greyed price when you can't afford it (buying shakes the coin counter), a tick and "Owned" colouring once bought. The last
+  workbench step (Toy shovel) and the mug are shown as the base of each ladder. Pointer lock and pause behave exactly like the
+  workbench (the cursor is freed; E, Esc or the Close button leave; the world keeps running, you don't move or get thirsty).
+- **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50.
+- **Sand tools:** bought in order after the workbench ladder is at its last step (Toy shovel): Shovel (carry 10, throw 8) →
+  Sand sack (carry 20, throw 8, the sack look over your shoulder) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
+  `game/upgrades.js`; what you own is `upgrades.shop.tool` (0..3) and `statsFor` lets the owned shop step override the tool stats
+  (so the hands, hotbar and carry counter follow). The workbench column shows them as dashed "in the shop" nodes, filled once bought.
+  The workbench's own `levels.tool` still ends at the toy shovel (old saves keep loading; the old refund of a bench-bought
+  shovel/sack/bucket is unchanged).
+- **Hand pump** (pump ladder step 1; the mug is step 0): needs the sandbag wall (`levels.wall >= 1`), `upgrades.shop.pump` 0 or 1.
+  - **Slot 4 is shared:** until the wall is placed it holds the wall (as before). Once the wall stands, slot 4 holds the pump
+    (if owned; if not owned it keeps the dimmed "placed" look). E near the wall with slot 4 out still picks the wall up either way
+    (then slot 4 is the bag again). The hotbar slot shows a nozzle-and-coiled-hose icon with a fill bar for the tank.
+    `game/inventory.js`: `held(inv)` returns `'pump'` for slot 4 when `inv.pump && inv.wallPlaced`.
+  - **Pumping** (`game/pump.js`): aim at the water inside **your** wall within `PUMP_REACH` = 5 m (`pumpAim`, the same idea as the
+    mug's scoop ray but it returns the surface point) and hold the click: `PUMP_RATE` = 2.5 sips/s move from the enclosure to the
+    pump's own tank (`PUMP_TANK` = 20 sips, saved as top-level `pump.tank`), until the tank is full or the enclosure is empty.
+    Not aimed at valid water: the hose hangs and the click does nothing (no text).
+  - **Emptying:** F near the evaporator (`EVAP_RANGE`) with the pump out pours the tank in (only what fits; the rest stays in the
+    pump) through the shared `pourAmount(evap, amount)`; the mug path is unchanged. Prompt: `F — empty the pump`.
+  - **Look** (`render/hands.js` nozzle + `render/pumpView.js` hose): in the right hand a chunky red plastic nozzle grip with
+    black ridges and a black ring and a short silver end. From its tip a translucent grey-white hose (28 segments × 8 sides, one
+    CatmullRom curve rewritten in place every frame, no allocation) with red cuffs every 0.38 m runs down and forward to a metal
+    intake pipe with a red collar standing on the water where you aim (or hanging in front of you, swaying, when nothing is aimed). The
+    hose is drawn in the world scene; its start is the nozzle tip projected from the hands' camera (the fields of view differ, so the
+    position is scaled to land on the same screen spot). While pumping: bright blue blobs run up the hose (a scrolling texture on a thinner
+    inner tube), the hose wobbles, white specks swirl in toward the intake with a few hopping droplets and two ripple rings.
+- **Saving:** `upgrades.shop` ({tool, pump}) and `pump` ({tank}); older saves load with nothing bought and an empty pump.
+- **Not yet:** treasure and the shelf, more pumps (foot, motor, double, giant), wall and evaporator upgrades, the suit.
 
 ## 8. Build stages (each playable)
 

@@ -26,14 +26,19 @@ import { createEvapLabel } from './ui/evapLabel.js';
 import { newEvaporator, pour, pourBlock, tickEvaporator, isBoiling, catchUp } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit } from './game/upgrades.js';
-import { WORKBENCH_DIR, EVAPORATOR_DIR, groundDistance } from './world/landmarks.js';
+import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, groundDistance } from './world/landmarks.js';
+import { createShop } from './render/shop.js';
+import { createShopScreen } from './ui/shop.js';
+import { buyItem } from './game/shop.js';
+import { newPump, pumpAim, pumpBlock, pumpTick, pumpPourBlock, pourPump } from './game/pump.js';
+import { createPumpView } from './render/pumpView.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
 import { makeWall, ghostCentre, rotFacing, checkPlacement, scoopSeawater, scoopBlock, aimedAtInnerWater, distanceToOutline, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
-import { WALL_PICKUP_RANGE, EVAP_RANGE, EVAP_TANK } from './config.js';
+import { WALL_PICKUP_RANGE, EVAP_RANGE, EVAP_TANK, SHOP_RANGE, PUMP_REACH } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -78,7 +83,7 @@ function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist;
   inv.tool = stats.tool; hands.setTool(stats.tool);
-  inv.wall = stats.wall;
+  inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall;
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.wall && held(inv) === 'wall') { inv.slot = 0; hands.setHeld('hands'); }
@@ -102,6 +107,10 @@ function updateBenchLabel(show) {
 // --- evaporator and money ---
 const evap = newEvaporator();
 const wallet = { money: 0 };
+const pump = newPump(); // the hand pump's tank (sips of seawater)
+const shopStall = createShop(scene, heightfield);
+const pumpView = createPumpView(scene, camera);
+const _nzPos = new THREE.Vector3(), _nzDir = new THREE.Vector3();
 const evaporator = createEvaporator(scene, heightfield);
 const evapLabel = createEvapLabel();
 const _evapPt = new THREE.Vector3();
@@ -118,7 +127,7 @@ function updateEvapLabel(show) {
 /** The tank boils all the time, in the menus and at the workbench too. */
 function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
 let benchNear = false, evapNear = false;
-let benchOpen = false;
+let benchOpen = false, shopOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
     const r = buy(upgrades, id);
@@ -135,11 +144,28 @@ function closeBench() {
   benchOpen = false; skillTree.hide(); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
 }
 
+// --- the shop ---
+const shopScreen = createShopScreen({
+  onBuy(id) {
+    const r = buyItem(upgrades, wallet, id);
+    if (r.ok) { applyStats(); save(); }
+    shopScreen.result(r, id);
+  },
+  onClose: () => closeShop(),
+});
+function openShop() {
+  shopOpen = true; shopScreen.show(upgrades, wallet);
+  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click the cards
+}
+function closeShop() {
+  shopOpen = false; shopScreen.hide(); input.requestLock();
+}
+
 // --- menu, pause, saving ---
 const params = new URLSearchParams(location.search);
 let playing = params.has('autoplay'); // test scripts skip the menu
 let resetting = false, saveTimer = 0;
-const game = { heightfield, player, sand, surv, upgrades, evap, wallet };
+const game = { heightfield, player, sand, surv, upgrades, evap, wallet, pump };
 if (params.has('debugFill')) {
   // Performance test: turn a wide ring of sea around the island into land.
   resetting = true; // never save this debug world
@@ -158,7 +184,7 @@ function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
-  Object.assign(evap, l.evap); wallet.money = l.money;
+  Object.assign(evap, l.evap); Object.assign(pump, l.pump); wallet.money = l.money;
   wallet.money += catchUp(evap, l.evapAt); // it kept boiling while you were away
   applyStats();
   wallView.sync(heightfield.wall); // deserialize already put the saved wall (or none) in the heightfield
@@ -191,13 +217,14 @@ function pause() {
   playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show();
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor for the menu
 }
-input.onLockChange((locked) => { if (!locked && playing && !benchOpen) pause(); });
+input.onLockChange((locked) => { if (!locked && playing && !benchOpen && !shopOpen) pause(); });
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
 // so the game runs with the keyboard and asks for a click to look around.
 // (Ignore an Esc right after pausing: some browsers also deliver the Esc that released the mouse.)
 input.onEscape(() => {
   if (performance.now() - pausedAt < 400) return;
   if (benchOpen) { closeBench(); return; }
+  if (shopOpen) { closeShop(); return; }
   if (menu.paused) start(); else if (playing) pause();
 });
 if (playing) menu.hide();
@@ -208,7 +235,7 @@ let readySent = false;
 function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 let slurpTimer = 0;
-window.__debug = { applyStats, evap, wallet, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { applyStats, evap, wallet, pump, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0;
 const _camUp = new THREE.Vector3();
@@ -266,22 +293,24 @@ function frame(now) {
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
+  shopStall.update(dt);
   tickBoiling(dt);
   if (!playing) {
-    updateBenchLabel(false); updateEvapLabel(false);
+    updateBenchLabel(false); updateEvapLabel(false); pumpView.update(dt, { show: false });
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera);
     if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
     signalReady(); requestAnimationFrame(frame); return;
   }
-  if (benchOpen) {
-    updateBenchLabel(false); updateEvapLabel(false);
+  if (benchOpen || shopOpen) {
+    updateBenchLabel(false); updateEvapLabel(false); pumpView.update(dt, { show: false });
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
-    if (inp.interact) closeBench();
+    if (inp.interact) { if (benchOpen) closeBench(); else closeShop(); }
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     signalReady(); requestAnimationFrame(frame); return;
   }
   benchNear = false; evapNear = false;
+  let aimPt = null, pumping = false; // the hand pump: the water point the intake is aimed at, and whether it is sucking
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt, stats.pileRate);
@@ -301,6 +330,7 @@ function frame(now) {
     benchNear = nearBench;
     const nearEvap = groundDistance(player.pos, EVAPORATOR_DIR) <= EVAP_RANGE;
     evapNear = nearEvap;
+    const nearShop = groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE;
     // switch what's in hand (1/2/3, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
@@ -309,11 +339,19 @@ function frame(now) {
     }
     const wall = heightfield.wall;
     inv.wallPlaced = !!wall;
-    const wallHeld = held(inv) === 'wall';
+    hands.setHeld(held(inv)); // slot 4 turns from the wall into the pump once the wall stands
+    const wallHeld = held(inv) === 'wall', pumpHeld = held(inv) === 'pump';
     const mugHeld = held(inv) === 'mug';
     const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const atWater = mugHeld && !swimming && !!wall && aimedAtInnerWater(wall, camera.position, _view);
+    // hand pump: the intake aims at the water inside your wall; hold the click to suck it into the pump's tank
+    if (pumpHeld && !swimming && wall) {
+      aimPt = pumpAim(wall, camera.position, _view, PUMP_REACH);
+      pumping = !!aimPt && !!inp.fireHeld && !pumpBlock(pump, wall);
+      if (pumping && pumpTick(pump, wall, dt) > 0) wallView.setWater(wall);
+    }
+    hands.setPumping(pumping);
     // the ghost for placing the wall (slot 4 out, nothing placed yet): where it would go and whether it is allowed there
     if (wallHeld && !wall && !swimming) {
       wallTimer -= dt;
@@ -331,7 +369,8 @@ function frame(now) {
     }
     if (inp.interact && !swimming) {
       if (nearBench) openBench();
-      else if (wallHeld && nearWall) {
+      else if (nearShop) openShop();
+      else if ((wallHeld || pumpHeld) && nearWall) {
         // pick the wall up: the water comes back in. If you stood on it or inside it you end up in the sea.
         heightfield.setWall(null); wallView.sync(null); hands.throwFlick(); save();
         if (!heightfield.walkable(player.pos)) { player.swimming = true; player.grounded = true; player.vy = 0; player.pos.setLength(PLANET_RADIUS); }
@@ -358,7 +397,9 @@ function frame(now) {
     }
     // F at the evaporator with the mug out: pour all the seawater in (fresh water or an empty mug: nothing)
     if (inp.deposit && nearEvap && !nearBench && !swimming) {
-      if (held(inv) === 'mug' && pour(evap, surv).ok) { hands.throwFlick(); save(); } else refuse();
+      if (held(inv) === 'mug' && pour(evap, surv).ok) { hands.throwFlick(); save(); }
+      else if (pumpHeld && pourPump(evap, pump).ok) { hands.throwFlick(); save(); }
+      else refuse();
     }
     const ctx = survivalContext(player.pos, heightfield);
     ctx.swimming = swimming;
@@ -394,13 +435,15 @@ function frame(now) {
     const mugOut = held(inv) === 'mug';
     let hintText = '';
     if (nearEvap && mugOut && !pourBlock(evap, surv)) hintText = 'F — pour seawater in';
+    else if (nearEvap && pumpHeld && !pumpPourBlock(evap, pump)) hintText = 'F — empty the pump';
+    else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (wallHeld && nearWall) hintText = 'E — pick up the wall';
     else if (atWater && !scoopBlock(surv, wall, stats.mugSips)) hintText = 'E — scoop seawater';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wall: stats.wall, wallPlaced: !!heightfield.wall, mugMax: stats.mugSips, tool: stats.tool,
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpTank: pump.tank, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
@@ -410,6 +453,10 @@ function frame(now) {
   throwFx.update(dt);
   terrain.update(camera);
   hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wallPlaced: !!heightfield.wall, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  {
+    const showPump = held(inv) === 'pump' && !player.swimming && !surv.passedOut && hands.pumpTip(_nzPos, _nzDir);
+    pumpView.update(dt, { show: showPump, nozzle: showPump ? { pos: _nzPos, dir: _nzDir } : null, aim: aimPt, pumping, fovK: Math.tan(camera.fov * Math.PI / 360) / Math.tan(hands.camera.fov * Math.PI / 360) });
+  }
   renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;

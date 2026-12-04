@@ -31,7 +31,7 @@ export const BRANCHES = [
       { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9 },
     ],
     costs: [3, 6, 12, 25],
-    later: 'Shovel, sand sack and bucket: bought with money in the shop (coming later)',
+    shopAfter: true, // the steps after this ladder (SHOP_TOOLS) are sold for money in the shop
     value: (l) => l.carryMax,
     show: (l) => `carry ${l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`,
   },
@@ -68,13 +68,14 @@ export const BRANCHES = [
       { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER },
     ],
     costs: [20],
-    later: 'Stone, metal and giant walls: bought with money in the shop (coming later)',
+    later: 'Stone, metal and giant walls: in the shop (coming later)',
     value: (l) => l.wallRadius,
     show: (l) => (l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
   },
 ];
-/** The next steps of the sand-tool ladder, sold for money in the shop once the steam money loop exists (not buyable
- *  yet). Prices in money to be set then. Wheelbarrow, sand cannon, truck and the big machine follow. */
+/** The next steps of the sand-tool ladder, sold for money in the shop (src/game/shop.js; prices in config SHOP_PRICES).
+ *  up.shop.tool says how many you own (0..3); they come after the workbench's last step, in order.
+ *  Wheelbarrow, sand cannon, truck and the big machine follow later. */
 export const SHOP_TOOLS = [
       { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
       { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
@@ -84,7 +85,8 @@ export const SHOP_TOOLS = [
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
 export function newUpgrades() {
-  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])) };
+  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = hand pump owned (0|1, pump ladder step 1)
+  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0 } };
 }
 
 /** The numbers the game uses, from the current levels. */
@@ -94,6 +96,9 @@ export function statsFor(up) {
     const lvl = b.levels[Math.min(up.levels[b.id] || 0, b.levels.length - 1)];
     for (const [k, v] of Object.entries(lvl)) if (k !== 'name') s[k] = v;
   }
+  const st = up.shop?.tool || 0;
+  if (st > 0) for (const [k, v] of Object.entries(SHOP_TOOLS[Math.min(st, SHOP_TOOLS.length) - 1])) if (k !== 'name') s[k] = v; // the shop's steps look and work like the last workbench step, but more
+  s.pump = (up.shop?.pump || 0) >= 1;
   return s;
 }
 
@@ -146,6 +151,12 @@ export function sanitizeUpgrades(d) {
   for (const b of BRANCHES) {
     const l = d.levels?.[b.id];
     if (Number.isInteger(l)) up.levels[b.id] = Math.max(0, Math.min(b.levels.length - 1, l));
+  }
+  // bought in the shop (older saves have none); the shop tools only count on top of the last workbench step, the pump only with the wall
+  if (d.shop && typeof d.shop === 'object') {
+    const t = d.shop.tool;
+    if (Number.isInteger(t) && up.levels.tool === BRANCHES.find((b) => b.id === 'tool').levels.length - 1) up.shop.tool = Math.max(0, Math.min(SHOP_TOOLS.length, t));
+    if (d.shop.pump >= 1 && up.levels.wall >= 1) up.shop.pump = 1;
   }
   return up;
 }
