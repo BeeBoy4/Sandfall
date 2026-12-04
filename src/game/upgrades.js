@@ -1,6 +1,6 @@
 // Workbench upgrades (the skill tree). Pure rules, no DOM. For now upgrades are paid with sand delivered to the
 // bench (the "bank"); money from the steam loop replaces that later.
-import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../config.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER, FURNACE_MAX } from '../config.js';
 
 /** Each branch: levels[0] is what you start with; costs[i] buys levels[i + 1]. */
 export const BRANCHES = [
@@ -31,17 +31,16 @@ export const BRANCHES = [
       { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9 },
     ],
     costs: [3, 6, 12, 25],
-    shopAfter: true, // the steps after this ladder (SHOP_TOOLS) are sold for money in the shop
     value: (l) => l.carryMax,
     show: (l) => `carry ${l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`,
   },
   {
     id: 'boots', title: 'Boots', unit: 'm',
     levels: [
-      { name: 'Bare feet', wadeDist: WADE_DIST },
-      { name: 'Sandals', wadeDist: 1.2 },
-      { name: 'Rubber boots', wadeDist: 2 },
-      { name: 'Wading boots', wadeDist: 3 },
+      { name: 'Bare feet', wadeDist: WADE_DIST, bootsLook: 'bare' },
+      { name: 'Sandals', wadeDist: 1.2, bootsLook: 'sandals' },
+      { name: 'Rubber boots', wadeDist: 2, bootsLook: 'rubber' },
+      { name: 'Wading boots', wadeDist: 3, bootsLook: 'waders' },
     ],
     costs: [5, 18, 45],
     value: (l) => l.wadeDist,
@@ -68,7 +67,6 @@ export const BRANCHES = [
       { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER },
     ],
     costs: [20],
-    later: 'Stone, metal and giant walls: in the shop (coming later)',
     value: (l) => l.wallRadius,
     show: (l) => (l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
   },
@@ -85,8 +83,9 @@ export const SHOP_TOOLS = [
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
 export function newUpgrades() {
-  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = hand pump owned (0|1, pump ladder step 1)
-  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0 } };
+  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = hand pump owned (0|1, pump ladder step 1);
+  // furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js)
+  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0, furnace: { size: 0, speed: 0, money: 0 } } };
 }
 
 /** The numbers the game uses, from the current levels. */
@@ -99,6 +98,7 @@ export function statsFor(up) {
   const st = up.shop?.tool || 0;
   if (st > 0) for (const [k, v] of Object.entries(SHOP_TOOLS[Math.min(st, SHOP_TOOLS.length) - 1])) if (k !== 'name') s[k] = v; // the shop's steps look and work like the last workbench step, but more
   s.pump = (up.shop?.pump || 0) >= 1;
+  s.furnace = { size: up.shop?.furnace?.size || 0, speed: up.shop?.furnace?.speed || 0, money: up.shop?.furnace?.money || 0 };
   return s;
 }
 
@@ -157,6 +157,9 @@ export function sanitizeUpgrades(d) {
     const t = d.shop.tool;
     if (Number.isInteger(t) && up.levels.tool === BRANCHES.find((b) => b.id === 'tool').levels.length - 1) up.shop.tool = Math.max(0, Math.min(SHOP_TOOLS.length, t));
     if (d.shop.pump >= 1 && up.levels.wall >= 1) up.shop.pump = 1;
+    if (d.shop.furnace && typeof d.shop.furnace === 'object') { // (an older single-number furnace is ignored)
+      for (const k of ['size', 'speed', 'money']) if (Number.isInteger(d.shop.furnace[k])) up.shop.furnace[k] = Math.max(0, Math.min(FURNACE_MAX, d.shop.furnace[k]));
+    }
   }
   return up;
 }

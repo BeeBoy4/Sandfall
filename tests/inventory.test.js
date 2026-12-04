@@ -69,7 +69,7 @@ test('the wall slot is locked until you own the wall, then it can be held', () =
   expect(selectSlot(inv, 3, sandOf(0))).toEqual({ ok: true });
   expect(held(inv)).toBe('wall');
   expect(actionBlock(inv, 'placeWall')).toBeNull();
-  expect(actionBlock(inv, 'scoopSea')).toBe('needMug');
+  expect(actionBlock(inv, 'scoopSea')).toBe('needPail');
   expect(actionBlock(inv, 'throw')).toBe('needHands');
 });
 test('the wheel reaches the wall slot once it is unlocked; sand in hand still blocks the switch', () => {

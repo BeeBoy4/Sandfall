@@ -62,6 +62,20 @@ export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still coun
 // Shop and hand pump (money loop, slice C)
 export const SHOP_RANGE = 3.2; // metres from the stall's centre where E opens the shop
 export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins
-export const PUMP_REACH = 5; // metres: how far the intake reaches onto the water inside your wall
-export const PUMP_RATE = 2.5; // sips pumped per second while you hold the click
-export const PUMP_TANK = 20; // sips the pump holds
+export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
+export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand
+export const PUMP_RATE = 2.5; // sips pumped per second while you work the handle
+export const PUMP_TANK = 20; // sips the pump's water sack holds
+// Scoop pail (comes free with the wall): one scoop of seawater from inside the wall
+export const SCOOP_SIPS = 4; // the pail holds exactly one scoop
+// The furnace: three separate ladders of 5 steps each (shop, column "Furnace"). Level 0 of each is what you start with. Every step
+// costs coins AND sand (the sand banked at the workbench, `upgrades.bank`) and needs the step before it on the same ladder.
+export const FURNACE = {
+  size: [30, 45, 60, 90, 120, 160], // sips the boiling tank holds
+  speed: [0.5, 0.8, 1.2, 1.8, 2.6, 3.5], // sips boiled per second
+  money: [1, 1.5, 2, 3, 4, 6], // coins paid per boiled sip
+  // [coins, sand] for steps 1..5 (the same on every ladder)
+  prices: [[60, 10], [150, 25], [350, 50], [800, 90], [1800, 150]],
+};
+export const FURNACE_MAX = 5;
+export const HOPPER_RANGE = 2.2; // metres from the hopper (the funnel beside the pot) where F pours

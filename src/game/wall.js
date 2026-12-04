@@ -49,6 +49,11 @@ export function inside(w, x, y, z) { return norm(w, x, y, z) < w.apothem - HALF;
 /** Current water surface inside, relative to sea level: 0 when full, `floor` when empty. */
 export function level(w) { return w.floor * (1 - Math.max(0, Math.min(1, w.water / w.cap))); }
 
+/** Where the drawn water surface inside sits (relative to the ocean around it): level(w), but never less than MIN_SCOOP_DROP below
+ *  the sea once any water has gone, so the very first scoop visibly lowers the water even over a shallow floor. 0 while full. */
+export const MIN_SCOOP_DROP = 0.015;
+export function visualLevel(w) { return w.water >= w.cap - 1e-6 ? 0 : Math.min(level(w), -MIN_SCOOP_DROP); }
+
 /** Margin (m above sea level) for "this spot is land" when deciding which bag columns to hide. */
 export const LAND_MARGIN = 0.05;
 /** Is the bag column centred at local (x, y), `len` metres long along direction (ux, uy), on land? Only when the terrain
@@ -142,23 +147,13 @@ export function drain(w, amount) {
   return take;
 }
 
-/** Can the mug scoop seawater right now? null when yes, else why not: 'dry' (nothing left inside),
- *  'fresh' (the mug holds fresh water: empty it first) or 'full'. */
-export function scoopBlock(surv, w, mugMax) {
-  if (!w || w.water <= 1e-6) return 'dry';
-  const has = surv.mugSips > 1e-6;
-  if (has && !surv.mugSalt) return 'fresh';
-  if (mugMax - (has ? surv.mugSips : 0) <= 1e-6) return 'full';
+/** Can the wall be picked up? null when yes, else why not: 'water' (there is still seawater inside: pump or scoop it all out
+ *  first) or 'pump' (a hand pump stands on the wall: pick it up first). `pump` is the pump's state ({ placed }) or null. */
+export function pickupBlock(w, pump = null) {
+  if (!w) return 'none';
+  if (w.water > 1e-6) return 'water';
+  if (pump && pump.placed) return 'pump';
   return null;
-}
-/** E with the mug at the inner water: fill the mug (up to its size) with seawater from the enclosure. */
-export function scoopSeawater(surv, w, mugMax) {
-  const why = scoopBlock(surv, w, mugMax);
-  if (why) return { ok: false, reason: why, taken: 0 };
-  const has = surv.mugSips > 1e-6 ? surv.mugSips : 0;
-  const taken = drain(w, mugMax - has);
-  surv.mugSips = has + taken; surv.mugSalt = true;
-  return { ok: true, taken };
 }
 
 /** Is the view ray (eye position + unit view direction, in world metres) pointing at the water inside, within `reach` metres? */

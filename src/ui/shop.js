@@ -1,7 +1,7 @@
 // The shop screen (design §7.18), styled like the workbench skill tree: wooden board, one column per ladder, cards with
 // drawn icons, a coin price and a Buy button. A card is greyed with a padlock when the step before it (or the wall) is missing,
 // shows "Owned" once bought. No instructions: the cards say it all.
-import { SHOP_ITEMS, itemState } from '../game/shop.js';
+import { SHOP_ITEMS, itemState, furnaceText } from '../game/shop.js';
 import { BRANCHES } from '../game/upgrades.js';
 import { TOOL_ICONS, CARRY_ICONS, PUMP_ICON } from './hotbar.js';
 import { PUMP_RATE, PUMP_TANK } from '../config.js';
@@ -9,10 +9,16 @@ import { PUMP_RATE, PUMP_TANK } from '../config.js';
 export const COIN = `<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f7c948" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#c98f1a" stroke-width="1.4"/><path d="M12 8v8M9.8 10.2c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.5c0 1.9-4.4 1.2-4.4 3.2 0 .9 1 1.5 2.2 1.5s2.2-.6 2.2-1.5" fill="none" stroke="#c98f1a" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 const LOCK = `<svg class="lock" viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2.4"/><rect x="8.500" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.800" fill="#4a5a60"/></svg>`;
 const TICK = `<svg class="tick" viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 4.800" fill="none" stroke="#3a2a10" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICONS = { shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel };
+// the furnace ladders: a cauldron (size), a flame (speed), a coin (coins per sip); and a sand heap for the sand price
+const POT = `<svg viewBox="0 0 32 32"><path d="M6 12h20c1 9-3 15-10 15S5 21 6 12z" fill="#33383d" stroke="#14171a" stroke-width="1.300" stroke-linejoin="round"/><ellipse cx="16" cy="12" rx="10" ry="2.500" fill="#4d5a61" stroke="#14171a" stroke-width="1.200"/><path d="M8 29l3-4M24 29l-3-4M16 29v-3" stroke="#8a5a30" stroke-width="2" stroke-linecap="round"/></svg>`;
+const FLAMEI = `<svg viewBox="0 0 32 32"><path d="M16 3c1 6 8 9 8 17a8 8 0 0 1-16 0c0-4 2-6 4-8 0 3 1 4 2.500 4C15 12 14 8 16 3z" fill="#ff9a2a" stroke="#d65a10" stroke-width="1.300" stroke-linejoin="round"/><path d="M16 17c1 3 4 4 4 8a4 4 0 0 1-8 0c0-2 1-3 2-4z" fill="#ffe27a"/></svg>`;
+const COINI = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#f7c948" stroke="#8a6a1a" stroke-width="1.500"/><circle cx="16" cy="16" r="8" fill="none" stroke="#c98f1a" stroke-width="1.500"/><path d="M16 10v12M12.500 13c0-1.500 1.500-2 3.500-2s3.500.800 3.500 2.200c0 2.800-7 1.600-7 4.400 0 1.400 1.500 2.200 3.500 2.200s3.500-.800 3.500-2.200" fill="none" stroke="#c98f1a" stroke-width="1.600" stroke-linecap="round"/></svg>`;
+const SAND = `<svg class="sand" viewBox="0 0 16 16"><path d="M1.500 14c1-4 3.500-8 6.500-8s5.500 4 6.500 8z" fill="#e9cf8f" stroke="#a8884a" stroke-width="1.200" stroke-linejoin="round"/></svg>`;
+const ICONS = { shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.info ? `carry ${item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · holds ${PUMP_TANK}`);
+const stat = (item) => (item.group === 'furnace' ? item.stat : item.info ? `carry ${item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · sack ${PUMP_TANK}`);
+const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose }) {
   const el = document.createElement('div');
@@ -21,7 +27,7 @@ export function createShopScreen({ onBuy, onClose }) {
     #shopscreen { position: fixed; inset: 0; display: none; place-items: center; z-index: 9; background: rgba(25,35,30,.45);
       font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
     #shopscreen .board { background: linear-gradient(180deg, #a8774a, #8a5d34); border: 4px solid #5e3c1e; border-radius: 16px;
-      padding: 0 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(620px, 96vw); max-height: 94vh; overflow: auto; }
+      padding: 0 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(860px, 96vw); max-height: 94vh; overflow: auto; }
     #shopscreen .awning { height: 26px; margin: 0 -22px 14px; background: repeating-linear-gradient(90deg, #d9473a 0 34px, #f4ead2 34px 68px);
       border-radius: 10px 10px 0 0; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
     #shopscreen header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
@@ -56,32 +62,39 @@ export function createShopScreen({ onBuy, onClose }) {
     #shopscreen.shake .purse { animation: sh-shake .3s; }
     @keyframes sh-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
     @keyframes sh-pop { 40% { transform: scale(1.06); } }
+        #shopscreen .col.wide { grid-column: 1 / -1; }
+    #shopscreen .ladders { display: grid; grid-template-columns: repeat(3, minmax(170px, 1fr)); gap: 10px; width: 100%; }
+    #shopscreen .ladders h4 { margin: 0 0 6px; font-size: 14px; text-align: center; opacity: .9; }
+    #shopscreen .sandp { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; }
+    #shopscreen .sand { width: 14px; height: 14px; }
+    @media (max-width: 760px) { #shopscreen .ladders { grid-template-columns: 1fr; } }
     @media (max-width: 520px) { #shopscreen .cols { grid-template-columns: 1fr; } }
   </style>
   <div class="board">
     <div class="awning"></div>
-    <header><h2>Shop</h2><div class="purse">${COIN}<span class="n">0</span></div></header>
+    <header><h2>Shop</h2><div class="purse">${COIN}<span class="n">0</span><span class="sandp">${SAND}<span class="sn">0</span></span></div></header>
     <div class="cols"></div>
     <footer><button class="close">Close (E)</button></footer>
   </div>`;
   document.body.append(el);
-  const cols = el.querySelector('.cols'), purse = el.querySelector('.purse .n');
+  const cols = el.querySelector('.cols'), purse = el.querySelector('.purse .n'), sandN = el.querySelector('.purse .sn');
   el.querySelector('.close').onclick = () => onClose();
   let up = null, wallet = null, bought = null;
 
   const card = (item) => {
     const st = itemState(up, wallet.money, item), body = `${`<svg class="ic" viewBox="0 0 32 32">${ICONS[item.icon].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`}<b>${item.name}</b><span class="st">${stat(item)}</span>`;
     if (st === 'owned') return `<div class="card owned">${body}<span class="price">${TICK}</span></div>`;
-    if (st === 'locked') return `<div class="card locked">${body}<span class="price">${COIN}${item.price}</span>${LOCK}</div>`;
-    return `<button class="card ${st === 'poor' ? 'poor' : ''} ${bought === item.id ? 'bought' : ''}" data-id="${item.id}">${body}<span class="price">${COIN}${item.price}</span></button>`;
+    if (st === 'locked') return `<div class="card locked">${body}${priceRow(item)}${LOCK}</div>`;
+    return `<button class="card ${st === 'poor' ? 'poor' : ''} ${bought === item.id ? 'bought' : ''}" data-id="${item.id}">${body}${priceRow(item)}</button>`;
   };
   // the card for a step you already have (the workbench's last tool, the mug): context at the bottom of the ladder
   const base = (name, key, icon, text) => `<div class="card base"><svg class="ic" viewBox="0 0 32 32">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><b>${name}</b><span class="st">${text}</span></div>`;
   function render() {
-    purse.textContent = String(Math.floor(wallet.money + 1e-6));
+    purse.textContent = String(Math.floor(wallet.money + 1e-6)); sandN.textContent = String(Math.floor((up.bank || 0) + 1e-6));
     const last = BRANCHES.find((b) => b.id === 'tool').levels.at(-1);
     cols.innerHTML = `<div class="col"><h3>Sand tools</h3><div class="nodes">${base(last.name, 'toy', ICONS.toyShovel, 'from the workbench')}${SHOP_ITEMS.filter((i) => i.group === 'tool').map(card).join('')}</div></div>
-      <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>`;
+      <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>
+      <div class="col wide"><h3>Furnace</h3><div class="ladders">${['size', 'speed', 'money'].map((l) => `<div><h4>${{ size: 'Pot size', speed: 'Fire speed', money: 'Coins per sip' }[l]}</h4><div class="nodes">${base('Start', l, ICONS[l], furnaceText(l, 0))}${SHOP_ITEMS.filter((i) => i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>`;
     cols.querySelectorAll('button.card').forEach((b) => { b.onclick = () => onBuy(b.dataset.id); });
     bought = null;
   }

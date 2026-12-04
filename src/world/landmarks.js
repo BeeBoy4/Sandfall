@@ -10,16 +10,16 @@ export function dirFromPole(metres, phi = 0) {
 
 export const HOURGLASS_DIR = new THREE.Vector3(0, 1, 0);
 export const POND_DIR = dirFromPole(POND_OFFSET, Math.PI * 0.75);
-/** The workbench: a little ahead and to the left of where you wake up, clear of palms and the pond. */
-export const WORKBENCH_SPOT = [15, 0.4];
+/** The work yard: the workbench, shop stall and evaporator stand together in a small triangle (about 6.6 m a side) to
+ *  the left of the straight way out from where you wake up (spawn is 11 m from the pole, facing outward), 7 to 15 m
+ *  from the spawn spot. The way ahead stays open, so is the way back to the hourglass. Use circles (2.6 / 3.2 / 2.8 m)
+ *  never overlap; every station is 4 m or more from palms, pond and pillars. */
+export const WORKBENCH_SPOT = [18.55, 0.245];
 export const WORKBENCH_DIR = dirFromPole(...WORKBENCH_SPOT);
-/** The evaporator: west of the hourglass, 13 m out, clear of the pond, palms, pillars, the workbench and the spawn spot. */
-export const EVAPORATOR_SPOT = [13, 4.35];
-export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
-
-/** The shop stall: south of the hourglass, 14 m out, 8 m or more from the palms, pond, pillars, spawn, workbench and evaporator. */
-export const SHOP_SPOT = [14, 3.15];
+export const SHOP_SPOT = [21.15, 0.5547];
 export const SHOP_DIR = dirFromPole(...SHOP_SPOT);
+export const EVAPORATOR_SPOT = [24.95, 0.3181];
+export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
 
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {

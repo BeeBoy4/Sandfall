@@ -7,11 +7,12 @@ import { sanitizeUpgrades } from './upgrades.js';
 import { wallToSave, wallFromSave } from './wall.js';
 import { evapToSave, evapFromSave } from './evaporator.js';
 import { pumpToSave, pumpFromSave } from './pump.js';
+import { pailToSave, pailFromSave } from './pail.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump }) {
+export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -24,16 +25,17 @@ export function serialize({ heightfield, player, sand, surv, upgrades, evap, wal
     cells,
     player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch, lastSafe: (player.lastSafe || player.pos).toArray() },
     sand: { pile: sand.pile, carried: sand.carried },
-    surv: { water: surv.water, mugSips: surv.mugSips, mugSalt: !!surv.mugSalt && surv.mugSips > 0, health: surv.health },
+    surv: { water: surv.water, mugSips: surv.mugSips, health: surv.health },
     wall: heightfield.wall ? wallToSave(heightfield.wall) : null,
     money: Math.max(0, Math.floor(wallet?.money || 0)),
     evap: evap ? evapToSave(evap) : null,
     pump: pump ? pumpToSave(pump) : null,
+    pail: pail ? pailToSave(pail) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels }, shop: { ...upgrades.shop } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -75,15 +77,20 @@ export function deserialize(str, heightfield) {
   pos.setLength(PLANET_RADIUS + heightfield.groundHeight(pos));
   // health: old saves have none (full); a saved 0 can't happen (you'd have passed out), treat as full
   const health = fin(w.health) && w.health > 0 ? Math.min(HEALTH_MAX, w.health) : HEALTH_MAX;
-  const ev = evapFromSave(d.evap); // older saves: empty tank, no money
+  const pumpL = pumpFromSave(d.pump);
+  if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
+  const up = sanitizeUpgrades(d.upgrades); // older saves have none: start without upgrades
+  const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
     sand: { pile: s.pile, carried: s.carried },
-    surv: { water: w.water, mugSips: w.mugSips, mugSalt: w.mugSalt === true && w.mugSips > 0, health, passedOut: false, faintCause: null },
-    upgrades: sanitizeUpgrades(d.upgrades), // older saves have none: start without upgrades
+    // the mug only holds fresh water now: a mug that held seawater in an older save loads empty
+    surv: { water: w.water, mugSips: w.mugSalt === true ? 0 : w.mugSips, health, passedOut: false, faintCause: null },
+    upgrades: up,
     money: fin(d.money) && d.money > 0 ? Math.floor(d.money) : 0,
     evap: ev.evap, evapAt: ev.at, // evapAt: when it was saved, to boil for the time you were away
-    pump: pumpFromSave(d.pump), // older saves: empty pump
+    pump: pumpL, // older saves: { tank } becomes the sack's contents, not placed; none: empty
+    pail: pailFromSave(d.pail), // older saves: empty pail
     wall, // also already set on the heightfield; null when none was saved
   };
 }

@@ -144,10 +144,10 @@ test('an old save with a position in the sea (no lastSafe) loads at home', () =>
 
 test('evaporator tank and money round trip', () => {
   const g = makeGame();
-  g.evap = { tank: 17.5, coinFrac: 0.5, used: true }; g.wallet = { money: 42 };
+  g.evap = { tank: 17.5, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } }; g.wallet = { money: 42 };
   const back = deserialize(serialize(g), new Heightfield());
   expect(back.money).toBe(42);
-  expect(back.evap).toEqual({ tank: 17.5, coinFrac: 0.5, used: true });
+  expect(back.evap).toEqual({ tank: 17.5, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } });
   expect(typeof back.evapAt).toBe('number');
 });
 
@@ -156,6 +156,21 @@ test('old saves load with no money and an empty tank', () => {
   delete old.money; delete old.evap;
   const back = deserialize(JSON.stringify(old), new Heightfield());
   expect(back.money).toBe(0);
-  expect(back.evap).toEqual({ tank: 0, coinFrac: 0, used: false });
+  expect(back.evap).toEqual({ tank: 0, coinFrac: 0, used: false, levels: { size: 0, speed: 0, money: 0 } });
   expect(back.evapAt).toBeNull();
+});
+
+test('pail and pump (sack, placement) round trip; a pump without a wall is not placed', () => {
+  const g = makeGame();
+  g.pail = { sips: 3 }; g.pump = { sack: 6.5, placed: null };
+  const back = deserialize(serialize(g), new Heightfield());
+  expect(back.pail).toEqual({ sips: 3 }); expect(back.pump).toEqual({ sack: 6.5, placed: null });
+  g.pump = { sack: 2, placed: { x: 1, y: 2, n: 0.5 } }; // no wall in this game
+  expect(deserialize(serialize(g), new Heightfield()).pump.placed).toBeNull();
+});
+test('old saves: pump tank becomes the sack, salty mug loads empty, no pail', () => {
+  const old = JSON.parse(serialize(makeGame()));
+  old.pump = { tank: 9 }; old.surv.mugSalt = true; old.surv.mugSips = 2; delete old.pail;
+  const back = deserialize(JSON.stringify(old), new Heightfield());
+  expect(back.pump).toEqual({ sack: 9, placed: null }); expect(back.surv.mugSips).toBe(0); expect(back.pail).toEqual({ sips: 0 });
 });

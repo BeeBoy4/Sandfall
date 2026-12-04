@@ -5,7 +5,7 @@ import { dirFromPole } from '../src/world/landmarks.js';
 import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
-import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, scoopBlock, scoopSeawater, level, inside, onBand, localToDir, corners,
+import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
   distanceToOutline, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
@@ -128,33 +128,21 @@ test('draining: units come off, never more than is left', () => {
   w.water = 2; expect(drain(w, 3)).toBe(2); expect(w.water).toBe(0);
   expect(drain(w, 3)).toBe(0);
 });
-test('scooping seawater: fills an empty mug, capped by the mug and by what is left', () => {
-  const w = makeWall(at(44), 0), s = { ...newSurvival(), mugSips: 0 };
-  expect(scoopSeawater(s, w, 3)).toEqual({ ok: true, taken: 3 });
-  expect(s).toMatchObject({ mugSips: 3, mugSalt: true }); expect(w.water).toBe(WALL_WATER - 3);
-  expect(scoopSeawater(s, w, 3)).toMatchObject({ ok: false, reason: 'full' });
-  s.mugSips = 1; // a salty top-up
-  expect(scoopSeawater(s, w, 3).taken).toBe(2); expect(s.mugSips).toBe(3);
-  w.water = 1.5; s.mugSips = 0;
-  expect(scoopSeawater(s, w, 4)).toMatchObject({ ok: true, taken: 1.5 }); expect(w.water).toBe(0);
-  expect(scoopSeawater({ ...s, mugSips: 0 }, w, 3)).toMatchObject({ ok: false, reason: 'dry' });
-});
-test('seawater and fresh water do not mix: scooping into a fresh mug is blocked', () => {
-  const w = makeWall(at(44), 0), s = { ...newSurvival(), mugSips: 2, mugSalt: false };
-  expect(scoopBlock(s, w, 3)).toBe('fresh');
-  expect(scoopSeawater(s, w, 3).ok).toBe(false);
-  expect(s).toMatchObject({ mugSips: 2, mugSalt: false }); expect(w.water).toBe(WALL_WATER);
-  s.mugSips = 0; expect(scoopBlock(s, w, 3)).toBeNull(); // an empty mug is fine
-  s.mugSalt = true; s.mugSips = 0; expect(scoopBlock(s, w, 3)).toBeNull(); // a stale salt flag on an empty mug too
-});
-test('you cannot drink seawater; the pond replaces it with fresh water', () => {
-  const s = { ...newSurvival(), water: 10, mugSips: 3, mugSalt: true };
-  expect(slurp(s)).toBe(0); expect(s.water).toBe(10); expect(s.mugSips).toBe(3);
-  drink(s); expect(s.water).toBe(10); expect(s.mugSips).toBe(3);
+test('the mug is fresh water only: the pond refills it', () => {
+  const s = { ...newSurvival(), water: 10, mugSips: 0 };
   usePond(s, POND_DIR.clone().multiplyScalar(R), 4);
-  expect(s).toMatchObject({ mugSips: 4, mugSalt: false, water: 100 });
-  expect(slurp(s)).toBeGreaterThanOrEqual(0); // fresh water drinks as before
-  expect(newSurvival().mugSalt).toBe(false);
+  expect(s).toMatchObject({ mugSips: 4, water: 100 });
+  expect(newSurvival().mugSalt).toBeUndefined();
+});
+test('visualLevel: flat while full, otherwise at least a visible drop below the rim', () => {
+  const w = makeWall(at(44), 0);
+  expect(visualLevel(w)).toBe(0);
+  drain(w, 0.1); expect(visualLevel(w)).toBeLessThanOrEqual(-MIN_SCOOP_DROP);
+  w.water = 0; expect(visualLevel(w)).toBeCloseTo(w.floor);
+});
+test('pickupBlock: not while water is inside', () => {
+  const w = makeWall(at(44), 0);
+  expect(pickupBlock(w)).toBe('water'); drain(w, WALL_WATER); expect(pickupBlock(w)).toBeNull();
 });
 test('aiming at the inner water: the view ray must meet the surface inside the octagon', () => {
   const hf = new Heightfield(), w = placed(hf);
@@ -187,10 +175,10 @@ test('save round trip: the wall, its water, the seawater in the mug', () => {
   const player = { pos: new THREE.Vector3(top.x, top.y, top.z), forward: new THREE.Vector3(1, 0, 0), pitch: 0, lastSafe: new THREE.Vector3(0, R, 0) };
   player.pos.setLength(R + WALL_TOP);
   const f = player.pos.clone().normalize(); player.forward.addScaledVector(f, -player.forward.dot(f)).normalize();
-  const game = { heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { ...newSurvival(), mugSips: 2, mugSalt: true }, upgrades: newUpgrades() };
+  const game = { heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { ...newSurvival(), mugSips: 2 }, upgrades: newUpgrades() };
   const hf2 = new Heightfield();
   const back = deserialize(serialize(game), hf2);
-  expect(back.surv.mugSalt).toBe(true); expect(back.surv.mugSips).toBe(2);
+  expect(back.surv.mugSips).toBe(2);
   expect(hf2.wall).not.toBeNull();
   expect(hf2.wall.water).toBeCloseTo(17.5); expect(hf2.wall.cap).toBe(WALL_WATER); expect(hf2.wall.floor).toBeCloseTo(w.floor);
   expect(hf2.wall.c.x).toBeCloseTo(w.c.x, 9); expect(hf2.wall.rot).toBeCloseTo(w.rot, 9);
@@ -205,7 +193,7 @@ test('old saves (no wall, no mugSalt) load with no wall and fresh water', () => 
   const d = JSON.parse(serialize(g)); delete d.wall; delete d.surv.mugSalt;
   const hf2 = new Heightfield(); hf2.setWall(makeWall(at(44), 0)); // a wall left from an earlier game in memory is cleared
   const back = deserialize(JSON.stringify(d), hf2);
-  expect(back.wall).toBeNull(); expect(hf2.wall).toBeNull(); expect(back.surv.mugSalt).toBe(false);
+  expect(back.wall).toBeNull(); expect(hf2.wall).toBeNull();
 });
 test('a damaged wall save is ignored, a sane one is rebuilt', () => {
   expect(wallFromSave({ dir: [0, 0, 0], rot: 0, water: 3 })).toBeNull();

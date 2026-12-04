@@ -1,6 +1,6 @@
 // The workbench screen (skill tree): one column per upgrade branch, bottom to top. Owned levels are filled, the next
 // one can be bought with the sand you've put into the bench, later ones are shown greyed out.
-import { BRANCHES, SHOP_TOOLS, nextCost } from '../game/upgrades.js';
+import { BRANCHES, nextCost } from '../game/upgrades.js';
 
 const ICONS = {
   // cracked hourglass
@@ -44,7 +44,6 @@ export function createSkillTree({ onBuy, onClose }) {
     #skilltree .node.owned { background: #e8c27a; color: #3a2a10; }
     #skilltree .node.owned span { opacity: .75; }
     #skilltree .node.later { opacity: .45; }
-    #skilltree .node.shop { font-size: 12px; font-style: italic; border: 2px dashed rgba(255,255,255,.4); }
     #skilltree button.node { cursor: pointer; border-color: #ffe08a; background: rgba(255,224,138,.18); }
     #skilltree button.node:hover { background: rgba(255,224,138,.32); }
     #skilltree button.node.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
@@ -82,10 +81,7 @@ export function createSkillTree({ onBuy, onClose }) {
         }
         return `<div class="node later">${body}<div class="cost">${GRAIN}${b.costs[i - 1]}</div></div>`;
       }).join('');
-      // the steps after the bench's last one are sold in the shop (for money): shown as dashed "in the shop" nodes, filled in once bought
-      const later = b.shopAfter ? SHOP_TOOLS.map((l, i) => `<div class="node shop ${(up.shop?.tool || 0) > i ? 'owned' : 'later'}"><b>${l.name}</b><span>carry ${l.carryMax} · throw ${l.toolAmount} · in the shop</span></div>`).join('')
-        : b.later ? `<div class="node later shop">${b.later}</div>` : '';
-      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? (b.later || b.shopAfter ? 'Next: the shop' : 'Fully upgraded') : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}${later}</div></div>`;
+      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? '&#10003; Fully upgraded' : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}</div></div>`;
     }).join('');
     cols.querySelectorAll('button.node').forEach((btn) => { btn.onclick = () => onBuy(btn.dataset.b); });
   }

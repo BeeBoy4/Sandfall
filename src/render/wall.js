@@ -2,7 +2,8 @@
 // octagon at its current level, and a patch for the ocean sphere so it is not drawn inside the drained part.
 import * as THREE from 'three';
 import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS } from '../config.js';
-import { corners, localToDir, level, columnOnLand } from '../game/wall.js';
+import { corners, localToDir, visualLevel, columnOnLand } from '../game/wall.js';
+import { oceanPoint } from './ocean.js';
 
 const HALF = WALL_THICKNESS / 2;
 const BAG_H = 0.2, BAG_LEN = 0.55, MAX_LAYERS = 40;
@@ -88,9 +89,35 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
   let placed = null; // { group, bags, disc, wall }
   const col = new THREE.Color(), mm = new THREE.Matrix4(), rnd = mulberry(7);
 
+  /** The water inside: an octagonal sheet that follows the real (faceted) ocean mesh exactly, so at full water it is the very
+   *  surface the ocean would draw there. Built once per wall in world coordinates (radial normals, like the ocean's); the current
+   *  level is just the sheet moved down along the wall's centre direction (see setWater). */
   function discGeometry(w) {
-    const g = new THREE.CircleGeometry(w.radius, 8, w.rot);
-    g.rotateX(Math.PI / 2); // (cos a, sin a, 0) → (cos a, 0, sin a): the octagon lies in the t1/t2 plane
+    const RINGS = 8, SEG = 64, pos = [], nor = [], idx = [], p = new THREE.Vector3();
+    const push = (x, y) => {
+      localToDir(w, x, y, _d); oceanPoint(_d, p);
+      pos.push(p.x, p.y, p.z); nor.push(_d.x, _d.y, _d.z);
+    };
+    push(0, 0);
+    for (let k = 1; k <= RINGS; k++) for (let j = 0; j < SEG; j++) {
+      const th = w.rot + (j / SEG) * Math.PI * 2;
+      const nearest = Math.round((th - w.rot - Math.PI / 8) / (Math.PI / 4)) * (Math.PI / 4) + w.rot + Math.PI / 8; // outward normal of the nearest side
+      const r = (k / RINGS) * (w.apothem / Math.cos(th - nearest));
+      push(Math.cos(th) * r, Math.sin(th) * r);
+    }
+    for (let j = 0; j < SEG; j++) idx.push(0, 1 + j, 1 + (j + 1) % SEG); // the centre fan
+    for (let k = 1; k < RINGS; k++) for (let j = 0; j < SEG; j++) {
+      const a0 = 1 + (k - 1) * SEG + j, a1 = 1 + (k - 1) * SEG + (j + 1) % SEG, b0 = 1 + k * SEG + j, b1 = 1 + k * SEG + (j + 1) % SEG;
+      idx.push(a0, b0, a1, a1, b0, b1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setIndex(idx);
+    // wind the triangles so they face outward (up) whichever way t1 × t2 points
+    const q = new THREE.Vector3().fromArray(pos, 3 * 1), r = new THREE.Vector3().fromArray(pos, 3 * (1 + 1)), o = new THREE.Vector3().fromArray(pos, 0);
+    if (r.sub(o).cross(q.sub(o)).dot(o) > 0) { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } }
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(w.c.x * R, w.c.y * R, w.c.z * R), w.radius + 2);
     return g;
   }
   function frameMatrix(w, elev, out = new THREE.Matrix4()) {
@@ -104,15 +131,14 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
   }
   function setWater(w) {
     if (!placed || !w) return;
-    const drained = w.water < w.cap - 1e-6;
-    uni.uWallP.value.x = drained ? 1 : 0;
-    const lv = level(w);
-    placed.disc.visible = drained && w.water > 1e-6;
-    if (placed.disc.visible) frameMatrix(w, lv).decompose(placed.disc.position, placed.disc.quaternion, placed.disc.scale);
+    const lv = visualLevel(w);
+    placed.disc.visible = w.water > 1e-6; // empty: nothing to see, the seabed shows
+    placed.disc.position.set(w.c.x * lv, w.c.y * lv, w.c.z * lv); // the sheet follows the ocean mesh; lowering it is a move along the centre direction
   }
   function sync(w) {
     dispose();
     if (!w) { uni.uWallP.value.x = 0; return; }
+    uni.uWallP.value.x = 1; // the ocean is never drawn inside the wall: the water sheet is (full or not), so nothing switches at the first scoop
     const list = bagLayout(w, hf);
     const bags = new THREE.InstancedMesh(bagGeo, bagMat, list.length);
     list.forEach((b, i) => {
@@ -128,7 +154,7 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
     const group = new THREE.Group(); group.add(bags, disc); scene.add(group);
     placed = { group, bags, disc, wall: w };
     uni.uWallC.value.set(w.c.x, w.c.y, w.c.z); uni.uWallT1.value.set(w.t1.x, w.t1.y, w.t1.z); uni.uWallT2.value.set(w.t2.x, w.t2.y, w.t2.z);
-    uni.uWallP.value.set(0, w.rot, w.apothem - 0.1, 0);
+    uni.uWallP.value.set(1, w.rot, w.apothem - 0.1, 0);
     setWater(w);
   }
 

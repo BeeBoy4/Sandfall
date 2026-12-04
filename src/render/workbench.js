@@ -1,7 +1,7 @@
 // The workbench: a wooden table with a sand tray. The sand in the tray grows with the sand you've put in.
 import * as THREE from 'three';
 import { placeOnPlanet } from './place.js';
-import { WORKBENCH_DIR } from '../world/landmarks.js';
+import { WORKBENCH_DIR, WORKBENCH_SPOT } from '../world/landmarks.js';
 
 const WOOD = new THREE.MeshLambertMaterial({ color: '#9a6a3c' });
 const DARK = new THREE.MeshLambertMaterial({ color: '#6b4524' });
@@ -25,7 +25,7 @@ export function createWorkbench(scene, heightfield) {
   box(0.16, 0.06, 0.06, METAL, 0.38, 0.93, -0.1).rotation.y = 0.4;
   const saw = box(0.34, 0.01, 0.12, METAL, 0.4, 0.906, 0.2); saw.rotation.y = -0.2;
   // face the hourglass (the table's front, +z, toward the pole)
-  placeOnPlanet(g, WORKBENCH_DIR, heightfield.groundHeight(WORKBENCH_DIR), Math.PI + 0.4);
+  placeOnPlanet(g, WORKBENCH_DIR, heightfield.groundHeight(WORKBENCH_DIR), Math.PI + WORKBENCH_SPOT[1]);
   scene.add(g);
   g.updateMatrixWorld(true);
   let shown = -1;

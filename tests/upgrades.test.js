@@ -3,8 +3,8 @@ import { BRANCHES, SHOP_TOOLS, newUpgrades, statsFor, nextCost, buy, deposit, sa
 import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
-  expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false });
+  expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
+    toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -129,4 +129,11 @@ test('old saves without a wall level load with no wall', () => {
   expect(up.levels.crack).toBe(2);
   expect(sanitizeUpgrades({ levels: { wall: 7 } }).levels.wall).toBe(1); // clamped
   expect(sanitizeUpgrades({ levels: { wall: -2 } }).levels.wall).toBe(0);
+});
+
+test('boots levels each have a look for the legs', () => {
+  const up = newUpgrades();
+  const looks = [];
+  for (let i = 0; i < 4; i++) { looks.push(statsFor(up).bootsLook); up.levels.boots = i + 1; }
+  expect(looks).toEqual(['bare', 'sandals', 'rubber', 'waders']);
 });

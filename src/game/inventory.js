@@ -5,12 +5,17 @@ export const SLOTS = [
   { id: 'hands', key: '1' },
   { id: 'mug', key: '2' },
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
-  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade; once the wall stands (and you own the hand pump) it holds the pump
+  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade. Wall not placed: the wall. Placed: the hand pump while you own one
+  // that isn't standing on the wall, else the scoop pail (which comes free with the wall).
 ];
 
-export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false }; }
-/** Slot 4 is the wall until it is placed; after that it holds the hand pump (when you own one). */
-export function slot4(inv) { return inv.pump && inv.wallPlaced ? 'pump' : 'wall'; }
+/** wallPlaced: the wall stands in the water; pump: you own the hand pump; pumpPlaced: it stands on the wall (not in your hand). */
+export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false }; }
+/** Slot 4: 'wall' until the wall is placed; then 'pump' (owned and carried), otherwise 'pail'. */
+export function slot4(inv) {
+  if (!inv.wallPlaced) return 'wall';
+  return inv.pump && !inv.pumpPlaced ? 'pump' : 'pail';
+}
 export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id; }
 /** Is slot i usable yet? */
 export function unlocked(inv, i) {
@@ -44,7 +49,9 @@ export function cycleSlot(inv, dir, sand) {
 export function actionBlock(inv, action) {
   const h = held(inv);
   if (action === 'scoop' || action === 'throw') return holdsSand(h) ? null : 'needHands';
-  if (action === 'drink' || action === 'fillMug' || action === 'scoopSea') return h === 'mug' ? null : 'needMug';
-  if (action === 'placeWall' || action === 'pickUpWall') return h === 'wall' ? null : 'needWall';
+  if (action === 'drink' || action === 'fillMug') return h === 'mug' ? null : 'needMug';
+  if (action === 'scoopSea') return h === 'pail' ? null : 'needPail'; // seawater goes in the pail, never the mug
+  if (action === 'placeWall') return h === 'wall' ? null : 'needWall';
+  if (action === 'pickUpWall') return h === 'pail' || h === 'pump' ? null : 'needWall';
   return null;
 }

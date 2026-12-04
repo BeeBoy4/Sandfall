@@ -1,48 +1,136 @@
-// The evaporator: a brick furnace with a glowing fire opening, a metal boiling tank on top and a chimney.
-// While boiling, white steam puffs rise from the chimney (a small fixed pool, nothing allocated per frame) and the fire flickers.
+// The evaporator. Its look grows with what you buy in the shop (stage = floor((size + speed + money) / 3), see game/evaporator.js):
+//   0 a big black iron cauldron hanging over a campfire on a wooden tripod · 1 the cauldron on a stone fire pit · 2 a brick furnace with a
+//   kettle on top and a chimney · 3 a copper boiler with a chimney · 4 an iron boiler with a pressure gauge and a taller chimney ·
+//   5 a steam plant: the iron boiler with a small spinning turbine wheel. The pot / boiler gets bigger with the Size ladder and the flames
+//   with the Speed ladder. Every stage has the same hopper: a wooden funnel on a post beside the pot, piped into it; F pours there.
+// While boiling, white steam puffs rise (a small fixed pool, nothing allocated per frame) and the fire flickers.
 import * as THREE from 'three';
 import { placeOnPlanet } from './place.js';
 import { EVAPORATOR_DIR, EVAPORATOR_SPOT } from '../world/landmarks.js';
+import { lookStage } from '../game/evaporator.js';
 
-const BRICK = new THREE.MeshLambertMaterial({ color: '#b5593a' });
-const BRICK_DARK = new THREE.MeshLambertMaterial({ color: '#8a3f28' });
-const STONE = new THREE.MeshLambertMaterial({ color: '#8f8b84' });
-const METAL = new THREE.MeshLambertMaterial({ color: '#9aa7ae' });
-const METAL_DARK = new THREE.MeshLambertMaterial({ color: '#4d5a61' });
-const INSIDE = new THREE.MeshBasicMaterial({ color: '#1d0f0a' });
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const M = {
+  brick: lam('#b5593a'), brickDark: lam('#8a3f28'), stone: lam('#8f8b84'), stoneDark: lam('#6f6b66'), metal: lam('#9aa7ae'), metalDark: lam('#4d5a61'),
+  iron: lam('#2c3034'), ironLight: lam('#474e54'), copper: lam('#c9743a'), copperDark: lam('#8f4a22'), gold: lam('#d9b04a'), wood: lam('#8a5a30'),
+  woodDark: lam('#5e3c1e'), log: lam('#6b4524'), inside: new THREE.MeshBasicMaterial({ color: '#1d0f0a' }), dial: lam('#f4ead2'),
+};
 const PUFFS = 8, PUFF_LIFE = 3.2;
 const COAL = new THREE.Color('#5a2410'), HOT = new THREE.Color('#ff8a1f'), HOTTER = new THREE.Color('#ffd25a');
 
 export function createEvaporator(scene, heightfield) {
   const g = new THREE.Group();
-  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
-  const cyl = (rt, rb, h, seg, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); g.add(m); return m; };
-  // furnace body: base slab, brick box, a few darker brick courses, stone top
-  box(1.5, 0.12, 1.2, STONE, 0, 0.06, 0);
-  box(1.3, 0.8, 1.0, BRICK, 0, 0.52, 0);
-  for (const y of [0.3, 0.55, 0.8]) box(1.34, 0.04, 1.04, BRICK_DARK, 0, y, 0);
-  box(1.4, 0.1, 1.1, STONE, 0, 0.97, 0);
-  // fire opening at the front (+z): dark recess, an arch lintel, glowing coals and a flame
-  box(0.62, 0.46, 0.06, INSIDE, 0, 0.45, 0.5);
-  box(0.76, 0.1, 0.1, STONE, 0, 0.74, 0.52);
-  for (const sx of [-1, 1]) box(0.08, 0.5, 0.1, STONE, sx * 0.36, 0.47, 0.52);
-  const fireMat = new THREE.MeshBasicMaterial({ color: COAL.clone() });
-  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.12), fireMat); coals.position.set(0, 0.28, 0.5); g.add(coals);
+  let body = null, fx = null, stage = -1, sizeLv = -1, speedLv = -1, wheel = null;
   const flameMat = new THREE.MeshBasicMaterial({ color: HOTTER.clone(), transparent: true, opacity: 0.95 });
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 5), flameMat); flame.position.set(0, 0.5, 0.5); g.add(flame);
-  const flame2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.3, 5), flameMat); flame2.position.set(0.14, 0.45, 0.5); g.add(flame2);
-  // the boiling tank: a squat metal kettle with bands, a lid, a little valve on the side
-  cyl(0.52, 0.52, 0.7, 10, METAL, -0.1, 1.37, 0);
-  for (const y of [1.15, 1.6]) cyl(0.54, 0.54, 0.05, 10, METAL_DARK, -0.1, y, 0);
-  const lid = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), METAL); lid.position.set(-0.1, 1.72, 0); lid.scale.y = 0.55; g.add(lid);
-  cyl(0.06, 0.06, 0.1, 6, METAL_DARK, -0.1, 1.9, 0);
-  const valve = cyl(0.05, 0.05, 0.3, 6, METAL_DARK, 0.5, 1.3, 0.1); valve.rotation.z = Math.PI / 2;
-  cyl(0.09, 0.09, 0.08, 6, METAL_DARK, 0.68, 1.3, 0.1).rotation.z = Math.PI / 2;
-  // chimney: a pipe rising from the back-right corner of the furnace past the tank, with a rim
-  const CH = { x: 0.48, z: -0.3 };
-  cyl(0.12, 0.12, 2.0, 8, METAL_DARK, CH.x, 2.0, CH.z);
-  cyl(0.17, 0.14, 0.12, 8, METAL, CH.x, 3.05, CH.z);
-  const elbow = cyl(0.07, 0.07, 0.55, 6, METAL_DARK, 0.18, 1.52, -0.3); elbow.rotation.z = Math.PI / 2; // joins the tank to the pipe
+  const fireMat = new THREE.MeshBasicMaterial({ color: COAL.clone() });
+  const seaMat = new THREE.MeshLambertMaterial({ color: '#9cc9bd', transparent: true, opacity: 0.9 });
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
+
+  function build(st, sl, pl) {
+    if (body) { g.remove(body); body.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    body = new THREE.Group(); g.add(body);
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
+    const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+    const cyl = (rt, rb, h, seg, mat, x, y, z) => add(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z);
+    const rod = (a, b, r, mat) => { // a cylinder between two points
+      _a.set(...a); _b.set(...b); const len = _a.distanceTo(_b);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), mat); m.position.copy(_a).add(_b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(_y, _b.clone().sub(_a).normalize()); body.add(m); return m;
+    };
+    const potR = 0.5 + 0.06 * sl; // the cauldron's radius; the kettle / boiler get the same growth
+    const cR = 0.42 + 0.05 * sl, cH = 0.6 + 0.04 * sl; // kettle / boiler radius and height
+    let fire = [0, 0.3, 0], steam = [0, 2, 0], top = 2, hx = 1.2;
+    wheel = null;
+    if (st <= 1) {
+      // the cauldron: a big black iron pot (a squashed sphere with a rolled rim and two ears)
+      const py = st === 0 ? 1.0 : 0.85;
+      add(new THREE.SphereGeometry(potR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M.iron, 0, py, 0).scale.set(1, 0.85, 1);
+      add(new THREE.TorusGeometry(potR * 0.76, 0.045, 5, 14), M.ironLight, 0, py + potR * 0.46, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.05, 5, 4), M.ironLight, sx * potR * 0.82, py + potR * 0.4, 0);
+      add(new THREE.CircleGeometry(potR * 0.74, 12), M.inside, 0, py + potR * 0.455, 0, -Math.PI / 2);
+      steam = [0, py + potR * 0.6, 0]; top = py + potR + 0.3; hx = potR + 0.75;
+      if (st === 0) {
+        // a wooden tripod, a chain, a ring of stones and crossed logs: a campfire
+        for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3 + 0.4; rod([Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05], [0, 2.1, 0], 0.045, M.wood); }
+        rod([0, 2.1, 0], [0, py + potR * 0.5, 0], 0.015, M.metalDark);
+        for (let i = 0; i < 9; i++) { const a = i * Math.PI * 2 / 9; add(new THREE.IcosahedronGeometry(0.13, 0), M.stone, Math.cos(a) * 0.72, 0.08, Math.sin(a) * 0.72); }
+        for (const a of [0, 1.1, 2.2]) { cyl(0.045, 0.045, 0.8, 6, M.log, 0, 0.14, 0).rotation.set(0, a, Math.PI / 2); }
+        fire = [0, 0.15, 0];
+      } else {
+        // a fire pit of stacked stones with an iron ring the pot sits on
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI * 2 / 12; const s = box(0.34, 0.3, 0.22, i % 2 ? M.stone : M.stoneDark, Math.cos(a) * 0.82, 0.15, Math.sin(a) * 0.82); s.rotation.y = -a; }
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI * 2 / 12 + 0.26; const s = box(0.34, 0.2, 0.22, i % 2 ? M.stoneDark : M.stone, Math.cos(a) * 0.82, 0.4, Math.sin(a) * 0.82); s.rotation.y = -a; }
+        for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; rod([Math.cos(a) * 0.65, 0.5, Math.sin(a) * 0.65], [Math.cos(a) * 0.4, py - potR * 0.55, Math.sin(a) * 0.4], 0.04, M.metalDark); }
+        add(new THREE.CircleGeometry(0.75, 12), M.inside, 0, 0.12, 0, -Math.PI / 2);
+        fire = [0, 0.2, 0];
+      }
+    } else {
+      // brick base with a fire opening in front (stages 2..5); the boiler kind changes
+      const bh = st === 2 ? 0.8 : 0.65;
+      box(1.5, 0.12, 1.2, M.stone, 0, 0.06, 0);
+      box(1.3, bh, 1.0, st === 2 ? M.brick : M.brickDark, 0, 0.12 + bh / 2, 0);
+      for (const y of [0.3, 0.55]) box(1.34, 0.04, 1.04, M.brickDark, 0, y, 0);
+      box(1.4, 0.1, 1.1, M.stone, 0, 0.12 + bh + 0.05, 0);
+      const by = 0.12 + bh + 0.1; // where the kettle / boiler stands
+      box(0.62, 0.46, 0.06, M.inside, 0, 0.45, 0.5);
+      box(0.76, 0.1, 0.1, M.stone, 0, 0.74, 0.52);
+      for (const sx of [-1, 1]) box(0.08, 0.5, 0.1, M.stone, sx * 0.36, 0.47, 0.52);
+      fire = [0, 0.3, 0.5];
+      const chim = (x, z, h, mat, rimMat) => { cyl(0.12, 0.12, h, 8, mat, x, by + h / 2, z); cyl(0.17, 0.14, 0.12, 8, rimMat, x, by + h + 0.04, z); return by + h + 0.1; };
+      if (st === 2) {
+        // the kettle: a squat grey metal tank with bands, a lid and a little valve
+        cyl(cR, cR, cH, 10, M.metal, -0.1, by + cH / 2, 0);
+        for (const y of [by + 0.2, by + cH - 0.12]) cyl(cR + 0.02, cR + 0.02, 0.05, 10, M.metalDark, -0.1, y, 0);
+        add(new THREE.SphereGeometry(cR * 0.96, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), M.metal, -0.1, by + cH, 0).scale.y = 0.55;
+        const t = chim(0.48, -0.3, 2.0, M.metalDark, M.metal);
+        const el = cyl(0.07, 0.07, 0.55, 6, M.metalDark, 0.18, by + cH * 0.8, -0.3); el.rotation.z = Math.PI / 2;
+        steam = [0.48, t + 0.1, -0.3]; top = t + 0.4; hx = 1.15;
+      } else {
+        const copper = st === 3, bodyM = copper ? M.copper : M.iron, bandM = copper ? M.copperDark : M.ironLight;
+        const bH = cH + 0.35, bR = cR + 0.05;
+        cyl(bR, bR, bH, 12, bodyM, -0.1, by + bH / 2, 0);
+        add(new THREE.SphereGeometry(bR, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), bodyM, -0.1, by + bH, 0).scale.y = 0.6;
+        for (const y of [by + 0.15, by + bH * 0.5, by + bH - 0.12]) cyl(bR + 0.025, bR + 0.025, 0.06, 12, bandM, -0.1, y, 0);
+        for (let i = 0; i < 10; i++) { const a = i * Math.PI * 2 / 10; add(new THREE.SphereGeometry(0.025, 4, 3), M.gold, -0.1 + Math.cos(a) * (bR + 0.04), by + bH * 0.5 + 0.06, Math.sin(a) * (bR + 0.04)); }
+        const ch = st === 3 ? 1.8 : 2.8;
+        const t = chim(0.5, -0.3, ch + (bH - 0.8), copper ? M.copperDark : M.ironLight, copper ? M.copper : M.iron);
+        const el = cyl(0.07, 0.07, 0.6, 6, bandM, 0.2, by + bH * 0.7, -0.3); el.rotation.z = Math.PI / 2;
+        if (st >= 4) { // the pressure gauge on the front of the boiler
+          cyl(0.13, 0.13, 0.07, 12, M.gold, -0.1, by + bH * 0.62, bR + 0.03).rotation.x = Math.PI / 2;
+          const d = cyl(0.1, 0.1, 0.02, 12, M.dial, -0.1, by + bH * 0.62, bR + 0.07); d.rotation.x = Math.PI / 2;
+          box(0.012, 0.09, 0.01, M.iron, -0.1, by + bH * 0.62 + 0.03, bR + 0.085).rotation.z = -0.6;
+          cyl(0.04, 0.04, 0.16, 6, M.gold, -0.1, by + bH + 0.12, 0); // safety valve
+        }
+        if (st >= 5) { // the turbine: a housing with a wheel, on the side, fed by a pipe from the boiler
+          box(0.5, 0.5, 0.4, M.ironLight, -1.15, by + 0.3, 0.05);
+          const w = new THREE.Group(); w.position.set(-1.15, by + 0.3, 0.27); body.add(w); wheel = w;
+          w.add(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 5, 16), M.gold));
+          w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 8), M.iron).rotateX(Math.PI / 2));
+          for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const bl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.02), M.metal); bl.position.set(-Math.sin(a) * 0.12, Math.cos(a) * 0.12, 0); bl.rotation.z = a + 0.35; w.add(bl); }
+          rod([-0.1 - bR, by + bH * 0.8, 0], [-1.0, by + 0.45, 0.05], 0.045, M.metalDark);
+        }
+        steam = [0.5, t + 0.1, -0.3]; top = t + 0.4; hx = 1.25 + (st >= 5 ? 0 : 0);
+      }
+    }
+    // the hopper: a wooden funnel on a short post beside the pot, piped into it
+    const hz = st <= 1 ? 0.35 : 0.55;
+    if (st >= 5) hx = 1.1; // (the turbine is on the other side)
+    cyl(0.05, 0.06, 0.85, 6, M.woodDark, hx, 0.42, hz);
+    box(0.34, 0.05, 0.05, M.woodDark, hx, 0.38, hz);
+    const fun = add(new THREE.CylinderGeometry(0.25, 0.07, 0.32, 10, 1, true), M.wood, hx, 1.02, hz); fun.material = M.wood.clone(); fun.material.side = THREE.DoubleSide;
+    add(new THREE.TorusGeometry(0.25, 0.03, 4, 12), M.woodDark, hx, 1.18, hz, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.075, 0.075, 0.1, 8), M.metalDark, hx, 0.82, hz);
+    const potEdge = st <= 1 ? potR * 0.8 : st === 2 ? cR * 0.9 : cR + 0.05;
+    rod([hx, 0.8, hz], [Math.max(potEdge, 0.3) - 0.1, st <= 1 ? 1.0 : 0.95, 0], 0.04, M.metalDark);
+    // flames: two cones plus extra tongues with Speed; coals
+    const coals = new THREE.Mesh(new THREE.BoxGeometry(st <= 1 ? 0.7 : 0.5, 0.1, st <= 1 ? 0.7 : 0.12), fireMat); coals.position.set(fire[0], fire[1] - (st <= 1 ? 0.05 : 0.02), fire[2]); body.add(coals);
+    const flames = [[0, 0.42, 0.2], [0.14, 0.3, 0.12], [-0.16, 0.34, 0.12], [0.2, 0.26, 0.1], [-0.05, 0.3, 0.14]].map(([dx, h, r], i) => {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), flameMat); f.position.set(fire[0] + dx * (st <= 1 ? 2 : 1), fire[1] + h / 2, fire[2]); body.add(f);
+      f.userData = { h, base: fire[1], i, on: true }; return f;
+    });
+    return { fire, steam, top, hx, hz, flames, coals };
+  }
+
   // steam pool
   const puffGeo = new THREE.IcosahedronGeometry(0.5, 0);
   const puffs = [];
@@ -51,37 +139,65 @@ export function createEvaporator(scene, heightfield) {
     const m = new THREE.Mesh(puffGeo, mat); m.visible = false; m.renderOrder = 3; g.add(m);
     puffs.push({ m, mat, age: -1, wait: (i / PUFFS) * PUFF_LIFE, ph: i * 2.3 });
   }
+  // pour effect: drops fall into the funnel for a moment
+  const DROPS = 10, drops = [];
+  for (let i = 0; i < DROPS; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), seaMat); d.visible = false; g.add(d); drops.push(d); }
+  let pourT = 1;
+
   placeOnPlanet(g, EVAPORATOR_DIR, heightfield.groundHeight(EVAPORATOR_DIR), Math.PI + EVAPORATOR_SPOT[1]); // front toward the hourglass
   scene.add(g);
   g.updateMatrixWorld(true);
-  let clock = 0, glow = 0;
+  let clock = 0, glow = 0, spin = 0, fireK = 1;
+  function setLevels(levels) {
+    const st = lookStage(levels), sl = levels?.size || 0, pl = levels?.speed || 0;
+    fireK = 0.8 + 0.2 * pl;
+    if (st === stage && sl === sizeLv && pl === speedLv) return;
+    stage = st; sizeLv = sl; speedLv = pl;
+    fx = build(st, sl, pl);
+    fx.flames.forEach((f, i) => { f.userData.on = i < Math.min(5, 2 + Math.floor(pl / 2)); });
+    g.updateMatrixWorld(true);
+  }
+  setLevels({ size: 0, speed: 0, money: 0 });
   return {
-    /** World position just above the chimney and tank (for the floating tank level). */
-    labelAnchor(out) { return g.localToWorld(out.set(0, 2.6, 0)); },
+    /** World position above the hopper and pot (for the floating tank level). */
+    labelAnchor(out) { return g.localToWorld(out.set(fx.hx * 0.5, fx.top + 0.5, fx.hz * 0.5)); },
+    /** Unit direction (from the planet's centre) of the hopper's funnel: where F works. */
+    hopperDir(out) { return g.localToWorld(out.set(fx.hx, 1, fx.hz)).normalize(); },
+    /** The three furnace ladders you own ({ size, speed, money }): the look changes with them. */
+    setLevels,
+    /** A short splash of water into the funnel (when you pour). */
+    splash() { pourT = 0; },
     /** boiling: the tank has water in it. dt in seconds. */
     update(dt, boiling) {
       clock += dt;
       glow += ((boiling ? 1 : 0) - glow) * Math.min(1, dt * 3);
       const flick = boiling ? 0.5 + 0.5 * Math.sin(clock * 17) * Math.sin(clock * 6.3 + 1) : 0;
       fireMat.color.copy(COAL).lerp(HOT, glow * (0.75 + 0.25 * flick));
-      flame.visible = flame2.visible = glow > 0.05;
-      if (flame.visible) {
-        flameMat.opacity = 0.55 + 0.4 * glow;
-        flame.scale.set(0.9 + 0.2 * flick, glow * (0.8 + 0.5 * flick), 1);
-        flame2.scale.set(1, glow * (0.7 + 0.6 * (1 - flick)), 1);
-        flame.position.y = 0.3 + 0.21 * flame.scale.y; flame2.position.y = 0.3 + 0.15 * flame2.scale.y;
+      flameMat.opacity = 0.55 + 0.4 * glow;
+      for (const f of fx.flames) {
+        const on = glow > 0.05 && f.userData.on;
+        f.visible = on;
+        if (on) { const k = glow * (0.7 + 0.6 * (f.userData.i % 2 ? 1 - flick : flick)) * fireK; f.scale.set(0.8 + 0.2 * fireK, k, 0.8 + 0.2 * fireK); f.position.y = f.userData.base + f.userData.h * 0.5 * k; }
+      }
+      spin += ((boiling ? 7 : 0) - spin) * Math.min(1, dt * 1.5);
+      if (wheel) wheel.rotation.z -= spin * dt;
+      if (pourT < 1) pourT = Math.min(1, pourT + dt / 0.7);
+      for (let i = 0; i < DROPS; i++) {
+        const d = drops[i], k = Math.max(0, Math.min(1, (pourT * 1.4 - i * 0.05)));
+        d.visible = pourT < 1 && k > 0 && k < 1;
+        if (d.visible) d.position.set(fx.hx + 0.5 * (1 - k) + Math.sin(i * 2) * 0.04, 1.2 + 0.5 * (1 - k) * (1 - k) - 0.35 * k, fx.hz + Math.cos(i * 3) * 0.06);
       }
       for (const p of puffs) {
         if (p.age < 0) {
-          if (!boiling) { continue; }
+          if (!boiling) continue;
           p.wait -= dt;
           if (p.wait > 0) continue;
           p.age = 0; p.wait = 0; p.m.visible = true;
         }
         p.age += dt;
         if (p.age >= PUFF_LIFE) { p.age = -1; p.m.visible = false; continue; }
-        const k = p.age / PUFF_LIFE;
-        p.m.position.set(CH.x + Math.sin(p.ph + k * 3) * 0.12 + k * 0.5, 3.15 + k * 2.2, CH.z + Math.cos(p.ph) * 0.1);
+        const k = p.age / PUFF_LIFE, [sx, sy, sz] = fx.steam;
+        p.m.position.set(sx + Math.sin(p.ph + k * 3) * 0.12 + k * 0.5, sy + 0.1 + k * 2.2, sz + Math.cos(p.ph) * 0.1);
         p.m.scale.setScalar(0.22 + k * 0.75);
         p.mat.opacity = 0.8 * Math.sin(Math.min(1, k * 4) * Math.PI / 2) * (1 - k);
         p.m.rotation.y = p.ph + k;

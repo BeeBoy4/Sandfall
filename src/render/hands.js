@@ -35,6 +35,10 @@ const PUMP_RED = new THREE.MeshLambertMaterial({ color: '#d93a2f', flatShading: 
 const PUMP_BLACK = new THREE.MeshLambertMaterial({ color: '#25282b', flatShading: true });
 const PUMP_SILVER = new THREE.MeshLambertMaterial({ color: '#c9d1d6', flatShading: true });
 const PAIL = new THREE.MeshLambertMaterial({ color: '#3f9b6a', flatShading: true, side: THREE.DoubleSide });
+const TIN = new THREE.MeshLambertMaterial({ color: '#c3cbd1', emissive: '#4a5258', flatShading: true, side: THREE.DoubleSide });
+const TIN_DARK = new THREE.MeshLambertMaterial({ color: '#8d98a0', emissive: '#2c3338', flatShading: true });
+const WIRE = new THREE.MeshLambertMaterial({ color: '#4a5258', flatShading: true });
+const SACK_DRY = new THREE.Color('#d6c99f'), SACK_WET = new THREE.Color('#9fb3a2');
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -245,20 +249,32 @@ function buildTool(kind) {
   return { group: g, spot, r, pitch, yaw, roll, kind };
 }
 
-/** The hand pump's nozzle: a chunky red plastic grip with a black ring and a short silver end (the hose leaves from
- *  `tip`, 17 cm in front of the fist). Built with the grip at the origin, pointing forward (-z). */
-function buildPumpNozzle() {
-  const g = new THREE.Group(), tip = new THREE.Object3D();
+/** The scoop pail: a small tin pail with a wire handle, held by the wire in the fist (grip at the origin, the pail hanging below, like the
+ *  sandbag). setFill(0..1) shows the seawater level inside (grey-green). */
+function buildPail() {
+  const g = new THREE.Group();
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.022, 0.025, 0.15, 10), PUMP_RED, 0, 0, -0.02, Math.PI / 2); // the grip
-  add(new THREE.SphereGeometry(0.025, 8, 6), PUMP_RED, 0, 0, 0.055).scale.z = 0.7; // rounded back
-  for (const z of [0.02, -0.005]) add(new THREE.TorusGeometry(0.0235, 0.0035, 4, 12), PUMP_BLACK, 0, 0, z); // grip ridges
-  add(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), PUMP_BLACK, 0, 0, -0.1, Math.PI / 2); // the black ring
-  add(new THREE.CylinderGeometry(0.0165, 0.019, 0.055, 10), PUMP_SILVER, 0, 0, -0.135, Math.PI / 2); // the short silver end
-  add(new THREE.CylinderGeometry(0.0215, 0.0175, 0.012, 10), PUMP_SILVER, 0, 0, -0.169, Math.PI / 2); // flared lip
-  tip.position.set(0, 0, -0.178); g.add(tip);
-  g.scale.setScalar(0.72); // g.scale also shrinks the tip's world position, which is what the hose uses
-  return { group: g, tip };
+  add(new THREE.CylinderGeometry(0.05, 0.041, 0.085, 12, 1, true), TIN, 0, -0.085, 0); // the tapered tin body
+  add(new THREE.CylinderGeometry(0.041, 0.041, 0.004, 12), TIN_DARK, 0, -0.1275, 0); // the bottom
+  add(new THREE.TorusGeometry(0.05, 0.0035, 4, 14), TIN_DARK, 0, -0.0425, 0, Math.PI / 2); // rolled rim
+  add(new THREE.TorusGeometry(0.0425, 0.0025, 4, 12), TIN_DARK, 0, -0.1, 0, Math.PI / 2); // a rib
+  for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.0055, 5, 4), WIRE, sx * 0.05, -0.0425, 0); // the lugs
+  add(new THREE.TorusGeometry(0.05, 0.0025, 4, 14, Math.PI), WIRE, 0, -0.0425, 0); // the wire handle, an arch over the rim (apex at the fist)
+  const water = add(new THREE.CircleGeometry(0.046, 12), SEAWATER, 0, -0.09, 0, -Math.PI / 2);
+  g.scale.setScalar(0.8);
+  return { group: g, setFill(f) { water.visible = f > 0; water.position.y = -0.122 + 0.07 * f; const k = 0.88 + 0.12 * f; water.scale.set(k, k, 1); } };
+}
+
+/** The pump's water sack when you carry the pump: just the canvas sack in the fist, hanging from its tied neck (grip at the origin).
+ *  setFill(0..1): limp and flat when empty, round and heavy (and tinted with the water) when full. */
+function buildWaterSack() {
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: SACK_DRY.clone(), flatShading: true });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), mat);
+  g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.02, 0.035, 8), mat); neck.position.y = -0.012; g.add(neck);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 4, 8), ROPE); tie.position.y = -0.002; tie.rotation.x = Math.PI / 2; g.add(tie);
+  g.scale.setScalar(0.9);
+  return { group: g, setFill(f) { const k = 0.6 + 0.4 * f; body.scale.set(k * 1.05, 0.5 + 0.5 * f, k * 0.9); body.position.y = -0.03 - 0.058 * (0.5 + 0.5 * f); mat.color.copy(SACK_DRY).lerp(SACK_WET, f * 0.9); } };
 }
 
 export function createHands() {
@@ -343,10 +359,12 @@ export function createHands() {
     toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
   }
 
-  const nozzle = buildPumpNozzle(); nozzle.group.visible = false; scene.add(nozzle.group); // slot 4 once the wall stands and you own the pump
-  let pumping = false;
+  const pail = buildPail(); pail.group.visible = false; scene.add(pail.group); // slot 4 once the wall stands (and the pump is on the wall)
+  const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 4 while you carry the hand pump
+  let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   let shown = 'hands', want = 'hands';
+  let pairActive = false, pairPending = false; // the two cupped hands are showing
   let swimming = false, swimK = 0; // 0..1: hands lowered out of view while swimming
   let switchT = 1; // 0..1: drop down then up
   let throwT = 1; // 0..1 animation progress
@@ -397,17 +415,8 @@ export function createHands() {
     /** True once the hands are completely out of view (the caller can skip drawing them). */
     isHidden() { return swimK >= 0.995; },
     throwFlick() { throwT = 0; },
-    /** Holding the click with the pump aimed at water: the nozzle trembles. */
-    setPumping(on) { pumping = on; },
-    /** Where the nozzle's end is and which way it points, in the hands' camera space (the same as screen space).
-     *  False while the pump isn't in your hand (or is still being raised). */
-    pumpTip(outPos, outDir) {
-      if (!nozzle.group.visible) return false;
-      nozzle.group.updateMatrixWorld(true);
-      nozzle.tip.getWorldPosition(outPos);
-      outDir.set(0, 0, -1).applyQuaternion(nozzle.group.quaternion);
-      return true;
-    },
+    /** Working the placed pump's handle (hold click next to it): the fist goes up and down with the handle (lever -1 top .. 1 bottom). */
+    setPumpStroke(on, lever = 0) { stroke.on = on; stroke.lever = lever; },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
     setDrinking(on) { drinking = on; },
     /** One slurp: a small extra tip of the mug. */
@@ -415,10 +424,10 @@ export function createHands() {
     drinkSip() { slurpT = 0; },
     /** E at the hourglass: reach down with open fingers, pinch, lift. */
     scoopSand() { scoopT = 0; },
-    /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
+    /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, mugSalt = false, wallPlaced = false }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -436,11 +445,20 @@ export function createHands() {
       const bobAmp = moving ? (sprint ? 0.014 : 0.009) : 0.003;
 
       // "Both hands": two palms-up hands cupped together like a bowl (the one-hand look keeps the pinch)
-      const pairHands = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands';
+      // (designer) the cupped pair only while you carry sand (also during the scoop that picks it up and the throw that lets go of it);
+      // empty-handed you have the normal single right hand. The change dips the hands out of view and back, like a slot switch.
+      const wantPair = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands' && (carried > 0 || scoopT < 1 || throwT < 1);
+      if (shown !== 'hands') { pairActive = false; pairPending = false; }
+      else if (wantPair === pairActive) pairPending = false;
+      else {
+        if (!pairPending) { pairPending = true; if (switchT >= 1) switchT = 0; }
+        if (switchT >= 0.5) { pairActive = wantPair; pairPending = false; }
+      }
+      const pairHands = pairActive && shown === 'hands';
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
-      else if (shown === 'tool' || shown === 'pump' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
+      else if (shown === 'tool' || shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
       else if (shown === 'wall') target = POSES.relaxed; // the wall stands in the water: empty hand
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
@@ -522,11 +540,19 @@ export function createHands() {
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y -= 0.05 * k; z -= 0.06 * k; }
       }
+      let pailPitch = 0.7;
       if (shown === 'pump') {
-        // the nozzle held like the tool, trembling a little while it sucks
+        // carrying the hand pump: the water sack hangs from the fist; a click-place gives it a little push
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
-        if (pumping) { y += Math.sin(bobT * 5.5 + 1) * 0.0025; z += Math.sin(bobT * 7.1) * 0.003; }
-        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; }
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y -= 0.04 * k; z -= 0.05 * k; }
+      }
+      if (shown === 'pail') {
+        // the pail hangs from the fist by its wire; scooping dips it down and forward and tips it in, pouring tips it over,
+        // working the pump handle moves the whole fist up and down with the handle
+        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.08 * k; z -= 0.06 * k; x -= 0.03 * k; pailPitch += 0.55 * k; }
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; pailPitch += 1.0 * k; }
+        if (stroke.on) { const t = (stroke.lever + 1) / 2; y += 0.06 - 0.1 * t; z -= 0.03 + 0.03 * t; pailPitch += 0.25 * t; }
       }
       rig.position.set(x, y, z);
       rig.scale.setScalar(pairHands ? PAIR_SCALE : 1);
@@ -573,12 +599,14 @@ export function createHands() {
           }
         }
       }
-      nozzle.group.visible = shown === 'pump' && switchT >= 0.5;
-      if (nozzle.group.visible) {
+      pail.group.visible = shown === 'pail';
+      sackHeld.group.visible = shown === 'pump';
+      if (pail.group.visible || sackHeld.group.visible) {
         rig.updateMatrixWorld(true);
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
-        nozzle.group.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
-        nozzle.group.rotation.set(0.22 + (pumping ? Math.sin(bobT * 6) * 0.01 : 0), 0.3, 0, 'YXZ');
+        _tipA.add(_tipB).multiplyScalar(0.5);
+        if (pail.group.visible) { pail.group.position.copy(_tipA); pail.group.rotation.set(pailPitch, 0.2, 0, 'YXZ'); pail.setFill(Math.min(1, pailSips / pailMax)); }
+        else { sackHeld.group.position.copy(_tipA); sackHeld.group.rotation.set(0.2 + Math.sin(bobT * 0.7) * 0.04, 0.3, 0, 'YXZ'); sackHeld.setFill(Math.min(1, sackSips / sackMax)); }
       }
       sandbag.visible = shown === 'wall' && !wallPlaced;
       if (sandbag.visible) {
@@ -602,7 +630,7 @@ export function createHands() {
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
         mug.position.copy(grip).sub(_v.copy(cup.offset).applyQuaternion(mug.quaternion));
-        cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)), mugSalt);
+        cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)));
       }
 
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)

@@ -232,7 +232,7 @@ cost sand instead.) The first slice (sand tools after the toy shovel, and the ha
 Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too.
 
 ### 7.14 Workbench and skill tree (part 5, designer request)
-A workbench stands on the home island, 15 m from the hourglass, a little left of where you wake up. Walk up:
+A workbench stands in the work yard on the home island (see Station layout below), a short walk ahead and to the left of where you wake up. Walk up:
 F puts the sand in your hand into the bench (the "bank"), E opens the skill tree.
 While you're close enough to use it, a small counter floats above the table showing how much sand is in it.
 The only on-screen text prompts in the game are these key prompts (E / F at the workbench, E at the hourglass
@@ -247,7 +247,14 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12), then wheelbarrow, cannon, truck, big machine. From the spoon on,
   the tool sits in hotbar slot 3 and is drawn in your hand with its own scoop and throw swing. A tool always holds at
   least one full load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
-- **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45)
+- **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45). Each level has a `bootsLook` ('bare' | 'sandals' | 'rubber' | 'waders'), drawn on your legs (`render/legs.js`):
+  bare feet with toes, sandals (brown straps and sole), yellow rubber boots to mid-shin, tall dark-green waders up to the hip. When you look down
+  past about 35-40 degrees you see khaki shorts, knees, shins and feet standing on the ground; they swing as you walk (faster when you run),
+  and are hidden while swimming or passed out.
+- **Station layout (work yard):** the workbench, shop stall and evaporator stand together in a triangle about 6.6 m a side, left of the straight
+  way out from the spawn spot: workbench [18.55 m, 0.245 rad], shop [21.15, 0.5547], evaporator [24.95, 0.3181] (metres from the pole, compass angle),
+  7 to 15 m from where you wake up. Use circles (2.6 / 3.2 / 2.8 m) never overlap, and each is 4 m or more from palms, pond and pillars.
+  The workbench skill tree shows only what the bench sells (a finished branch shows a tick and "Fully upgraded"); shop steps are not mentioned there.
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40)
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
 mirrored left hand that carries, scoops and throws with the right; the sand sack sits over the left shoulder and
@@ -276,37 +283,48 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   A full enclosure is sea you cannot enter. Drained, every cell whose ground is above the level is dry and walkable
   (the seabed itself, below sea level). Sand thrown in works as normal. Picking the wall up puts the sea back (you
   end up swimming if you stood on it or inside).
-- **Scooping:** mug out, looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon): E scoops
-  `mugSips` units (as much as the mug takes and the wall has left) and fills the mug with **seawater** (`surv.mugSalt`).
-  Hint `E — scoop seawater` while it applies. Seawater cannot be drunk (hold-click does nothing); the pond (E) replaces
-  anything in the mug with fresh water; scooping into a mug that holds fresh water is refused (the hotbar shakes) unless it
-  is empty; scooping into a salty, part-full mug tops it up. In the mug and on the hotbar dots seawater is grey-green
-  instead of blue. Slice B pours `surv.mugSips` of it into the evaporator with F.
+- **Scooping (the pail):** the wall comes with a **scoop pail** (free, no purchase). Slot 4, once the wall stands, holds the pail
+  (unless you carry the hand pump, §7.18). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
+  E scoops `SCOOP_SIPS` = 4 sips of **seawater** (as much as the wall has left) into the pail (capacity 4; `game/pail.js`). F at the
+  evaporator (or its hopper) pours the pail in (§7.17). Hints `E — scoop seawater`, `F — pour seawater in`. The drinking **mug is fresh
+  water only**: the pond fills it, hold-click drinks it; it never takes seawater (`surv.mugSalt` is gone; an old save with a salty
+  mug loads with an empty mug). The pail is a hotbar icon with four dots (grey-green when full); in the hand it is a tin pail
+  with a wire handle and grey-green water, with dip and pour animations.
+- **Slot 4 resolves by state** (`game/inventory.js`, `held(inv)`): wall not placed -> `wall`; wall placed and pump owned and not
+  standing in the world -> `pump`; otherwise `pail`.
 - **Drawing:** the ocean sphere's shader discards fragments inside the octagon while any water has been taken out, a small
-  octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam.
+  octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam. The ocean sphere is a
+  faceted mesh (160 x 120 segments) whose triangles sag up to about 19 cm below sea level, so the disc's vertices are laid on the
+  real mesh (`render/ocean.js`, `oceanPoint`, written the way three.js builds the sphere, checked against a brute-force ray test)
+  and moved down along the wall's up axis by `visualLevel(w)` (0 while full, otherwise at least 1.5 cm down), so the very first scoop
+  already shows the level drop (the first-scoop bug: the sheet used to sit flush with the sagging ocean).
 - **Next to the island:** the island works as part of the wall. A bag column is not drawn when the terrain without the wall
   is at or above sea level (>= 0.05 m) at its centre and both ends (`columnOnLand`); shoreline columns stay so no gap shows
   where water meets land. Decided when the wall is placed or loaded. The walk band only raises ground that is below sea
   level, so on land the ground is unchanged and the wall top starts where the bags start.
-- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`.
-- **Saving:** the placed wall (centre direction, rotation, water left, floor) and the mug's `mugSalt`; old saves load with no wall.
+- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`. Only when **all the water is out**
+  (`pickupBlock(w, pump)` is null); with water inside, or while a hand pump stands on the wall, the click is refused with the hotbar
+  shake and no text (`'water'` / `'pump'`).
+- **Saving:** the placed wall (centre direction, rotation, water left, floor) and the pail (`pail: {sips}`); old saves load with no wall
+  and an empty pail.
 - **Admin (F3):** shows the water left in the wall and its current level.
 
 ### 7.17 Evaporator and money (money loop, slice B)
 Second half of the loop for now: carry the seawater to the evaporator and turn it into coins. The shop that spends the
 coins is the next slice; nothing spends them yet. No tutorial text: only a key prompt and small counters.
-- **Where:** `EVAPORATOR_SPOT` = 13 m from the pole at compass 4.35 rad (west of the hourglass; clear of the pond, palms,
-  pillars, the workbench and the spawn spot). Solid (circle obstacle, radius 0.95 m), like the workbench. Its front faces the hourglass.
+- **Where:** `EVAPORATOR_SPOT` = 24.95 m from the pole at compass 0.3181 rad (in the work yard, see §7.14; clear of the pond, palms,
+  pillars, the workbench and the shop). Solid (circle obstacle, radius 0.95 m), like the workbench. Its front faces the hourglass.
 - **Model** (`render/evaporator.js`): a brick furnace (1.3 × 0.8 × 1.0 m) with a stone top, a fire opening at the front,
   a grey metal boiling tank on top (with a lid and a side valve) and a chimney pipe rising behind it. While boiling the coals glow
   orange and a flame flickers; steam is a pool of 8 low-poly white puffs that rise from the chimney, grow and fade over 3.2 s.
   When the tank is empty the fire dies down and the steam stops (puffs finish their rise). Nothing is allocated per frame.
-- **Pouring:** F within `EVAP_RANGE` = 2.8 m of the evaporator with the mug out holding **seawater** pours **all** of it in:
-  `tank += mugSips`, the mug is empty (`mugSips` 0, `mugSalt` false), the hands play the throw flick. Only what fits goes in
-  (tank `EVAP_TANK` = 30 sips); the rest stays in the mug. Fresh water, an empty mug or a full tank: nothing, the hotbar shakes.
+- **Pouring:** F within `EVAP_RANGE` = 2.8 m of the evaporator, or `HOPPER_RANGE` = 2.2 m of its hopper (a funnel on a post beside
+  the pot; the splash shows there), with the pail (or the carried pump's sack) out pours **all** of it in, the hands play the throw
+  flick. Only what fits goes in (tank size from the furnace ladder, base `EVAP_TANK` = 30 sips); the rest stays in the pail.
+  An empty pail or a full tank: nothing, the hotbar shakes.
 - **Boiling:** `EVAP_RATE` = 0.5 sips/s, `MONEY_PER_SIP` = 1 coin, so a full 30-sip tank takes 60 s and pays 30 coins. It boils
   while you are at the workbench, in the menus, and **while the game is closed** (on load, the time since the save, capped at
-  `EVAP_OFFLINE_MAX` = 12 h, is boiled). Pure rules in `game/evaporator.js`: `newEvaporator()`, `pour(evap, surv)`,
+  `EVAP_OFFLINE_MAX` = 12 h, is boiled). Pure rules in `game/evaporator.js`: `newEvaporator()`, `pourAmount(evap, amount)`, `evapStats`, `lookStage`,
   `tickEvaporator(evap, dt)` (returns whole coins; fractions are kept in `coinFrac`), `catchUp`.
 - **Money:** a top-level save value `money` (whole coins). The HUD shows a gold coin and the number at the top right once you
   have any money or have used the evaporator; a "+n" floats under it and the counter bounces when coins come in.
@@ -314,14 +332,19 @@ coins is the next slice; nothing spends them yet. No tutorial text: only a key p
 - **Floating label:** near the evaporator (within `EVAP_RANGE`, hidden in menus) a water-drop icon with "12 / 30" floats above
   it. It shares the generic `createFloatLabel` with the workbench's sand counter.
 - **Key prompt:** `F — pour seawater in`, only with the mug out holding seawater, near the evaporator, with room in the tank.
-- **Saving:** `money`, and `evap` = `{tank, coinFrac, used, at}`; old saves load with 0 money and an empty tank.
+- **Furnace ladders (shop, §7.18):** three ladders of 5 steps, `FURNACE` in `config.js`: pot size (tank 30, 45, 60, 90, 120, 160 sips), fire
+  speed (0.5, 0.8, 1.2, 1.8, 2.6, 3.5 sips/s) and coins per sip (1, 1.5, 2, 3, 4, 6; fractions kept in `coinFrac`). `evap.levels`
+  mirrors `upgrades.shop.furnace`. The look follows `lookStage` = floor(average of the three levels), 0 (cauldron on a campfire)
+  to 5 (a steam plant with a pressure gauge and a turbine wheel); flames scale with fire speed.
+- **Saving:** `money`, and `evap` = `{tank, coinFrac, used, at}` (the tank is capped by the owned pot size on load); old saves load with
+  0 money and an empty tank.
 - **Admin (F3):** shows the tank level and the money.
 
 ### 7.18 Shop and hand pump (money loop, slice C)
 Spend the coins: a market stall on the island sells the next sand tools and the first pump. No tutorial text: key prompts at
 things, the shop cards, and small counters only.
-- **Stall:** `SHOP_SPOT` = 14 m from the pole at compass 3.15 rad (south of the hourglass; at least 8 m from palms, pond,
-  pillars, spawn, workbench and evaporator). Solid (circle obstacle, radius 1.5 m). `render/shop.js`: wooden counter, four posts,
+- **Stall:** `SHOP_SPOT` = 21.15 m from the pole at compass 0.5547 rad (in the work yard, see §7.14; 4 m or more from palms, pond,
+  pillars, the workbench and the evaporator). Solid (circle obstacle, radius 1.5 m). `render/shop.js`: wooden counter, four posts,
   a striped red and cream cloth awning with a valance, goods on the counter (a small shovel, a sack of sand, a bucket) and a
   gold coin sign that sways on two cords. Its front faces the hourglass. About 45 meshes, nothing allocated per frame.
 - **Opening it:** E within `SHOP_RANGE` = 3.2 m of the stall; the key prompt is `E — open the shop`. The screen (`ui/shop.js`) looks
@@ -337,26 +360,25 @@ things, the shop cards, and small counters only.
   (so the hands, hotbar and carry counter follow). The workbench column shows them as dashed "in the shop" nodes, filled once bought.
   The workbench's own `levels.tool` still ends at the toy shovel (old saves keep loading; the old refund of a bench-bought
   shovel/sack/bucket is unchanged).
-- **Hand pump** (pump ladder step 1; the mug is step 0): needs the sandbag wall (`levels.wall >= 1`), `upgrades.shop.pump` 0 or 1.
-  - **Slot 4 is shared:** until the wall is placed it holds the wall (as before). Once the wall stands, slot 4 holds the pump
-    (if owned; if not owned it keeps the dimmed "placed" look). E near the wall with slot 4 out still picks the wall up either way
-    (then slot 4 is the bag again). The hotbar slot shows a nozzle-and-coiled-hose icon with a fill bar for the tank.
-    `game/inventory.js`: `held(inv)` returns `'pump'` for slot 4 when `inv.pump && inv.wallPlaced`.
-  - **Pumping** (`game/pump.js`): aim at the water inside **your** wall within `PUMP_REACH` = 5 m (`pumpAim`, the same idea as the
-    mug's scoop ray but it returns the surface point) and hold the click: `PUMP_RATE` = 2.5 sips/s move from the enclosure to the
-    pump's own tank (`PUMP_TANK` = 20 sips, saved as top-level `pump.tank`), until the tank is full or the enclosure is empty.
-    Not aimed at valid water: the hose hangs and the click does nothing (no text).
-  - **Emptying:** F near the evaporator (`EVAP_RANGE`) with the pump out pours the tank in (only what fits; the rest stays in the
-    pump) through the shared `pourAmount(evap, amount)`; the mug path is unchanged. Prompt: `F — empty the pump`.
-  - **Look** (`render/hands.js` nozzle + `render/pumpView.js` hose): in the right hand a chunky red plastic nozzle grip with
-    black ridges and a black ring and a short silver end. From its tip a translucent grey-white hose (28 segments × 8 sides, one
-    CatmullRom curve rewritten in place every frame, no allocation) with red cuffs every 0.38 m runs down and forward to a metal
-    intake pipe with a red collar standing on the water where you aim (or hanging in front of you, swaying, when nothing is aimed). The
-    hose is drawn in the world scene; its start is the nozzle tip projected from the hands' camera (the fields of view differ, so the
-    position is scaled to land on the same screen spot). While pumping: bright blue blobs run up the hose (a scrolling texture on a thinner
-    inner tube), the hose wobbles, white specks swirl in toward the intake with a few hopping droplets and two ripple rings.
-- **Saving:** `upgrades.shop` ({tool, pump}) and `pump` ({tank}); older saves load with nothing bought and an empty pump.
-- **Not yet:** treasure and the shelf, more pumps (foot, motor, double, giant), wall and evaporator upgrades, the suit.
+- **Furnace column:** three ladders (Pot size / Fire speed / Coin rate), each with a "Start" base card and 5 steps. Every step costs
+  coins **and** sand (the sand banked at the workbench, `upgrades.bank`), `FURNACE.prices` = [60, 10], [150, 25], [350, 50],
+  [800, 90], [1800, 150] (coins, sand), needs the step before it on its own ladder; the header purse shows coins and banked sand.
+  `upgrades.shop.furnace` = `{size, speed, money}` (0..5); an old numeric `furnace` is ignored.
+- **Hand pump** (a real placed device; needs the sandbag wall, `upgrades.shop.pump` 0 or 1):
+  - **Slot 4:** wall not placed -> wall; wall placed -> the pump if you own it and it is not standing, else the pail.
+  - **Placing:** with the pump out a ghost shows on the wall top at the point of the outline nearest to where you look (within
+    `PUMP_PLACE_REACH` = 5 m of you; `pumpSpot`, green = valid); click places it (too far: the hotbar shakes). State
+    `pump = {sack, placed: {x, y, n} | null}`, with (x, y) in the wall's local metres and n the outline's outward-normal angle.
+  - **Model** (`render/pumpStation.js`): a cast-iron pump with a red lever handle with a wood grip, a spout, and a canvas water sack
+    under the spout that bulges and tints as it fills. A hose curves from it down to the middle of the enclosure and dips in at the
+    inner water level (rebuilt when the level moves by more than 3 mm).
+  - **Pumping:** hold click within `PUMP_RANGE` = 2 m of the placed pump with slot 4 (the pail) out: the handle moves up and down,
+    water gushes into the sack and the level drops by `PUMP_RATE` = 2.5 sips/s, until the sack holds `PUMP_TANK` = 20 sips or the
+    enclosure is empty. Hint `Hold click - pump · E - pick up the pump`.
+  - **Picking up:** E near the pump takes it with its sack (the pump can be placed again). Carried, the sack shows in your fist, the
+    hotbar slot shows a bar for the sack. F at the evaporator or hopper dumps the sack (`F - empty the sack`).
+  - `render/pumpView.js` and the nozzle in the hands are gone.
+- **Not yet:** treasure and the shelf, more pumps (foot, motor, double, giant), wall upgrades, the suit.
 
 ## 8. Build stages (each playable)
 

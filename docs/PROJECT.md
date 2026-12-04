@@ -15,7 +15,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **The planet:**
   - A round planet, 1 km radius. The horizon curves, and you can walk all the way round.
   - Grid of 6 × 1280² cells, about 1.2 m each. The terrain is drawn in chunks, with things behind you or past the horizon skipped.
-  - The home island has the hourglass, a fresh-water pond, palm trees and a workbench.
+  - The home island has the hourglass, a fresh-water pond, palm trees and a small work yard (workbench, evaporator and shop stall side by side, just ahead of where you wake up).
 - **Sand loop:**
   - The hourglass drips into a pile: 2 sand per 15 s at the start.
   - E scoops sand (when you're near the pile). Click throws it up to 3.5 m ahead, and a ring shows where it lands.
@@ -35,27 +35,27 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A red health bar (heart icon) appears above the water bar when hurt; deep water drains it (a full bar lasts 10 s) and it refills fast on land. Red vignette when low, blue-green tint while swimming.
   - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand. Thirst keeps draining while you swim.
 - **Hands and hotbar:**
-  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the hand pump if you own one).
+  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the scoop pail, or the hand pump while you carry one). The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
   - Animations for scooping, throwing, drinking and filling the mug.
   - The hotbar uses drawn icons, plus a carry counter ("5 / 8").
 - **Workbench (skill tree):**
   - F puts the sand you're holding into the bench; E opens the upgrade screen.
-  - Upgrades are paid with that sand for now. Every upgrade shows on your character.
+  - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
   - See §4 for the ladders.
 - **The wall (money loop, slice A):**
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
-  - With the mug, E at the water inside scoops **seawater** (grey-green; you can't drink it). The water inside drops as you scoop (40 sips), and when it's empty you can walk down onto the dry seabed.
+  - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out (and no pump stands on it).
 - **The evaporator and money (money loop, slice B):**
-  - A brick evaporator with a boiling tank and a chimney stands on the home island, 13 m from the hourglass. It is solid.
-  - F near it with the mug out holding seawater pours it all in (tank holds 30 sips; only what fits goes in).
-  - The tank boils 0.5 sips/s and each sip pays 1 coin. Steam puffs from the chimney and the fire glows while it boils; it keeps boiling in the menus and while the game is closed (up to 12 h).
+  - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.
+  - F near it (or its funnel-shaped hopper) with the pail out pours it all in (only what fits goes in).
+  - At the start the tank holds 30 sips, boils 0.5 sips/s and each sip pays 1 coin; the shop's furnace ladders improve all three (and change how it looks). Steam puffs from the chimney and the fire glows while it boils; it keeps boiling in the menus and while the game is closed (up to 12 h).
   - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near.
 - **The shop and the hand pump (money loop, slice C):**
-  - A market stall with a striped awning stands on the home island, 14 m from the hourglass. It is solid. E near it opens the shop (E / Esc closes).
+  - A market stall with a striped awning stands in the work yard on the home island (21 m from the hourglass). It is solid. E near it opens the shop (E / Esc closes).
   - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the Hand pump (50, needs the wall).
-  - The hand pump shares slot 4 with the wall: once the wall stands, slot 4 is the pump. Hold click aimed at the water inside your wall (within 5 m) and it sucks 2.5 sips/s into its own 20-sip tank, shown as a bar on the hotbar; F at the evaporator empties it in.
-  - You see a red nozzle in your hand with a translucent ringed hose running to a metal intake on the water; blue water runs up the hose while pumping.
+  - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
+  - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (pail slot out) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -101,19 +101,22 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|---|
 | Hourglass crack | 8 → 15 → 27 → 45 → 72 → 120 sand/min (the hole and stream grow) | 4, 12, 30, 70, 150 |
 | Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20, 8) → Bucket (24, 12) | 3, 6, 12, 25 sand; then 40, 90, 180 coins |
-| Boots | wade 0.6 → 1.2 → 2 → 3 m out | 5, 18, 45 |
+| Boots | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
-| Pump | mug (step 0) → hand pump (2.5 sips/s, tank 20, needs the wall); foot, motor, double and giant pumps come later | 50 coins (shop) |
+| Pump | scoop pail (free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall); foot, motor, double and giant pumps come later | 50 coins (shop) |
+| Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
+| Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
+| Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
 | Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips); stone, metal and giant come with the money shop | 20 |
 
 ## 5. Controls
 | Key | Action |
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (swim if you land in deep water), look |
-| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (hand pump once the wall stands) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (mug out) · pick up the wall (wall or pump out, near it) |
-| F | put the sand you hold into the workbench · pour the seawater in your mug into the evaporator · empty the hand pump into it |
-| Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · hold to pump (pump out, aimed at the water inside the wall) |
+| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail, or the hand pump while you carry it) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty (wall or pail out, near it) |
+| F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
+| Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view |
 | Esc | pause · continue with a click anywhere, Enter or Space |
 
@@ -122,7 +125,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (185 tests)
+  - `npx vitest run` (197 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -144,12 +147,13 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `main.js` | Wires everything together: world, rendering, player, UI, save, the frame loop |
 | `config.js` | Tuning numbers (planet size, grid, speeds, thirst, sand rates…) |
 | `game/sand.js` | Pile growth, scooping, where a throw lands, throwing |
-| `game/survival.js` | Water bar, shade/grass/sand drain, health (swim damage, regen), slurp, pond (and `mugSalt`: seawater in the mug can't be drunk), pass out and respawn |
+| `game/survival.js` | Water bar, shade/grass/sand drain, health (swim damage, regen), slurp, pond , pass out and respawn |
 | `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
-| `game/evaporator.js` | The evaporator's rules: pouring (mug or any amount), boiling into coins, catch-up for time away, save data |
+| `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
+| `game/pail.js` | The scoop pail: scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money |
-| `game/pump.js` | The hand pump's rules: aiming at the inner water, pumping into its tank, pouring into the evaporator, save data |
+| `game/pump.js` | The placed hand pump's rules: placement spot, pumping into the sack, pick-up, pouring the sack, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
 | `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
@@ -165,11 +169,13 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/scenery.js` | Sky, light, fog, the ocean |
 | `render/props.js` | Palm trees and the pond |
 | `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
+| `render/legs.js` | Your own legs and feet, seen when you look down: shorts, bare feet / sandals / rubber boots / waders, walking swing |
 | `render/workbench.js` | The workbench and the sand in its tray |
-| `render/evaporator.js` | The brick evaporator, boiling tank, chimney, glowing fire and the steam puffs |
+| `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
-| `render/pumpView.js` | The hand pump's translucent ringed hose, intake pipe, water running in it and the swirl on the water |
-| `render/hands.js` | First-person hands, tools, mugs, pump nozzle, left hand, sack, all hand animations |
+| `render/pumpStation.js` | The placed hand pump: cast-iron pump, lever, spout, canvas water sack, hose into the water, gush, ghost |
+| `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
+| `render/hands.js` | First-person hands, tools, mugs, pail, carried pump sack, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
@@ -179,12 +185,12 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/benchLabel.js`, `ui/evapLabel.js` | The floating sand counter at the workbench and the tank level at the evaporator |
 | `ui/hud.js`, `ui/hud.css` | Coin counter, water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
 | `ui/hotbar.js` | Hotbar slots (four), icons, sip dots (grey-green for seawater), carry counter |
-| `ui/skillTree.js` | The workbench upgrade screen (shows the shop's tool steps as "in the shop") |
+| `ui/skillTree.js` | The workbench upgrade screen (only what the bench sells; finished branches show "Fully upgraded") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
 | `ui/adminPanel.js` | The F3 numbers panel |
 
-**`tests/`** (18 files, 185 tests):
-- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
+**`tests/`** (20 files, 197 tests):
+- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
 
 **`scripts/`:**
 - `screenshot.mjs`: a headless screenshot of the built game.
