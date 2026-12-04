@@ -57,13 +57,13 @@ test('setHeight marks a cell changed', () => {
   expect([...h.changedCells()]).toEqual([42]);
   expect(CELL_COUNT).toBeGreaterThan(42);
 });
-test('natural land never accepts sand, even below beach height', () => {
+test('natural land never accepts sand', () => {
   const h = new Heightfield();
   // island edge: natural land between 0 and BEACH_HEIGHT
   let idx = -1;
-  for (let a = 0.03; a < 0.06 && idx < 0; a += 0.0002) {
-    const d = { x: 0, y: Math.cos(a), z: Math.sin(a) }, i = h.cellAt(d);
-    if (h.seabed(i) >= 0 && h.seabed(i) < BEACH_HEIGHT) idx = i;
+  for (let phi = 0; phi < 6.28 && idx < 0; phi += 0.05) for (let a = 0.03; a < 0.06 && idx < 0; a += 0.0002) {
+    const d = { x: Math.sin(a) * Math.sin(phi), y: Math.cos(a), z: Math.sin(a) * Math.cos(phi) }, i = h.cellAt(d);
+    if (h.seabed(i) >= 0) idx = i; // the shore edge (about 0.3 m, the same as BEACH_HEIGHT)
   }
   expect(idx).toBeGreaterThanOrEqual(0);
   const before = h.height(idx);

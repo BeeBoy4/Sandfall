@@ -214,7 +214,7 @@ function buildBag(kind) {
     add(body, new THREE.BoxGeometry(0.035, 0.035, 0.008), new THREE.MeshLambertMaterial({ color: '#a9864f', flatShading: true }), 0.03, 0.015, 0.07, 0, 0.3, 0.2);
     body.position.set(-0.085, 0.13, 0.08);
   }
-  if (kind === 'sack') bag.scale.setScalar(0.75); // smaller, so it doesn't fill the screen
+  if (kind === 'sack') bag.scale.setScalar(0.5); // small, so it doesn't fill the screen (the designer's pick)
   return {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.8 + 0.2 * f, k); },

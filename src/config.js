@@ -2,7 +2,7 @@
 export const PLANET_RADIUS = 1000; // sea-level radius, metres (400 put the horizon on the island edge)
 export const GRID_N = 1280; // cells per cube-face edge (~1.23 m cells)
 export const CHUNK_CELLS = 64; // cells per chunk edge (~79 m)
-export const BEACH_HEIGHT = 0.5; // max height above sea level for thrown sand
+export const BEACH_HEIGHT = 0.3; // max height above sea level for thrown sand: level with the island's shore edge (well under the wall top)
 export const LOD_FAR_DISTANCE = 120;
 export const ISLAND_ANGLE = 0.04; // rad from north pole (+Y): 40 m island
 export const RING_ANGLES = [0.70, 1.57, 2.44];
