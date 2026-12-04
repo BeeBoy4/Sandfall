@@ -1,15 +1,16 @@
-// Your own body, seen when you look down: a low-poly torso (blue shirt, belt, khaki shorts or wader bib) joined to
-// the legs, whose knees, shins and feet change with the Boots upgrade (bare feet, sandals, rubber boots, waders).
-// Drawn in the world scene, standing at the player's feet and facing the way you face. The torso sits just behind
-// the camera and leans back, with its top well below the eye, so it is only seen when you look down past ~35 degrees. The legs lean forward from hips just behind the camera so the feet sit about half a metre ahead
-// of the camera: they only come into view when you pitch down past roughly 35-40 degrees. They swing when you walk.
+// Your own body, seen when you look down: a broad low-poly shirt torso (blue, darker hem) over long charcoal pants whose
+// legs hang almost straight down to the feet, whose boots change with the Boots upgrade (bare feet, sandals, rubber
+// boots with the pants tucked in, waders over everything). Drawn in the world scene, standing at the player's feet and
+// facing the way you face. The torso sits under the camera and leans back so that, looking steeply down, the shirt fills the
+// bottom of the view with its hem across the middle, then the pants and the feet ahead. Nothing shows when looking forward.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 const SKIN = mat('#e2b088');
 const SKIN_DARK = mat('#c98f67');
-const KHAKI = mat('#c8b27a');
+const PANTS = mat('#2b2d33');
+const PANTS_DARK = mat('#202228');
 const STRAP = mat('#8a5432');
 const SOLE = mat('#4a3320');
 const RUBBER = mat('#e8b92e');
@@ -20,11 +21,11 @@ const SHIRT = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: tru
 
 export const LOOKS = ['bare', 'sandals', 'rubber', 'waders'];
 
-const HIP_Y = 0.74, THIGH = 0.42, SHIN = 0.42;
-const LEAN = 0.65; // legs angled forward from the hips (rad): the feet end up about half a metre ahead of the camera
-const BODY_Z = 0.06; // hips this far behind the camera (m)
+const HIP_Y = 0.86, THIGH = 0.42, SHIN = 0.42;
+const LEAN = 0.3; // legs angled forward from the hips (rad): nearly upright, feet a little ahead of the camera
+const BODY_Z = 0.08; // hips this far behind the camera (m)
 const HIP_X = 0.1;
-const TORSO_LEAN = -0.05; // torso leans forward a little (rad) so the belly shows from ~-0.6 pitch, its top stays ~0.45 m below the eye
+const TORSO_LEAN = 0.5; // torso tilts back (rad) so, looking down, the shirt runs off the bottom of the view; its top stays ~0.4 m below the eye
 
 const cyl = (rt, rb, h, m, seg = 7) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
@@ -42,18 +43,21 @@ function buildLeg(side) {
   const foot = Object.fromEntries(LOOKS.map((l) => [l, new THREE.Group()]));
   for (const l of LOOKS) { hip.add(thigh[l]); knee.add(shin[l]); ankle.add(foot[l]); }
 
-  // thighs: khaki shorts over bare skin; waders are one green tube up to the hip
+  // thighs: long charcoal pants; waders are one green tube up to the hip
   for (const l of ['bare', 'sandals', 'rubber']) {
-    tube(thigh[l], 0.072, 0.068, 0, 0.17, KHAKI); // short shorts leg
-    tube(thigh[l], 0.062, 0.052, -0.17, THIGH - 0.17, SKIN);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), SKIN); knob.position.y = -THIGH; thigh[l].add(knob); // knee
+    tube(thigh[l], 0.088, 0.08, 0, THIGH, PANTS);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), PANTS); knob.position.y = -THIGH; thigh[l].add(knob); // knee
   }
   tube(thigh.waders, 0.09, 0.08, 0, THIGH, WADER);
   const wk = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), WADER); wk.position.y = -THIGH; thigh.waders.add(wk);
 
   // shins
-  for (const l of ['bare', 'sandals']) tube(shin[l], 0.05, 0.04, 0, SHIN - 0.04, SKIN);
-  tube(shin.rubber, 0.05, 0.042, 0, SHIN - 0.3, SKIN); // skin above the boot top...
+  for (const l of ['bare', 'sandals']) {
+    tube(shin[l], 0.08, 0.072, 0, SHIN - 0.05, PANTS); // pants down to the ankle...
+    tube(shin[l], 0.074, 0.074, -(SHIN - 0.09), 0.04, PANTS_DARK); // ...with a darker cuff
+    tube(shin[l], 0.045, 0.04, -(SHIN - 0.05), 0.05, SKIN); // a bit of ankle
+  }
+  tube(shin.rubber, 0.07, 0.06, 0, SHIN - 0.28, PANTS); // pants tucked in...
   tube(shin.rubber, 0.072, 0.066, -(SHIN - 0.3), 0.3 + 0.04, RUBBER); // ...a yellow boot up to mid-shin
   tube(shin.rubber, 0.076, 0.076, -(SHIN - 0.3), 0.03, RUBBER_SOLE); // dark rim at the top
   tube(shin.waders, 0.08, 0.068, 0, SHIN, WADER);
@@ -109,12 +113,12 @@ function buildLeg(side) {
   return { hip, knee, ankle, thigh, shin, foot };
 }
 
-/** Low-poly torso around the hips (origin = hip joint height, y up, forward -z). Merged per material. */
+/** Low-poly torso at the hips (origin = hem height, y up, forward -z). Merged per material. */
 function buildTorso() {
   const g = new THREE.Group();
-  // elliptical prism from y0 to y1 (hip-relative), radii in x and z at bottom/top, z shifted by zc, vertex-coloured
+  // elliptical prism from y0 to y1, radii in x at bottom/top, depth rz, z shifted by zc, optional vertex colour
   const prism = (y0, y1, rxB, rxT, rz, zc, color) => {
-    const geo = new THREE.CylinderGeometry(1, 1, y1 - y0, 8, 1).toNonIndexed();
+    const geo = new THREE.CylinderGeometry(1, 1, y1 - y0, 14, 1).toNonIndexed();
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const t = pos.getY(i) > 0 ? rxT : rxB;
@@ -130,14 +134,13 @@ function buildTorso() {
   };
   const mesh = (geos, m) => { const o = new THREE.Mesh(mergeGeometries(geos), m); g.add(o); return o; };
   mesh([
-    prism(0.10, 0.19, 0.18, 0.18, 0.15, 0.025, '#3a6c93'), // darker shirt hem over the belt
-    prism(0.19, 0.5, 0.18, 0.2, 0.15, 0.025, '#4a87b5'), // belly and chest
-    prism(0.5, 0.58, 0.2, 0.1, 0.15, 0.025, '#4a87b5'), // sloping shoulders
-    prism(0.06, 0.11, 0.185, 0.185, 0.155, 0.025, '#8a5432'), // belt
+    prism(0.0, 0.06, 0.27, 0.27, 0.17, 0, '#3a6c93'), // darker shirt hem
+    prism(0.06, 0.36, 0.27, 0.3, 0.17, 0, '#4a87b5'), // belly and chest, broad
+    prism(0.36, 0.6, 0.3, 0.32, 0.17, 0, '#4a87b5'), // upper chest (never seen from above, runs off the screen)
   ], SHIRT);
-  const khaki = mesh([prism(-0.14, 0.07, 0.18, 0.185, 0.15, 0.025, null)], KHAKI);
-  const wader = mesh([prism(-0.14, 0.07, 0.18, 0.185, 0.15, 0.025, null)], WADER);
-  g.userData = { khaki, wader };
+  const pants = mesh([prism(-0.14, 0.02, 0.2, 0.25, 0.15, 0, null)], PANTS); // hips under the hem, meeting the thighs
+  const wader = mesh([prism(-0.14, 0.02, 0.2, 0.25, 0.15, 0, null)], WADER);
+  g.userData = { pants, wader };
   return g;
 }
 
@@ -146,13 +149,13 @@ export function createLegs(scene) {
   const body = new THREE.Group(); body.position.z = BODY_Z; root.add(body); // the lean pivot is each hip
   const legs = [buildLeg(-1), buildLeg(1)];
   for (const l of legs) body.add(l.hip);
-  const torso = buildTorso(); torso.position.set(0, HIP_Y, 0.04); torso.rotation.x = TORSO_LEAN; body.add(torso);
+  const torso = buildTorso(); torso.position.set(0, HIP_Y + 0.04, 0.07); torso.rotation.x = TORSO_LEAN; body.add(torso);
   scene.add(root);
 
   let look = 'bare', phase = 0, amp = 0;
   const applyLook = () => {
     for (const lg of legs) for (const part of ['thigh', 'shin', 'foot']) for (const l of LOOKS) lg[part][l].visible = l === look;
-    torso.userData.khaki.visible = look !== 'waders'; torso.userData.wader.visible = look === 'waders';
+    torso.userData.pants.visible = look !== 'waders'; torso.userData.wader.visible = look === 'waders';
   };
   applyLook();
 
@@ -167,7 +170,7 @@ export function createLegs(scene) {
       const show = !swimming && player.pitch < -0.15;
       root.visible = show;
       if (!show) return;
-      const target = moving && player.grounded !== false ? (sprint ? 0.68 : 0.5) : 0;
+      const target = moving && player.grounded !== false ? (sprint ? 0.4 : 0.3) : 0;
       amp += (target - amp) * Math.min(1, dt * 10);
       if (amp > 0.01) phase += dt * Math.PI * 2 * (sprint ? 3.1 : 2.2) * (target > 0 ? 1 : 0.6);
       else { phase = 0; amp = 0; }
@@ -177,7 +180,7 @@ export function createLegs(scene) {
         lg.knee.rotation.x = -Math.max(0, Math.cos(p)) * amp * 1.3; // the leg swinging forward bends at the knee
         lg.ankle.rotation.x = -(lg.hip.rotation.x + lg.knee.rotation.x) * 0.9; // feet stay near flat
       });
-      torso.position.y = HIP_Y + Math.abs(Math.sin(phase)) * amp * 0.012; // a very small walking bob
+      torso.position.y = HIP_Y + 0.04 + Math.abs(Math.sin(phase)) * amp * 0.012; // a very small walking bob
       // stand at the player's feet, facing forward, upright along the local up
       _up.copy(player.pos).normalize();
       _right.crossVectors(player.forward, _up).normalize();

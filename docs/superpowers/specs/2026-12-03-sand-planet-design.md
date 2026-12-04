@@ -263,9 +263,9 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   least one full load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45). Each level has a `bootsLook` ('bare' | 'sandals' | 'rubber' | 'waders'), drawn on your legs (`render/legs.js`):
   bare feet with toes, sandals (brown straps and sole), yellow rubber boots to mid-shin, tall dark-green waders up to the hip. When you look down
-  past about 35-40 degrees you see your body: a blue shirt over a belt and khaki shorts (a green wader bib with the waders), then knees, shins and feet
-  standing on the ground (the shirt only comes into view from about -0.7 rad of pitch, leaning slightly forward so it never reaches the eye). The legs swing as you walk (faster when you run), the torso only bobs a hair,
-  and the whole body is hidden while swimming or passed out.
+  past about 35-40 degrees you see your body: a broad blue shirt whose hem runs across the view when you look steeply down (the shirt fills the
+  bottom of the screen, never showing its top), long charcoal pants (tucked into the rubber boots; green wader bib with the waders), almost upright legs and
+  the feet just ahead. The legs swing a little as you walk (more when you run), the torso only bobs a hair, and the whole body is hidden while swimming or passed out.
 - **Station layout (work yard):** the workbench, shop stall and evaporator stand together in a triangle about 6.6 m a side, left of the straight
   way out from the spawn spot: workbench [18.55 m, 0.245 rad], shop [21.15, 0.5547], evaporator [24.95, 0.3181] (metres from the pole, compass angle),
   7 to 15 m from where you wake up. Use circles (2.6 / 3.2 / 2.8 m) never overlap, and each is 4 m or more from palms, pond and pillars.
