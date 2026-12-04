@@ -1,9 +1,9 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
-import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, pumpFromSave, pumpToSave, nearPump, distanceToPump } from '../src/game/pump.js';
+import { newPump, pumpSpot, PUMP_BACK, PUMP_FWD, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, pumpFromSave, pumpToSave, nearPump, distanceToPump } from '../src/game/pump.js';
 import { makeWall, localToDir, corners, pickupBlock } from '../src/game/wall.js';
 import { newEvaporator } from '../src/game/evaporator.js';
-import { newInventory, held, selectSlot } from '../src/game/inventory.js';
+import { newInventory, held, selectSlot, actionBlock } from '../src/game/inventory.js';
 import { PUMP_RATE, PUMP_TANK, PUMP_RANGE, PLANET_RADIUS as R, WALL_TOP, EVAP_TANK } from '../src/config.js';
 
 const wallAt = (water = 40) => makeWall({ x: 0, y: 1, z: 0 }, 0, { water, cap: 40, floor: -1 });
@@ -76,15 +76,46 @@ test('emptying the sack into the evaporator pours what fits', () => {
   expect(pourPump(e, p)).toEqual({ ok: false, reason: 'full', poured: 0 });
 });
 
-test('slot 4: wall, then pump (owned, not placed), else pail', () => {
+test('slot 4: wall, then pail without a pump; with the pump: the pump, then your free hand (never the pail)', () => {
   const inv = newInventory(), sand = { carried: 0 };
   inv.wall = 'sandbag'; inv.slot = 3;
   expect(held(inv)).toBe('wall');
-  inv.wallPlaced = true; expect(held(inv)).toBe('pail');
+  inv.wallPlaced = true; expect(held(inv)).toBe('pail'); // no pump owned: the scoop pail
   inv.pump = true; expect(held(inv)).toBe('pump');
-  inv.pumpPlaced = true; expect(held(inv)).toBe('pail');
+  inv.pumpPlaced = true; expect(held(inv)).toBe('hand'); // the pump stands on the wall: an empty hand, not a pail
+  inv.pumpPlaced = false; expect(held(inv)).toBe('pump'); // picked up again
   inv.pumpPlaced = false; inv.wallPlaced = false; expect(held(inv)).toBe('wall');
-  inv.slot = 0; inv.wallPlaced = true; expect(selectSlot(inv, 3, sand).ok).toBe(true); expect(held(inv)).toBe('pump');
+  inv.wallPlaced = true; inv.pumpPlaced = true; inv.slot = 0;
+  expect(selectSlot(inv, 3, sand).ok).toBe(true); expect(held(inv)).toBe('hand');
+  // the free hand works the pump and may pick the wall up, but it scoops nothing and carries no seawater
+  expect(actionBlock(inv, 'pickUpWall')).toBeNull(); expect(actionBlock(inv, 'scoopSea')).toBe('needPail');
+  expect(actionBlock(inv, 'throw')).toBe('needHands');
+});
+
+// a stretch of the wall that meets the land: there the ground is lower than the wall top, so no pump can stand on it
+const landOnSide = (w, side) => (d) => (side * (d.x * w.t1.x + d.y * w.t1.y + d.z * w.t1.z) * R > 0.2 ? 0.3 : WALL_TOP);
+const lookAt = (w, x, y) => {
+  const d = localToDir(w, x, y), tp = new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(R + WALL_TOP);
+  const pos = new THREE.Vector3(0, 0, 0).copy(localToDir(w, 0, 0)).multiplyScalar(R + WALL_TOP); // standing in the middle of the enclosure
+  const eye = pos.clone().multiplyScalar((R + WALL_TOP + 1.7) / (R + WALL_TOP));
+  return { eye, pos, view: tp.clone().sub(eye).normalize() };
+};
+
+test('placement: where the wall meets the land the ghost goes to the nearest spot on the wall top, or is red (bug: it sank into the bags)', () => {
+  const w = wallAt(), ground = landOnSide(w, 1);
+  // without ground data nothing changes
+  const a = lookAt(w, 2.9, 0); expect(pumpSpot(w, a.eye, a.view, a.pos).valid).toBe(true);
+  // aiming deep in the land section: red, 'land' (it would have been placed on the low ground, inside the wall's bags)
+  const deep = pumpSpot(w, a.eye, a.view, a.pos, 99, ground);
+  expect(deep.valid).toBe(false); expect(deep.why).toBe('land'); expect(placeBlock(newPump(), w, deep)).toBe('land');
+  // aiming at the wall top on the sea side: valid, and the whole footprint (foot, lever grip, sack) is on the wall top
+  const b = lookAt(w, -2.9, 0), sea = pumpSpot(w, b.eye, b.view, b.pos, 99, ground);
+  expect(sea.valid).toBe(true); expect(sea.why).toBeNull(); expect(Math.hypot(sea.x + 2.9, sea.y)).toBeLessThan(0.7);
+  const tx = Math.sin(sea.n), ty = -Math.cos(sea.n);
+  for (const o of [0, -PUMP_BACK, PUMP_FWD]) expect(ground(localToDir(w, sea.x + tx * o, sea.y + ty * o))).toBeGreaterThanOrEqual(WALL_TOP);
+  // aiming just on the land side of the shore: the ghost slides to the nearest spot that fits instead of sinking
+  const c = lookAt(w, 0.45, -2.85), edge = pumpSpot(w, c.eye, c.view, c.pos, 99, ground);
+  if (edge.valid) for (const o of [0, -PUMP_BACK, PUMP_FWD]) expect(ground(localToDir(w, edge.x + Math.sin(edge.n) * o, edge.y - Math.cos(edge.n) * o))).toBeGreaterThanOrEqual(WALL_TOP);
 });
 
 test('pump save data: round trip, old tank becomes the sack, bad data repaired', () => {

@@ -27,6 +27,7 @@ const CAP = new THREE.MeshLambertMaterial({ color: '#d9473a', flatShading: true 
 const CANVAS = new THREE.MeshLambertMaterial({ color: '#7d8a4c', flatShading: true });
 const LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5432', flatShading: true });
 const BURLAP = new THREE.MeshLambertMaterial({ color: '#c8a66e', flatShading: true });
+const BURLAP_LIGHT = new THREE.MeshLambertMaterial({ color: '#e2c88f', flatShading: true });
 const ROPE = new THREE.MeshLambertMaterial({ color: '#6e5232', flatShading: true });
 const METAL = new THREE.MeshLambertMaterial({ color: '#b9c2c8', flatShading: true });
 const METAL_IN = new THREE.MeshLambertMaterial({ color: '#8e989f', flatShading: true, side: THREE.BackSide });
@@ -194,7 +195,7 @@ function buildMug(kind = 'mug') {
   return { mug, offset, setFill, kind };
 }
 
-/** Sand pouch (held hanging from the left fist) and sand sack (over the left shoulder). Grip at the origin. */
+/** Sand pouch and sand sack, both hanging from the left fist. Grip at the origin. */
 function buildBag(kind) {
   const bag = new THREE.Group(), body = new THREE.Group(); bag.add(body);
   const add = (grp, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); grp.add(m); return m; };
@@ -205,19 +206,23 @@ function buildBag(kind) {
     add(body, new THREE.SphereGeometry(0.02, 6, 4), SAND, 0, 0.04, 0).scale.set(1, 0.35, 1);
     body.position.y = -0.075;
   } else {
-    // a big burlap sack slung over the shoulder: the hand holds its tied neck, the sack goes up and back
-    add(bag, new THREE.CylinderGeometry(0.014, 0.022, 0.06, 8), BURLAP, 0, 0.025, 0.01, -0.5);
-    add(bag, new THREE.TorusGeometry(0.02, 0.005, 4, 10), ROPE, 0, 0.005, 0, Math.PI / 2);
-    const sack = add(body, new THREE.SphereGeometry(0.085, 12, 9), BURLAP, 0, 0, 0);
-    sack.scale.set(0.9, 1.15, 0.85);
-    // a patch so it reads as cloth
-    add(body, new THREE.BoxGeometry(0.035, 0.035, 0.008), new THREE.MeshLambertMaterial({ color: '#a9864f', flatShading: true }), 0.03, 0.015, 0.07, 0, 0.3, 0.2);
-    body.position.set(-0.085, 0.13, 0.08);
+    // a burlap money-bag sack hanging from the fist: the hand grips the gathered, tied neck, a ruffled flare sticks out above the fist,
+    // a rope tie sits just under it, and the body below is widest near the bottom with a flat-ish base
+    const frill = add(bag, new THREE.CylinderGeometry(0.042, 0.014, 0.06, 9), BURLAP_LIGHT, 0, 0.05, 0);
+    frill.scale.z = 0.75;
+    add(bag, new THREE.CylinderGeometry(0.0125, 0.0145, 0.05, 8), BURLAP_LIGHT, 0, -0.012, 0);
+    add(bag, new THREE.TorusGeometry(0.0165, 0.0035, 4, 10), ROPE, 0, -0.04, 0, Math.PI / 2);
+    // body: a lathe profile (radius, y) from the neck down, wider at the bottom, squashed front to back, flat-ish base
+    const prof = [[0.014, 0], [0.026, -0.022], [0.044, -0.055], [0.06, -0.095], [0.07, -0.135], [0.073, -0.165], [0.066, -0.178], [0, -0.18]]
+      .map(([r, y]) => new THREE.Vector2(r, y));
+    const sack = add(body, new THREE.LatheGeometry(prof, 12), BURLAP_LIGHT, 0, 0, 0);
+    sack.scale.z = 0.62;
+    body.position.y = -0.045;
   }
-  if (kind === 'sack') bag.scale.setScalar(0.5); // small, so it doesn't fill the screen (the designer's pick)
+  if (kind === 'sack') bag.scale.setScalar(0.55); // small, so it doesn't fill the screen (the designer's pick)
   return {
     bag, kind,
-    setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.8 + 0.2 * f, k); },
+    setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.78 + 0.22 * f, k); },
   };
 }
 
@@ -392,7 +397,7 @@ export function createHands() {
     toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
   }
 
-  const pail = buildPail(); pail.group.visible = false; scene.add(pail.group); // slot 4 once the wall stands (and the pump is on the wall)
+  const pail = buildPail(); pail.group.visible = false; scene.add(pail.group); // slot 4 once the wall stands, when you don't own the pump
   const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 4 while you carry the hand pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
@@ -441,7 +446,7 @@ export function createHands() {
       tool = kind ? buildTool(kind) : null;
       if (tool) { scene.add(tool.group); tool.spot.add(toolHeap); tool.group.visible = false; }
     },
-    /** Item in hand changed ('hands' | 'mug' | 'tool' | 'wall'): play the drop-and-raise switch. */
+    /** Item in hand changed ('hands' | 'mug' | 'tool' | 'wall' | 'pump' | 'pail' | 'hand'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     /** While swimming the hands sink out of view (and stay there). */
     setSwimming(on) { swimming = on; },
@@ -492,7 +497,8 @@ export function createHands() {
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
       else if (shown === 'tool' || shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
-      else if (shown === 'wall') target = POSES.relaxed; // the wall stands in the water: empty hand
+      else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
+      if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
@@ -581,11 +587,15 @@ export function createHands() {
       }
       if (shown === 'pail') {
         // the pail hangs from the fist by its wire; scooping dips it down and forward and tips it in, pouring tips it over,
-        // working the pump handle moves the whole fist up and down with the handle
+        
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
         if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.08 * k; z -= 0.06 * k; x -= 0.03 * k; pailPitch += 0.55 * k; }
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; pailPitch += 1.0 * k; }
-        if (stroke.on) { const t = (stroke.lever + 1) / 2; y += 0.06 - 0.1 * t; z -= 0.03 + 0.03 * t; pailPitch += 0.25 * t; }
+      }
+      if (shown === 'hand' && stroke.on) {
+        // slot 4 with the pump standing on the wall: no pail, just your free hand; the fist rides the handle up and down
+        const t = (stroke.lever + 1) / 2;
+        y += 0.05 - 0.1 * t; z -= 0.08 + 0.04 * t; rx -= 0.25 - 0.25 * t;
       }
       rig.position.set(x, y, z);
       rig.scale.setScalar(pairHands ? PAIR_SCALE : 1);
@@ -743,16 +753,17 @@ export function createHands() {
           }
         }
       } else if (bag) {
-        // left fist holding the pouch (hanging) or the sack's neck (sack over the shoulder)
+        // left fist holding the pouch or the sack by its neck: both hang down and swing a little with the walk
         const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
-        leftRig.position.set(sack ? -0.19 : -0.19, (sack ? -0.19 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
+        leftRig.position.set(sack ? -0.2 : -0.19, (sack ? -0.14 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
         leftRig.rotation.order = 'XYZ';
         leftRig.rotation.set(0.95, 0.1, 1.4);
         applyPoseTo(L, curL, POSES.grip, Math.min(1, dt * 14));
         leftRig.updateMatrixWorld(true);
         L.fingers[1].mid.getWorldPosition(_tipA); L.fingers[1].tip.getWorldPosition(_tipB);
         bag.bag.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
-        bag.bag.rotation.set(sack ? 0.15 : 0.25, sack ? 0.5 : 0, 0);
+        if (sack) bag.bag.position.x += 0.012; // hangs just right of the forearm, so it isn't hidden behind it
+        bag.bag.rotation.set((sack ? 0.2 : 0.25) + Math.sin(bobT + 0.6) * bobAmp * 5, sack ? 0.35 : 0, Math.cos(bobT + 1) * bobAmp * 6);
         bag.setFill(Math.min(1, carried / Math.max(1, carryMax)));
       }
       if (bag && !leftRig.visible) bag.bag.visible = false;

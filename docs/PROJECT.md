@@ -36,7 +36,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A red health bar (heart icon) appears above the water bar when hurt; deep water drains it (a full bar lasts 10 s) and it refills fast on land. Red vignette when low, blue-green tint while swimming.
   - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand and 25% of your coins. Thirst keeps draining while you swim.
 - **Hands and hotbar:**
-  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the scoop pail, or the hand pump while you carry one). The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
+  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the scoop pail; once you own the hand pump, the pump while you carry it and your free hand once it stands on the wall: the pail is gone for good). The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
   - Animations for scooping, throwing, drinking and filling the mug.
   - The hotbar uses drawn icons, plus a carry counter ("5 / 8").
 - **Workbench (skill tree):**
@@ -57,7 +57,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A market stall with a striped awning stands in the work yard on the home island (21 m from the hourglass). It is solid. E near it opens the shop (E / Esc closes).
   - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the Hand pump (50, needs the wall).
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
-  - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (pail slot out) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
+  - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 4 = your free hand, no pail) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -115,8 +115,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Key | Action |
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
-| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail, or the hand pump while you carry it) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (wall or pail out, near it) |
+| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail; with the hand pump: the pump, then your free hand) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 out, near it) |
 | F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view |

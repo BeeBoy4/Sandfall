@@ -272,8 +272,8 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   The workbench skill tree shows only what the bench sells (a finished branch shows a tick and "Fully upgraded"); shop steps are not mentioned there.
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40); each sip gives 12 of the 100 water points (`SIP_RESTORE`), so the 8-sip canteen about fills the bar
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
-mirrored left hand that carries, scoops and throws with the right; the sand sack sits over the left shoulder and
-swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
+mirrored left hand that carries, scoops and throws with the right; the sand sack is a burlap money-bag hanging from the left fist (gathered ruffled neck above the fist, rope tie under it, body widest at
+the bottom) that swings with your walk and swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
 cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
 
@@ -303,14 +303,14 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   wall at all** (ring red): not inside, not on the wall top, and not just outside where the throw's spread would reach over it —
   pump it dry first (`canBuildAt(hf, dir, wall, radius)`).
 - **Scooping (the pail):** the wall comes with a **scoop pail** (free, no purchase). Slot 4, once the wall stands, holds the pail
-  (unless you carry the hand pump, §7.18). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
+  (until you own the hand pump, §7.18: then the pail is gone for good). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
   E scoops `SCOOP_SIPS` = 4 sips of **seawater** (as much as the wall has left) into the pail (capacity 4; `game/pail.js`). F at the
   evaporator (or its hopper) pours the pail in (§7.17). Hints `E — scoop seawater`, `F — pour seawater in`. The drinking **mug is fresh
   water only**: the pond fills it, hold-click drinks it; it never takes seawater (`surv.mugSalt` is gone; an old save with a salty
   mug loads with an empty mug). The pail is a hotbar icon with four dots (grey-green when full); in the hand it is a tin pail
   with a wire handle and grey-green water, with dip and pour animations.
-- **Slot 4 resolves by state** (`game/inventory.js`, `held(inv)`): wall not placed -> `wall`; wall placed and pump owned and not
-  standing in the world -> `pump`; otherwise `pail`.
+- **Slot 4 resolves by state** (`game/inventory.js`, `held(inv)`): wall not placed -> `wall`; wall placed and pump owned -> `pump` while you
+  carry it and `hand` (your empty hand) once it stands on the wall; no pump owned -> `pail`. An old save's leftover pail water is dropped.
 - **Drawing:** the ocean sphere's shader discards fragments inside the octagon while any water has been taken out, a small
   octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam. The ocean sphere is a
   faceted mesh (160 x 120 segments) whose triangles sag up to about 19 cm below sea level, so the disc's vertices are laid on the
@@ -383,7 +383,7 @@ things, the shop cards, and small counters only.
   workbench (the cursor is freed; E, Esc or the Close button leave; the world keeps running, you don't move or get thirsty).
 - **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50.
 - **Sand tools:** bought in order after the workbench ladder is at its last step (Toy shovel): Shovel (carry 10, throw 8) →
-  Sand sack (carry 20, throw 8, the sack look over your shoulder) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
+  Sand sack (carry 20, throw 8, the money-bag sack look in your left fist) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
   `game/upgrades.js`; what you own is `upgrades.shop.tool` (0..3) and `statsFor` lets the owned shop step override the tool stats
   (so the hands, hotbar and carry counter follow). The workbench column shows them as dashed "in the shop" nodes, filled once bought.
   The workbench's own `levels.tool` still ends at the toy shovel (old saves keep loading; the old refund of a bench-bought
@@ -393,14 +393,17 @@ things, the shop cards, and small counters only.
   [800, 90], [1800, 150] (coins, sand), needs the step before it on its own ladder; the header purse shows coins and banked sand.
   `upgrades.shop.furnace` = `{size, speed, money}` (0..5); an old numeric `furnace` is ignored.
 - **Hand pump** (a real placed device; needs the sandbag wall, `upgrades.shop.pump` 0 or 1):
-  - **Slot 4:** wall not placed -> wall; wall placed -> the pump if you own it and it is not standing, else the pail.
+  - **Slot 4:** wall not placed -> wall; wall placed -> with the pump owned: the pump while you carry it, your free hand (`hand`, hotbar icon: a hand under a red lever, with the sack bar) once it stands; the pail is gone for good. Without the pump: the pail.
   - **Placing:** with the pump out a ghost shows on the wall top at the point of the outline nearest to where you look (within
-    `PUMP_PLACE_REACH` = 5 m of you; `pumpSpot`, green = valid); click places it (too far: the hotbar shakes). State
+    `PUMP_PLACE_REACH` = 5 m of you; `pumpSpot`, green = valid); click places it exactly there (too far, or no wall top: the hotbar shakes).
+    The ghost is only valid where the pump's whole footprint (foot, lever grip `PUMP_BACK` = 0.9 m, spout and sack `PUMP_FWD` = 0.6 m along
+    the wall) stands on the wall top: where the wall meets the land the ground is lower than the top, so the ghost slides (up to 1.5 m) to
+    the nearest spot that fits, else it is red (`why` = 'land'). (Bug fixed: it used to show green there and the pump sank into the bags.) State
     `pump = {sack, placed: {x, y, n} | null}`, with (x, y) in the wall's local metres and n the outline's outward-normal angle.
   - **Model** (`render/pumpStation.js`): a cast-iron pump with a red lever handle with a wood grip, a spout, and a canvas water sack
     under the spout that bulges and tints as it fills. A hose curves from it down to the middle of the enclosure and dips in at the
     inner water level (rebuilt when the level moves by more than 3 mm).
-  - **Pumping:** hold click within `PUMP_RANGE` = 2 m of the placed pump with slot 4 (the pail) out: the handle moves up and down,
+  - **Pumping:** hold click within `PUMP_RANGE` = 2 m of the placed pump with slot 4 (your free hand) out: the handle moves up and down,
     water gushes into the sack and the level drops by `PUMP_RATE` = 2.5 sips/s, until the sack holds `PUMP_TANK` = 20 sips or the
     enclosure is empty. Hint `Hold click - pump · E - pick up the pump`.
   - **Picking up:** E near the pump takes it with its sack (the pump can be placed again). Carried, the sack shows in your fist, the

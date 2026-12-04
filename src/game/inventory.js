@@ -5,16 +5,17 @@ export const SLOTS = [
   { id: 'hands', key: '1' },
   { id: 'mug', key: '2' },
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
-  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade. Wall not placed: the wall. Placed: the hand pump while you own one
-  // that isn't standing on the wall, else the scoop pail (which comes free with the wall).
+  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade. Wall not placed: the wall. Placed: the scoop pail (free with the wall) until
+  // you own the hand pump; then the pump while you carry it and your free hand once it stands on the wall (the pail is gone for good).
 ];
 
 /** wallPlaced: the wall stands in the water; pump: you own the hand pump; pumpPlaced: it stands on the wall (not in your hand). */
 export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false }; }
-/** Slot 4: 'wall' until the wall is placed; then 'pump' (owned and carried), otherwise 'pail'. */
+/** Slot 4: 'wall' until the wall is placed; then, once you own the hand pump, 'pump' while you carry it and 'hand' (your empty hand,
+ *  which works the placed pump) once it stands on the wall; without the pump, the scoop pail. */
 export function slot4(inv) {
   if (!inv.wallPlaced) return 'wall';
-  return inv.pump && !inv.pumpPlaced ? 'pump' : 'pail';
+  return inv.pump ? (inv.pumpPlaced ? 'hand' : 'pump') : 'pail';
 }
 export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id; }
 /** Is slot i usable yet? */
@@ -52,6 +53,6 @@ export function actionBlock(inv, action) {
   if (action === 'drink' || action === 'fillMug') return h === 'mug' ? null : 'needMug';
   if (action === 'scoopSea') return h === 'pail' ? null : 'needPail'; // seawater goes in the pail, never the mug
   if (action === 'placeWall') return h === 'wall' ? null : 'needWall';
-  if (action === 'pickUpWall') return h === 'pail' || h === 'pump' ? null : 'needWall';
+  if (action === 'pickUpWall') return h === 'pail' || h === 'pump' || h === 'hand' ? null : 'needWall';
   return null;
 }

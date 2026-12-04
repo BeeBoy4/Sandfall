@@ -34,6 +34,9 @@ export const PUMP_ICON = `<svg viewBox="0 0 32 32"><path d="M6 6.500L21 11" stro
 // the scoop pail for slot 4 once the wall stands: a small tin pail with a wire handle
 export const PAIL_ICON = `<svg viewBox="0 0 32 32"><path d="M6.500 11.500C6.500 1.500 25.500 1.500 25.500 11.500" fill="none" stroke="#4a5258" stroke-width="1.600" stroke-linecap="round"/><path d="M5.500 11h21l-2.700 16.200a2 2 0 0 1-2 1.700H10.200a2 2 0 0 1-2-1.700z" fill="#b4bcc2" stroke="#4a5258" stroke-width="1.400" stroke-linejoin="round"/><path d="M7.200 16.500h17.600M8 21.500h16" stroke="#7e888f" stroke-width="1.100"/><ellipse cx="16" cy="11" rx="10.500" ry="2.300" fill="#76927f" stroke="#4a5258" stroke-width="1.300"/></svg>`;
 
+// slot 4 once the pump stands on the wall: your free hand (no pail), a red pump lever above it; the pump's sack shows as the bar
+export const FREE_HAND_ICON = `<svg viewBox="0 0 32 32"><path d="M5 5.500L25 9" stroke="#8e2a22" stroke-width="3.200" stroke-linecap="round"/><path d="M5 5.500L25 9" stroke="#d1473b" stroke-width="1.700" stroke-linecap="round"/><g transform="translate(5.500 7) scale(.78)">${ICONS_HAND_PATH()}</g></svg>`;
+
 // the sandbag wall for slot 4: a short run of stacked burlap bags
 const WALL_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
 
@@ -111,17 +114,17 @@ export function createHotbar() {
         toolSlot.querySelector('.icon').innerHTML = tool ? TOOL_ICONS[tool] : ICONS.tool;
         toolSlot.classList.toggle('locked', !tool);
       }
-      // slot 4: padlock until you buy the wall, then the sandbag wall; once it stands the hand pump while you carry one (its sack as a bar),
-      // otherwise the scoop pail (its scoop as dots)
-      const wallLook = !wall ? 'lock' : !wallPlaced ? 'wall' : pump && !pumpPlaced ? 'pump' : 'pail';
+      // slot 4: padlock until you buy the wall, then the sandbag wall; once it stands: with the hand pump owned, the pump while you carry it
+      // and your free hand once it stands on the wall (its sack as a bar either way); without the pump, the scoop pail (its scoop as dots)
+      const wallLook = !wall ? 'lock' : !wallPlaced ? 'wall' : pump ? (pumpPlaced ? 'hand' : 'pump') : 'pail';
       if (wallLook !== wallShown) {
         wallShown = wallLook;
-        wallSlot.querySelector('.icon').innerHTML = wallLook === 'lock' ? ICONS.wall : wallLook === 'pump' ? PUMP_ICON : wallLook === 'pail' ? PAIL_ICON : WALL_ICON;
+        wallSlot.querySelector('.icon').innerHTML = wallLook === 'lock' ? ICONS.wall : wallLook === 'pump' ? PUMP_ICON : wallLook === 'hand' ? FREE_HAND_ICON : wallLook === 'pail' ? PAIL_ICON : WALL_ICON;
         wallSlot.classList.toggle('locked', !wall);
-        wallSlot.classList.toggle('haspump', wallLook === 'pump');
+        wallSlot.classList.toggle('haspump', wallLook === 'pump' || wallLook === 'hand');
         pailBox.style.display = wallLook === 'pail' ? '' : 'none';
       }
-      if (wallLook === 'pump') wallSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / PUMP_TANK)) * 100}%`;
+      if (wallLook === 'pump' || wallLook === 'hand') wallSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / PUMP_TANK)) * 100}%`;
       if (wallLook === 'pail') fillDots(pailDots, pailSips);
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);

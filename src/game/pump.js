@@ -21,10 +21,18 @@ export function distanceToPump(w, pump, pos) {
 }
 export const nearPump = (w, pump, pos) => distanceToPump(w, pump, pos) <= PUMP_RANGE;
 
+/** How far the pump's parts reach along the wall from its foot: the lever's grip on one side (-x of the pump frame), the spout and the
+ *  water sack on the other (+x), metres. The whole footprint has to be on the wall top, or the pump would hang in the air or sink into the bags. */
+export const PUMP_BACK = 0.9, PUMP_FWD = 0.6;
+const SNAP = 1.5; // the ghost may slide this far (metres) along the outline to the nearest spot that fits
+
 /** Where the pump would go if you looked at `view` (unit vector) from `eye` (world metres) standing at `pos`: the point of the
- *  wall's outline nearest to where your view meets the wall-top height. Returns { x, y, n, dir, dist, valid } (valid: close enough
- *  to you, `dist` metres on the ground) or null when there is no wall. Ground height needn't be read: the wall top is the ground. */
-export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH) {
+ *  wall's outline nearest to where your view meets the wall-top height. `ground` (dir -> height above sea level, i.e. the heightfield's
+ *  groundHeight) tells where the wall top really is: over a stretch where the wall meets the land the ground is lower than the top, so
+ *  those spots (and ones whose lever or sack would hang off the end of the wall) are skipped for the nearest spot that fits.
+ *  Returns { x, y, n, dir, dist, valid, why } (valid: on the wall top and close enough to you, `dist` metres on the ground; why: null,
+ *  'far' or 'land') or null when there is no wall. */
+export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH, ground = null) {
   if (!w) return null;
   // where the view ray comes down to the wall-top height (or its far end when it never does)
   let t = 0.3, px = eye.x, py = eye.y, pz = eye.z;
@@ -34,26 +42,48 @@ export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH) {
   }
   const l = Math.hypot(px, py, pz), k = R / l;
   const ox = (px * w.t1.x + py * w.t1.y + pz * w.t1.z) * k, oy = (px * w.t2.x + py * w.t2.y + pz * w.t2.z) * k;
-  // nearest point on the octagon's outline
-  const cs = corners(w);
-  let best = Infinity, bx = 0, by = 0, bn = 0;
+  // candidate spots along the octagon's outline, nearest to the aimed point first (keep off the very corners)
+  const cs = corners(w), cand = [];
   for (let i = 0; i < 8; i++) {
-    const [ax, ay] = cs[i], [cx, cy] = cs[(i + 1) % 8], dx = cx - ax, dy = cy - ay;
-    const u = Math.max(0.1, Math.min(0.9, ((ox - ax) * dx + (oy - ay) * dy) / (dx * dx + dy * dy))); // keep off the very corners
-    const qx = ax + dx * u, qy = ay + dy * u, d = Math.hypot(ox - qx, oy - qy);
-    if (d < best) { best = d; bx = qx; by = qy; bn = w.rot + (i + 0.5) * Math.PI / 4; }
+    const [ax, ay] = cs[i], [cx, cy] = cs[(i + 1) % 8], dx = cx - ax, dy = cy - ay, n = w.rot + (i + 0.5) * Math.PI / 4;
+    const steps = Math.max(4, Math.round(Math.hypot(dx, dy) / 0.05));
+    for (let j = 1; j < steps; j++) {
+      const u = 0.04 + 0.92 * j / steps, qx = ax + dx * u, qy = ay + dy * u;
+      cand.push({ x: qx, y: qy, n, d: Math.hypot(ox - qx, oy - qy) });
+    }
   }
-  const dir = localToDir(w, bx, by);
+  cand.sort((a, b) => a.d - b.d);
+  // the nearest spot whose whole footprint is on the wall top (when the ground is known), at most SNAP metres farther than the nearest of all
+  let spot = cand[0], onTop = true;
+  if (ground) {
+    onTop = false;
+    for (const c of cand) {
+      if (c.d > cand[0].d + SNAP) break;
+      if (footOnWall(w, c, ground)) { spot = c; onTop = true; break; }
+    }
+  }
+  const dir = localToDir(w, spot.x, spot.y);
   const pl = Math.hypot(pos.x, pos.y, pos.z);
   const dist = Math.acos(Math.max(-1, Math.min(1, (dir.x * pos.x + dir.y * pos.y + dir.z * pos.z) / pl))) * R;
-  return { x: bx, y: by, n: bn, dir, dist, valid: dist <= reach };
+  const why = !onTop ? 'land' : dist > reach ? 'far' : null;
+  return { x: spot.x, y: spot.y, n: spot.n, dir, dist, valid: !why, why };
+}
+const _g = { x: 0, y: 0, z: 0 };
+/** Is the ground at the pump's foot, its lever grip and its sack all the wall top (not the lower land or the sea)? */
+function footOnWall(w, c, ground) {
+  const tx = Math.sin(c.n), ty = -Math.cos(c.n); // the pump frame's +x (the spout side) along the wall, in the wall's local metres
+  for (const o of [0, -PUMP_BACK, PUMP_FWD]) {
+    localToDir(w, c.x + tx * o, c.y + ty * o, _g);
+    if (ground(_g) < WALL_TOP - 1e-3) return false;
+  }
+  return true;
 }
 
-/** null when the pump can be put down at `spot` (from pumpSpot), else why not: 'none' (no wall / spot), 'placed', 'far'. */
+/** null when the pump can be put down at `spot` (from pumpSpot), else why not: 'none' (no wall / spot), 'placed', 'land', 'far'. */
 export function placeBlock(pump, w, spot) {
   if (!w || !spot) return 'none';
   if (pump.placed) return 'placed';
-  if (!spot.valid) return 'far';
+  if (!spot.valid) return spot.why || 'far';
   return null;
 }
 /** Put the pump down at the spot. Returns {ok, reason}. */
