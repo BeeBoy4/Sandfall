@@ -3,6 +3,7 @@
 // player's feet and facing the way you face. The legs lean forward from hips just behind the camera so the feet sit about half a metre ahead
 // of the camera: they only come into view when you pitch down past roughly 35-40 degrees. They swing when you walk.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const mat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 const SKIN = mat('#e2b088');
@@ -54,25 +55,53 @@ function buildLeg(side) {
   tube(shin.rubber, 0.076, 0.076, -(SHIN - 0.3), 0.03, RUBBER_SOLE); // dark rim at the top
   tube(shin.waders, 0.08, 0.068, 0, SHIN, WADER);
 
-  // feet: forward is -z, soles at ankle.y = -0.04 .. the ground
+  // feet: forward is -z, soles at ankle.y = -0.04 .. the ground. Rounded low-poly shapes, merged per material.
+  const merged = (geos, m) => { const o = new THREE.Mesh(mergeGeometries(geos.map((g) => g.index ? g.toNonIndexed() : g)), m); return o; };
+  const blob = (rx, ry, rz, x, y, z, sw = 8, sh = 6) => { // a squashed sphere
+    const g = new THREE.SphereGeometry(1, sw, sh); g.scale(rx, ry, rz); g.translate(x, y, z); return g;
+  };
+  // A rounded foot-shaped slab: outline in the xz plane (heel at +z, toes at -z), from y0 up to y0 + h.
+  const slab = (w, len, z0, y0, h, bevel = 0) => {
+    const sh = new THREE.Shape(); // shape y = -z (forward)
+    const hw = w / 2, hl = len / 2, hr = hw * 0.85;
+    sh.moveTo(0, -hl);
+    sh.bezierCurveTo(hr, -hl, hr * 0.95, -hl * 0.4, hw * 0.8, 0); // heel, round, outer side
+    sh.bezierCurveTo(hw * 1.05, hl * 0.35, hw * 1.0, hl, hw * 0.1, hl); // ball of the foot to a rounded toe end
+    sh.bezierCurveTo(-hw * 0.7, hl * 1.0, -hw * 1.1, hl * 0.4, -hw * 0.8, 0); // big-toe side
+    sh.bezierCurveTo(-hr * 0.95, -hl * 0.4, -hr, -hl, 0, -hl); // inner heel back round
+    const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, h - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel * 0.9, bevelSegments: 1, curveSegments: 6 });
+    g.rotateX(-Math.PI / 2); // shape y -> -z, extrude depth -> up
+    g.translate(0, y0 + bevel, z0);
+    return g;
+  };
   const skinFoot = (g) => {
-    g.add(box(0.1, 0.06, 0.26, SKIN, 0, -0.01, -0.06)); // foot
-    g.add(box(0.09, 0.07, 0.09, SKIN_DARK, 0, 0.0, 0.07)); // heel
-    for (let i = 0; i < 5; i++) { // toes
-      const t = box(0.02 - i * 0.0015, 0.025 - i * 0.002, 0.03, SKIN_DARK, -0.04 + i * 0.02, -0.025, -0.2 - (i === 0 ? 0.01 : 0));
-      g.add(t);
+    g.add(merged([
+      slab(0.098, 0.3, -0.055, -0.04, 0.055, 0.012), // sole-and-top of the foot, tapered, rounded heel and front
+      blob(0.046, 0.05, 0.055, 0, 0.012, 0.07), // heel / ankle
+      blob(0.04, 0.03, 0.08, 0, -0.005, -0.09), // instep
+    ], SKIN));
+    const toes = [];
+    for (let i = 0; i < 5; i++) { // toes: big toe first, a bit bigger
+      const r = i === 0 ? 0.02 : 0.0155 - i * 0.0009;
+      toes.push(blob(r, r * 0.8, r * 1.15, -0.034 + i * 0.0175, -0.022, -0.208 + i * 0.006 + (i === 0 ? -0.008 : 0), 6, 4));
     }
+    g.add(merged(toes, SKIN_DARK));
   };
   skinFoot(foot.bare);
   skinFoot(foot.sandals);
-  foot.sandals.add(box(0.115, 0.022, 0.31, SOLE, 0, -0.045, -0.07)); // sole
-  foot.sandals.add(box(0.12, 0.02, 0.025, STRAP, 0, 0.025, -0.1)); // strap over the toes
-  foot.sandals.add(box(0.12, 0.02, 0.025, STRAP, 0, 0.02, -0.0)); // strap over the instep
-  foot.sandals.add(box(0.1, 0.05, 0.02, STRAP, 0, 0.0, 0.125)); // heel strap
+  foot.sandals.add(merged([slab(0.112, 0.325, -0.07, -0.06, 0.02, 0.004)], SOLE)); // rounded sole
+  foot.sandals.add(merged([
+    new THREE.BoxGeometry(0.11, 0.016, 0.022).translate(0, 0.026, -0.1),
+    new THREE.BoxGeometry(0.11, 0.016, 0.022).translate(0, 0.02, 0),
+    blob(0.05, 0.03, 0.012, 0, 0.0, 0.125, 8, 4), // heel strap, curved round the heel
+  ].map((g) => g), STRAP));
   for (const [l, body, sole, w] of [['rubber', RUBBER, RUBBER_SOLE, 0.115], ['waders', WADER, WADER_DARK, 0.125]]) {
-    foot[l].add(box(w, 0.085, 0.3, body, 0, -0.0, -0.06)); // boot foot
-    foot[l].add(box(w + 0.01, 0.03, 0.33, sole, 0, -0.045, -0.065)); // thick sole
-    foot[l].add(box(w - 0.01, 0.09, 0.1, body, 0, 0.0, 0.07)); // ankle part
+    foot[l].add(merged([
+      blob(w * 0.5, 0.05, 0.1, 0, -0.005, -0.14, 8, 6), // rounded toe cap
+      slab(w * 0.94, 0.27, -0.05, -0.03, 0.06, 0.012), // boot foot
+      blob(w * 0.45, 0.06, 0.06, 0, 0.0, 0.075), // rounded heel / ankle part
+    ], body));
+    foot[l].add(merged([slab(w + 0.012, 0.335, -0.065, -0.062, 0.025, 0.006)], sole)); // thick sole with a rounded outline
   }
   return { hip, knee, ankle, thigh, shin, foot };
 }

@@ -24,12 +24,12 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **Shift** | Run |
 | **Mouse** | Look |
 | **1 / 2 / 3 / 4** or **mouse wheel** | Hands / mug / sand tool (made at the workbench) / sandbag wall (bought at the workbench; once it stands, slot 4 is the scoop pail, or the hand pump while you carry one) — one thing in your hand at a time (you can't switch while holding sand) |
-| **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades) · open the shop at the market stall · with the pail at the water inside your wall: scoop seawater · near your placed hand pump: pick it up · with the wall out: pick it up (only when all the water is out) |
+| **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades) · open the shop at the market stall · with the pail at the water inside your wall: scoop seawater · near your placed hand pump: pick it up · with the wall out: pick it up (only when all the water is out and the inside is filled up with sand) |
 | **F** | At the workbench: put the sand you're holding into it (that sand pays for upgrades). At the evaporator (or its hopper) with seawater in the pail: pour it all in (it boils into coins) · with the hand pump carried: empty its sack in |
 | **Click** | Throw sand (hands or tool — the ring shows where it lands) · **hold** with the mug out to drink, a slurp at a time · with the wall out: place it where the ghost is (green = allowed) · with the hand pump out: place it on the wall top · **hold** next to a placed pump (pail slot out): pump |
 | **Space** | Jump (jump into shallow water and you wade on the sea floor, into deep water and you swim; walk or swim back to land to climb out, health drains in the water) |
 | **F3** | Admin view: green = walk, blue = wade, yellow = almost land, red = water, plus the numbers |
-| **Esc** | Pause (the game saves) · continue with a **click anywhere**, **Enter** or **Space** (Esc also continues, but then click once to look around — browsers don't let Esc grab the mouse) · **Main menu** button → Continue / New game |
+| **Esc** | Pause (the game saves and the world freezes) · continue with a **click anywhere**, **Enter** or **Space** (Esc also continues, but then click once to look around — browsers don't let Esc grab the mouse) · **Main menu** button → Continue / New game |
 
 The game saves automatically every 30 seconds, when you pause, and when you close the tab.
 

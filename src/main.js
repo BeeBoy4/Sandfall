@@ -133,7 +133,7 @@ function updateEvapLabel(show) {
   }
   evapLabel.update(show, evap.tank, evapStats(evap).tank, sx, sy);
 }
-/** The tank boils all the time, in the menus and at the workbench too. */
+/** The tank boils all the time, at the workbench too (but not while paused: the frame loop skips it). */
 function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
 let benchNear = false, evapNear = false;
 let benchOpen = false, shopOpen = false;
@@ -195,7 +195,8 @@ function applyLoaded(l) {
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); wallet.money = l.money;
   applyStats(); // also sets the evaporator's level from the furnace steps you own, before it boils for the time you were away
-  wallet.money += catchUp(evap, l.evapAt); // it kept boiling while you were away
+  // It kept boiling while the page was closed, but not while you sat in the menu of this same page (the game was frozen).
+  if (!gameStarted) wallet.money += catchUp(evap, l.evapAt);
   wallView.sync(heightfield.wall); // deserialize already put the saved wall (or none) in the heightfield
   pumpStation.setPlaced(heightfield.wall, pump.placed);
   sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
@@ -302,14 +303,15 @@ function frame(now) {
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
-  shopStall.update(dt);
-  tickBoiling(dt);
   if (!playing) {
+    // Paused / title menu: the world is a frozen picture (nothing advances: no boiling, no pile, no animation).
     updateBenchLabel(false); updateEvapLabel(false);
-    hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera);
+    terrain.update(camera);
     if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
     signalReady(); requestAnimationFrame(frame); return;
   }
+  shopStall.update(dt);
+  tickBoiling(dt);
   if (benchOpen || shopOpen) {
     updateBenchLabel(false); updateEvapLabel(false);
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
@@ -400,7 +402,7 @@ function frame(now) {
       } else if ((pailHeld || pumpHeld) && nearWall) {
         // pick the wall up (only once all its water is out and no pump stands on it): the sea comes back in.
         // If you stood on it or inside it you end up in the sea.
-        if (pickupBlock(wall, pump)) refuse();
+        if (pickupBlock(wall, pump, heightfield)) refuse();
         else {
           fillBand(heightfield, wall); heightfield.setWall(null); wallView.sync(null); pumpStation.setPlaced(null, null); hands.throwFlick(); save();
           if (!heightfield.walkable(player.pos)) settleInWater(player, heightfield);
@@ -472,7 +474,7 @@ function frame(now) {
     else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
     else if (nearPumpNow) hintText = pailHeld && !pumpBlock(pump, wall) ? 'Hold click — pump · E — pick up the pump' : 'E — pick up the pump';
-    else if ((pailHeld || pumpHeld) && nearWall && !pickupBlock(wall, pump)) hintText = 'E — pick up the wall';
+    else if ((pailHeld || pumpHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });

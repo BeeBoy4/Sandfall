@@ -318,9 +318,13 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   is at or above sea level (>= 0.05 m) at its centre and both ends (`columnOnLand`); shoreline columns stay so no gap shows
   where water meets land. Decided when the wall is placed or loaded. The walk band only raises ground that is below sea
   level, so on land the ground is unchanged and the wall top starts where the bags start.
-- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`. Only when **all the water is out**
-  (`pickupBlock(w, pump)` is null); with water inside, or while a hand pump stands on the wall, the click is refused with the hotbar
-  shake and no text (`'water'` / `'pump'`).
+- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`. Only when **all the water is out
+  AND the inside is filled up with sand** (every grid cell inside the octagon is >= 0, i.e. land; `insideCells(hf, w)`, cached on the
+  wall) and no pump stands on it (`pickupBlock(w, pump, hf)` is null); otherwise the click is refused with the hotbar
+  shake and no text (`'water'` / `'sand'` / `'pump'`, checked in that order). The hint only shows when pick-up is allowed.
+  **Pause freezes the world:** while paused (or on the title menu) nothing advances (no boiling or money, no pile growth, no
+  hourglass/stall/evaporator animation); the scene is drawn as a frozen picture. Main menu -> Continue in the same page does not
+  count the menu time as boiling time (the offline catch-up only runs for a game loaded at page start).
 - **The wall leaves its shape (round 2):** on pick-up, `fillBand(hf, w)` (`game/wall.js`) raises every grid cell under the wall's
   band that is still water and borders inside cells that are land (height >= 0) to the average height of those land cells (set
   through `Heightfield.setHeight`, so the terrain chunks update, the cells count as player sand and are saved like thrown sand).

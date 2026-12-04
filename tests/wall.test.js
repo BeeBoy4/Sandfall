@@ -6,7 +6,7 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
+  distanceToOutline, insideCells, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
@@ -144,6 +144,20 @@ test('visualLevel: flat while full, otherwise at least a visible drop below the 
 test('pickupBlock: not while water is inside', () => {
   const w = makeWall(at(44), 0);
   expect(pickupBlock(w)).toBe('water'); drain(w, WALL_WATER); expect(pickupBlock(w)).toBeNull();
+});
+test('pickupBlock with the heightfield: water, then sand (inside not filled), then pump, then free', () => {
+  const hf = new Heightfield(), w = placed(hf);
+  expect(pickupBlock(w, null, hf)).toBe('water');
+  w.water = 0;
+  const cells = insideCells(hf, w);
+  expect(cells.length).toBeGreaterThan(2);
+  expect(pickupBlock(w, null, hf)).toBe('sand'); // drained, but the sea floor inside is still below 0
+  cells.forEach((c, i) => { if (i) hf.setHeight(c, 0.2, true); });
+  expect(pickupBlock(w, null, hf)).toBe('sand'); // one cell still low
+  hf.setHeight(cells[0], 0, true);
+  expect(pickupBlock(w, null, hf)).toBeNull();
+  expect(pickupBlock(w, { placed: { x: 0, y: 0 } }, hf)).toBe('pump');
+  expect(pickupBlock(w, null)).toBeNull(); // no heightfield: sand check skipped
 });
 test('aiming at the inner water: the view ray must meet the surface inside the octagon', () => {
   const hf = new Heightfield(), w = placed(hf);

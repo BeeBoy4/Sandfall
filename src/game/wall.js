@@ -148,11 +148,27 @@ export function drain(w, amount) {
   return take;
 }
 
-/** Can the wall be picked up? null when yes, else why not: 'water' (there is still seawater inside: pump or scoop it all out
- *  first) or 'pump' (a hand pump stands on the wall: pick it up first). `pump` is the pump's state ({ placed }) or null. */
-export function pickupBlock(w, pump = null) {
+/** The grid cells inside the octagon (judged by where each cell's centre is), sampled every 0.3 m. Cached on the wall (it never
+ *  moves), so asking again is free. Shared by fillBand and pickupBlock. */
+export function insideCells(hf, w) {
+  if (w._insideCells) return w._insideCells;
+  const step = 0.3, n = Math.ceil((w.radius + 1) / step), seen = new Set(), d = { x: 0, y: 0, z: 0 };
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const c = hf.cellAt(localToDir(w, i * step, j * step, d));
+    if (seen.has(c)) continue;
+    cellToDir(c, d);
+    if (inside(w, d.x, d.y, d.z)) seen.add(c);
+  }
+  return (w._insideCells = [...seen]);
+}
+
+/** Can the wall be picked up? null when yes, else why not, in this order: 'water' (seawater still inside: pump or scoop it all
+ *  out), 'sand' (the inside isn't filled up yet: some cell inside is still below 0, i.e. not land), 'pump' (a hand pump stands
+ *  on the wall: pick it up first). `pump` is the pump's state ({ placed }) or null. Without `hf` the sand check is skipped. */
+export function pickupBlock(w, pump = null, hf = null) {
   if (!w) return 'none';
   if (w.water > 1e-6) return 'water';
+  if (hf) for (const c of insideCells(hf, w)) if (hf.height(c) < 0) return 'sand';
   if (pump && pump.placed) return 'pump';
   return null;
 }
@@ -189,20 +205,14 @@ export function wallFromSave(d) {
 export function fillBand(hf, w) {
   if (!w) return [];
   const step = 0.3, n = Math.ceil((w.radius + 1) / step), cell = (R * Math.PI / 2) / GRID_N;
-  const bandCells = new Set(), insideCells = new Set(), d = { x: 0, y: 0, z: 0 };
+  const bandCells = new Set(), d = { x: 0, y: 0, z: 0 };
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
     localToDir(w, i * step, j * step, d);
     if (onBand(w, d.x, d.y, d.z)) bandCells.add(hf.cellAt(d));
   }
-  // inside cells: judged by where the cell's centre is
-  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
-    const c = hf.cellAt(localToDir(w, i * step, j * step, d));
-    if (insideCells.has(c)) continue;
-    cellToDir(c, d);
-    if (inside(w, d.x, d.y, d.z)) insideCells.add(c);
-  }
+  const inCells = insideCells(hf, w);
   const pos = (c) => { const q = cellToDir(c, { x: 0, y: 0, z: 0 }); return q; };
-  const inPos = [...insideCells].map((c) => [c, pos(c)]);
+  const inPos = inCells.map((c) => [c, pos(c)]);
   const raised = [], newH = [];
   for (const c of bandCells) {
     if (hf.height(c) >= 0) continue;

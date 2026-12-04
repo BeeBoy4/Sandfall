@@ -47,7 +47,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
-  - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out (and no pump stands on it).
+  - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
 - **The evaporator and money (money loop, slice B):**
   - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.
   - F near it (or its funnel-shaped hopper) with the pail out pours it all in (only what fits goes in).
@@ -116,11 +116,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail, or the hand pump while you carry it) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty (wall or pail out, near it) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (wall or pail out, near it) |
 | F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view |
-| Esc | pause · continue with a click anywhere, Enter or Space |
+| Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
 
 ## 6. How we work
 - **The designer** plays each part and steers.
