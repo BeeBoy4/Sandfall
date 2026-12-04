@@ -28,7 +28,7 @@ const CANVAS = new THREE.MeshLambertMaterial({ color: '#7d8a4c', flatShading: tr
 const LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5432', flatShading: true });
 const BURLAP = new THREE.MeshLambertMaterial({ color: '#c8a66e', flatShading: true });
 const BURLAP_LIGHT = new THREE.MeshLambertMaterial({ color: '#e2c88f', flatShading: true });
-const BAG_BURLAP = new THREE.MeshLambertMaterial({ color: '#f2d88c', emissive: '#6a5224', flatShading: true }); // sack cloth: a touch self-lit so it reads light even in shade
+const BAG_BURLAP = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a2a10', flatShading: true, vertexColors: true }); // vertex colours give the cloth its tone and a darker underside // sack cloth: a touch self-lit so it reads light even in shade
 const ROPE = new THREE.MeshLambertMaterial({ color: '#6e5232', flatShading: true });
 const METAL = new THREE.MeshLambertMaterial({ color: '#b9c2c8', flatShading: true });
 const METAL_IN = new THREE.MeshLambertMaterial({ color: '#8e989f', flatShading: true, side: THREE.BackSide });
@@ -209,9 +209,10 @@ function buildBag(kind) {
   } else {
     // a burlap money-bag sack hanging from the fist: the hand grips the gathered, tied neck, a ruffled flare sticks out above the fist,
     // a rope tie sits just under it, and the body below is a plump pear: narrow neck, wide low shoulders, flat-ish rounded base
+    const neckMat = new THREE.MeshLambertMaterial({ color: '#e6c273', emissive: '#2a2010', flatShading: true });
     const burlap2 = BAG_BURLAP.clone(); burlap2.side = THREE.DoubleSide;
     // ruffle a lathe: radius wobbles with the angle (folds), more toward the free edge
-    const ruffle = (geo, folds, amp, seed = 0, jag = 0) => {
+    const ruffle = (geo, folds, amp, seed = 0, jag = 0, tone = [0.55, 1]) => {
       const p = geo.attributes.position;
       let ymin = Infinity, ymax = -Infinity;
       for (let i = 0; i < p.count; i++) { ymin = Math.min(ymin, p.getY(i)); ymax = Math.max(ymax, p.getY(i)); }
@@ -222,18 +223,25 @@ function buildBag(kind) {
         p.setXYZ(i, Math.cos(a) * r * k, y + jag * t * Math.cos(a * folds * 1.5 + seed), Math.sin(a) * r * k);
       }
       geo.computeVertexNormals();
+      // tone: lightest on top, darker down the belly and under the base, so the round form reads
+      const col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const t = (p.getY(i) - ymin) / (ymax - ymin || 1), k = tone[0] + (tone[1] - tone[0]) * t;
+        col[i * 3] = 1.0 * k; col[i * 3 + 1] = 0.84 * k; col[i * 3 + 2] = 0.5 * k;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       return geo;
     };
     // frill: the gathered top, flaring from the tie up past the fist, ragged at the free edge
-    const fprof = [[0.012, -0.03], [0.015, 0.0], [0.02, 0.04], [0.036, 0.08], [0.056, 0.115], [0.05, 0.126]].map(([r, y]) => new THREE.Vector2(r, y));
-    const frill = add(bag, ruffle(new THREE.LatheGeometry(fprof, 14), 7, 0.3, 1, 0.012), burlap2, 0, 0, 0);
+    const fprof = [[0.012, -0.03], [0.015, 0.0], [0.02, 0.04], [0.036, 0.08], [0.056, 0.115], [0.05, 0.126], [0.032, 0.13], [0.012, 0.124], [0, 0.122]].map(([r, y]) => new THREE.Vector2(r, y));
+    const frill = add(bag, ruffle(new THREE.LatheGeometry(fprof, 16), 7, 0.3, 1, 0.012, [0.7, 1.05]), burlap2, 0, 0, 0);
     frill.scale.z = 0.8;
-    add(bag, new THREE.CylinderGeometry(0.02, 0.026, 0.035, 8), BAG_BURLAP, 0, -0.016, 0);
+    add(bag, new THREE.CylinderGeometry(0.02, 0.026, 0.035, 8), neckMat, 0, -0.016, 0);
     add(bag, new THREE.TorusGeometry(0.025, 0.005, 4, 10), ROPE, 0, -0.026, 0, Math.PI / 2);
     // body: lathe from the neck down, folds near the neck smoothing out toward the plump belly
     const prof = [[0.026, 0], [0.05, -0.014], [0.085, -0.04], [0.108, -0.08], [0.12, -0.125], [0.122, -0.165], [0.117, -0.2], [0.1, -0.22], [0.06, -0.228], [0, -0.23]]
-      .map(([r, y]) => new THREE.Vector2(r, y));
-    const sack = add(body, ruffle(new THREE.LatheGeometry(prof, 14), 6, 0.1, 0.5), BAG_BURLAP, 0, 0, 0);
+      .reverse().map(([r, y]) => new THREE.Vector2(r, y)); // bottom to top: the winding then faces outward
+    const sack = add(body, ruffle(new THREE.LatheGeometry(prof, 20), 6, 0.1, 0.5, 0, [0.45, 1.2]), BAG_BURLAP, 0, 0, 0);
     sack.scale.set(1.08, 1, 0.72);
     body.position.y = -0.03;
   }
