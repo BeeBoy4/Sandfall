@@ -61,6 +61,8 @@ const POSES = {
   // both hands, palms up, a shallow bowl: fingers together and slightly curled at the tips, thumb alongside the index
   cupped: { fingers: [[0.12, 0.45], [0.1, 0.45], [0.12, 0.45], [0.16, 0.45]], thumb: [0.55, 0.15] },
   grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.55, 0.3] },
+  // a firm fist round a tool handle (spoon, shovels, the bucket's wire): all four fingers wrapped right round it, thumb over the front
+  fist: { fingers: [[1.4, 1.35], [1.38, 1.5], [1.4, 1.4], [1.45, 0.75]], thumb: [1.8, 0.8] },
   // round the water bottle's body: a looser fist (the bottle is much wider than a mug handle)
   bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
 };
@@ -93,6 +95,9 @@ function makeFinger(r, l1, l2) {
   base.add(mid);
   return { base, mid, tip };
 }
+
+// where the handle passes through a fist (hand space): the middle of the hole between the palm and the curled fingers
+const FIST_GRIP = new THREE.Vector3(0, -0.027, -0.072);
 
 function buildHand() {
   const hand = new THREE.Group();
@@ -263,20 +268,24 @@ function buildSandbag() {
   return g;
 }
 
-/** Sand tools held in the fist. Each is built with the grip at the origin, the handle running forward (-z), up = +y.
+/** Sand tools held in a fist. Each is built with the handle's grip point at the origin, the handle running forward (-z), up = +y.
  *  `spot` is where carried sand sits (its +y is up from the blade/bowl), `r` the size of the heap there.
- *  pitch/yaw/roll: how it's held in view (camera space). */
+ *  hold: how the hand grips it. The handle axis runs across the curled fingers (the hand's x axis, index side = -x, toward the
+ *  scoop): `dir` is that direction in camera space toward the scoop end, `fore` the way the forearm comes in from, `face` which
+ *  way (camera space) the scoop's up side faces, `roll` turns the fist about the handle, `at` where the fist is in view, `shift` slides the tool along the handle
+ *  (+ = toward the pinky side, more handle out the bottom). A `hang` tool (the bucket) just hangs from its bail instead:
+ *  `hang` = [pitch, yaw] of the pail in camera space, `dir` the bail's direction. */
 function buildTool(kind) {
   const g = new THREE.Group(), spot = new THREE.Object3D();
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
-  const rod = (r, len, mat, z0) => add(new THREE.CylinderGeometry(r, r, len, 7), mat, 0, 0, z0 - len / 2, Math.PI / 2);
+  const rod = (r, len, mat, z0) => add(new THREE.CylinderGeometry(r, r, len, 8), mat, 0, 0, z0 - len / 2, Math.PI / 2);
   // a shallow tray: floor plus low side and back walls (sand sits on the floor)
   const tray = (w, d, lip, mat, z0) => {
     add(new THREE.BoxGeometry(w, 0.004, d), mat, 0, 0, z0 - d / 2);
     for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.004, lip, d), mat, sx * w / 2, lip / 2, z0 - d / 2);
     add(new THREE.BoxGeometry(w, lip, 0.004), mat, 0, lip / 2, z0);
   };
-  let r = 0.02, pitch = 0.12, yaw = 0.3, roll = 0;
+  let r = 0.02, hold;
   if (kind === 'spoon') {
     rod(0.0045, 0.12, METAL, 0.035);
     const bowl = add(new THREE.SphereGeometry(0.024, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), METAL, 0, 0.008, -0.1);
@@ -284,33 +293,56 @@ function buildTool(kind) {
     const bowlIn = add(new THREE.SphereGeometry(0.0235, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), METAL_IN, 0, 0.0085, -0.1);
     bowlIn.scale.set(1, 0.55, 1.35);
     spot.position.set(0, 0.0, -0.1); r = 0.018;
-    g.scale.setScalar(1.35);
+    g.scale.setScalar(1.6);
+    hold = { dir: [-0.42, 0.45, -0.78], fore: [0.55, -0.45, 0.7], face: [0, 1, 0.5], at: [0.13, -0.11, -0.4], shift: 0.004, roll: 0.5 };
   } else if (kind === 'toyShovel') {
     rod(0.007, 0.14, TOY_RED, 0.04);
     add(new THREE.SphereGeometry(0.011, 8, 6), TOY_RED, 0, 0, 0.045);
     add(new THREE.BoxGeometry(0.022, 0.012, 0.02), TOY_YELLOW, 0, 0.002, -0.105);
     tray(0.07, 0.075, 0.016, TOY_BLUE, -0.11);
     spot.position.set(0, 0.004, -0.15); r = 0.026;
+    hold = { dir: [-0.42, 0.45, -0.78], fore: [0.55, -0.45, 0.7], face: [0, 1, 0.5], at: [0.13, -0.11, -0.4], shift: 0, roll: 0.5 };
   } else if (kind === 'shovel') {
-    rod(0.0085, 0.26, WOOD, 0.1);
-    add(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 7), METAL, 0, 0, -0.175, Math.PI / 2);
-    tray(0.095, 0.11, 0.018, METAL, -0.185);
+    // a long-handled shovel: a T-grip at the back, the shaft through the fist, the blade out front
+    rod(0.0075, 0.4, WOOD, 0.2);
+    add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.085, 8), WOOD, 0, 0, 0.2, 0, 0, Math.PI / 2);
+    add(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 8), METAL, 0, 0, -0.215, Math.PI / 2);
+    tray(0.095, 0.11, 0.018, METAL, -0.225);
     // rounded front edge
-    add(new THREE.CylinderGeometry(0.0475, 0.0475, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.295).scale.set(1, 1, 0.35);
-    spot.position.set(0, 0.004, -0.24); r = 0.036; pitch = 0.1; yaw = 0.36;
+    add(new THREE.CylinderGeometry(0.0475, 0.0475, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.335).scale.set(1, 1, 0.35);
+    spot.position.set(0, 0.004, -0.28); r = 0.036;
+    hold = { dir: [-0.35, 0.05, -0.93], fore: [0.5, -0.2, 0.85], face: [0, 1, 0.9], at: [0.16, -0.145, -0.38], shift: 0, roll: 0.5 };
   } else if (kind === 'bucket') {
-    // held by the bail: the pail hangs below the fist, rim tipped toward you so you see the sand inside
-    const body = add(new THREE.CylinderGeometry(0.055, 0.044, 0.09, 12, 1, true), PAIL, 0, -0.085, 0);
+    // held by the bail: the wire runs straight across the curled fingers, the pail hangs below the fist, rim tipped toward you so
+    // you see the sand inside
+    const RIM = -0.075;
+    const body = add(new THREE.CylinderGeometry(0.055, 0.044, 0.09, 12, 1, true), PAIL, 0, RIM - 0.045, 0);
     body.userData.body = true;
-    add(new THREE.CylinderGeometry(0.044, 0.044, 0.004, 12), PAIL, 0, -0.13, 0);
-    add(new THREE.TorusGeometry(0.055, 0.003, 4, 14), METAL, 0, -0.04, 0, Math.PI / 2);
-    add(new THREE.TorusGeometry(0.056, 0.0025, 4, 12, Math.PI), METAL, 0, -0.04, 0, 0, Math.PI / 2, 0);
-    const fill = add(new THREE.CircleGeometry(0.05, 12), SAND, 0, -0.12, 0, -Math.PI / 2);
-    g.userData.fill = fill;
-    spot.position.set(0, -0.12, 0); r = 0.04; pitch = 0.75; yaw = 0; roll = 0;
+    add(new THREE.CylinderGeometry(0.044, 0.044, 0.004, 12), PAIL, 0, RIM - 0.09, 0);
+    add(new THREE.TorusGeometry(0.055, 0.003, 4, 14), METAL, 0, RIM, 0, Math.PI / 2);
+    const bail = new THREE.CatmullRomCurve3([[-0.055, RIM, 0], [-0.047, -0.03, 0], [-0.03, 0, 0], [0.03, 0, 0], [0.047, -0.03, 0], [0.055, RIM, 0]].map((p) => new THREE.Vector3(...p)));
+    add(new THREE.TubeGeometry(bail, 16, 0.0025, 5), METAL, 0, 0, 0);
+    const fill = add(new THREE.CircleGeometry(0.05, 12), SAND, 0, RIM - 0.08, 0, -Math.PI / 2);
+    g.userData.fill = fill; g.userData.fillY = RIM - 0.085;
+    spot.position.set(0, RIM - 0.08, 0); r = 0.04;
+    hold = { dir: [-0.15, 0, 1], fore: [1, -0.3, 0.2], at: [0.13, -0.01, -0.42], shift: 0, hang: [0.35, Math.PI / 2] };
   }
   g.add(spot);
-  return { group: g, spot, r, pitch, yaw, roll, kind };
+  // static hand orientation (hand space -> camera space) and the tool's orientation inside the hand
+  const dir = new THREE.Vector3(...hold.dir).normalize(), fore = new THREE.Vector3(...hold.fore);
+  const xh = dir.clone().negate(), zh = fore.clone().addScaledVector(xh, -fore.dot(xh)).normalize(), yh = new THREE.Vector3().crossVectors(zh, xh);
+  // `roll` turns the fist about the handle (to show more of the thumb side), the tool itself stays put in view
+  const rollQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), hold.roll || 0);
+  const qHand = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xh, yh, zh)).multiply(rollQ);
+  // the tool's own orientation in view: its -z toward `dir`, its +y toward `face` (camera space; the bucket just hangs by `hang`)
+  let qCam;
+  if (hold.hang) qCam = new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.hang[0], hold.hang[1], 0, 'XYZ'));
+  else {
+    const zt = dir.clone().negate(), face = new THREE.Vector3(...hold.face), yt = face.addScaledVector(zt, -face.dot(zt)).normalize(), xt = new THREE.Vector3().crossVectors(yt, zt);
+    qCam = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xt, yt, zt));
+  }
+  const qTool = qHand.clone().invert().multiply(qCam);
+  return { group: g, spot, r, kind, qHand, qTool, dir, at: new THREE.Vector3(...hold.at), shift: hold.shift };
 }
 
 /** The scoop pail: a small tin pail with a wire handle, held by the wire in the fist (grip at the origin, the pail hanging below, like the
@@ -437,7 +469,7 @@ export function createHands() {
   let throwT = 1; // 0..1 animation progress
   let drinking = false, drinkK = 0, slurpT = 1; // mug at the mouth (0..1, eased) and a little pulse per slurp
   let bobT = 0, trickleT = 0, mugTilt = 0, scoopT = 1, fillT = 1;
-  const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const _rigBase = new THREE.Quaternion(), _qTip = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0);
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
   const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -525,7 +557,8 @@ export function createHands() {
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
-      else if (shown === 'tool' || shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
+      else if (shown === 'tool') target = POSES.fist;
+      else if (shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
       else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
@@ -592,8 +625,8 @@ export function createHands() {
       // tool: same upright fist as the mug; scooping dips the blade into the pile, throwing swings it forward
       let tPitch = 0, tRoll = 0;
       if (shown === 'tool' && tool) {
-        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
-        if (tool.kind === 'bucket') { y += 0.05; x -= 0.01; }
+        // x/y/z is where the fist (the grip point) is; the hand is turned to suit the tool (see buildTool)
+        x = tool.at.x; y = tool.at.y - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = tool.at.z;
         if (scoopT < 1) { const k = bell(scoopT, 0.35, 0.55); y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; tPitch -= 0.7 * k; }
         if (throwT < 1) {
           const t = throwT;
@@ -633,16 +666,22 @@ export function createHands() {
       rig.rotation.set(rx, ry, rz);
       // the bottle stays put in the hand: while drinking the whole hand tips (not the bottle inside the fist)
       const bottleTip = shown === 'mug' && cup.kind === 'bottle' ? mugTilt - 0.35 : 0;
+      if (shown === 'tool' && tool) {
+        // the hand is turned to suit the tool; scooping / throwing tip the whole fist about the grip point, so the tool never slips in it
+        _qa.setFromAxisAngle(_X, tPitch);
+        if (tRoll) _qa.multiply(_qb.setFromAxisAngle(tool.dir, tRoll));
+        rig.quaternion.copy(_qa).multiply(tool.qHand);
+        rig.position.set(x, y, z).sub(_v.copy(FIST_GRIP).applyQuaternion(rig.quaternion));
+      }
       _rigBase.copy(rig.quaternion);
       if (bottleTip) rig.quaternion.premultiply(_qTip.setFromAxisAngle(_X, bottleTip));
       if (tool) {
         tool.group.visible = shown === 'tool';
         if (tool.group.visible) {
           rig.updateMatrixWorld(true);
-          // grip: inside the curl of the middle finger, like the mug handle
-          fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
-          tool.group.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
-          tool.group.rotation.set(tool.pitch + tPitch, tool.yaw, tool.roll + tRoll, 'YXZ');
+          // the handle runs through the middle of the curled fingers
+          tool.group.quaternion.copy(rig.quaternion).multiply(tool.qTool);
+          tool.group.position.set(x, y, z).addScaledVector(_v.set(tool.shift, 0, 0).applyQuaternion(rig.quaternion), 1);
           const full = Math.min(1, carried / Math.max(1, toolAmount));
           const showHeap = carried > 0 && !(throwT < 1 && throwT >= 0.4) && !(scoopT < 0.45);
           toolHeap.visible = showHeap;
@@ -650,7 +689,7 @@ export function createHands() {
             // bucket: the sand level rises inside
             const fill = tool.group.userData.fill;
             fill.visible = carried > 0 && !(throwT < 1 && throwT >= 0.4);
-            fill.position.y = -0.125 + 0.07 * full; tool.spot.position.y = fill.position.y;
+            fill.position.y = tool.group.userData.fillY + 0.07 * full; tool.spot.position.y = fill.position.y;
             const s = 0.82 + 0.2 * full; fill.scale.set(s, s, 1);
           }
           if (showHeap) {
