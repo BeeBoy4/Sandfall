@@ -42,6 +42,8 @@ const POSES = {
   // reaching for the pile: fingers just slightly opened and relaxed (not stretched flat)
   reach: { fingers: [[0.3, 0.3], [0.32, 0.32], [0.38, 0.36], [0.42, 0.4]], thumb: [0.1, 0.15] },
   // fist through the mug handle, thumb resting on top of the handle
+  // both hands, palms up, a shallow bowl: fingers together and slightly curled at the tips, thumb alongside the index
+  cupped: { fingers: [[0.12, 0.45], [0.1, 0.45], [0.12, 0.45], [0.16, 0.45]], thumb: [0.55, 0.15] },
   grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.55, 0.3] },
 };
 
@@ -248,6 +250,14 @@ export function createHands() {
     heapOffsets.push(new THREE.Vector3(Math.cos(a) * r, y - r * 0.4, Math.sin(a) * r));
   }
   rig.add(heap);
+  // the mound held in two cupped hands: one wide, low dome centred on the seam (x split between the two heaps)
+  const MOUND = 120;
+  const moundOffsets = [];
+  for (let i = 0; i < MOUND; i++) {
+    const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random());
+    const cx = Math.cos(a) * rr, cz = Math.sin(a) * rr;
+    moundOffsets.push(new THREE.Vector3(cx * 0.05, (1 - rr * rr) * 0.034 * (0.6 + 0.4 * Math.random()) + 0.004, cz * 0.04 - 0.012));
+  }
 
   // grains trickling down from the pinch, and grains flung by a throw (camera-space particles)
   const PMAX = 80;
@@ -304,6 +314,7 @@ export function createHands() {
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
   const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
+  const _invR = new THREE.Matrix4(), _invL = new THREE.Matrix4(), _mc = new THREE.Vector3(), _pv = { x: 0, y: 0, z: 0 };
 
   function applyPoseTo(h, st, target, k) {
     for (let f = 0; f < 4; f++) for (let j = 0; j < 2; j++) st.fingers[f][j] = lerp(st.fingers[f][j], target.fingers[f][j], k);
@@ -364,12 +375,19 @@ export function createHands() {
       bobT += dt * (moving ? (sprint ? 13 : 9) : 1.6);
       const bobAmp = moving ? (sprint ? 0.014 : 0.009) : 0.003;
 
+      // "Both hands": two palms-up hands cupped together like a bowl (the one-hand look keeps the pinch)
+      const pairHands = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands';
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug' || shown === 'tool') target = POSES.grip;
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
+      if (pairHands) {
+        target = POSES.cupped;
+        if (throwT < 1 && throwT >= 0.35) target = POSES.open;
+        else if (scoopT < 0.45) target = POSES.open;
+      }
       applyPose(target, Math.min(1, dt * 14));
 
       // rig position: rest + bob + switch drop + throw flick + drink lift
@@ -385,6 +403,24 @@ export function createHands() {
         // reach down and forward to the pile, fingers open; pinch at the bottom; lift back
         const k = bell(scoopT, 0.35, 0.55);
         y -= 0.06 * k; z -= 0.06 * k; x -= 0.04 * k; rx -= 0.75 * k;
+      }
+      if (pairHands) {
+        // both hands low in front, palms up (rolled half a turn), inner little-finger edges touching and a bit lower,
+        // fingers forward and slightly inward
+        x = 0.05; y = -0.135 - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = -0.3 + Math.cos(bobT * 0.5) * bobAmp * 0.6;
+        rx = 0.12; ry = 0.1; rz = Math.PI + 0.3;
+        if (scoopT < 1) {
+          // dip down and forward together, tip the fingers down to scoop, come back up
+          const k = bell(scoopT, 0.35, 0.55);
+          y -= 0.025 * k; z -= 0.06 * k; rx -= 0.3 * k;
+        }
+        if (throwT < 1) {
+          // wind back a little, then fling up and forward
+          const t = throwT;
+          const wind = t < 0.3 ? ease(t / 0.3) : 1 - ease((t - 0.3) / 0.7);
+          const fling = t < 0.3 ? -0.3 * ease(t / 0.3) : Math.sin(((t - 0.3) / 0.7) * Math.PI);
+          z -= 0.12 * fling; y += 0.07 * fling + 0.01 * wind; rx += 0.45 * fling - 0.2 * wind;
+        }
       }
       if (shown === 'mug') {
         // mug held by its handle, hand to the right of it; drinking lifts it to the mouth
@@ -420,6 +456,7 @@ export function createHands() {
         }
       }
       rig.position.set(x, y, z);
+      rig.rotation.order = pairHands ? 'YXZ' : 'XYZ';
       rig.rotation.set(rx, ry, rz);
       if (tool) {
         tool.group.visible = shown === 'tool';
@@ -476,7 +513,7 @@ export function createHands() {
       }
 
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)
-      const pinchHeap = shown === 'hands' && carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
+      const pinchHeap = shown === 'hands' && !pairHands && carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
       heap.visible = pinchHeap;
       rig.updateMatrixWorld(true);
       thumb.tip.getWorldPosition(_tipA); fingers[0].tip.getWorldPosition(_tipB);
@@ -500,39 +537,62 @@ export function createHands() {
         }
       }
       // a throw flings a spray of grains forward out of the fingertips
-      if (shown === 'hands' && throwT >= 0.35 && throwT - dt / 0.38 < 0.35) {
+      if (shown === 'hands' && !pairHands && throwT >= 0.35 && throwT - dt / 0.38 < 0.35) {
         _v.copy(centre); rig.localToWorld(_v);
         for (let k = 0; k < 24; k++) emit(_v, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
       }
       // --- left hand ---
-      const pairHands = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands';
       leftRig.visible = pairHands || !!bag;
       heapL.visible = false;
       if (bag) bag.bag.visible = true;
       if (pairHands) {
-        // mirror image of the right hand, doing the same thing
-        leftRig.position.set(-x, y, z); leftRig.rotation.set(rx, -ry, -rz);
+        // mirror image of the right hand (palms up, little fingers meeting in the middle)
+        leftRig.position.set(-x, y, z);
+        leftRig.rotation.order = 'YXZ';
+        leftRig.rotation.set(rx, -ry, -rz);
         applyPoseTo(L, curL, target, Math.min(1, dt * 14));
-        leftRig.updateMatrixWorld(true);
-        L.thumb.tip.getWorldPosition(_tipA); L.fingers[0].tip.getWorldPosition(_tipB);
-        const cL = _tipA.add(_tipB).multiplyScalar(0.5);
-        if (pinchHeap) {
-          const n = Math.min(GRAINS, Math.round(26 + 17 * carried / 2));
-          heapL.count = n; heapL.visible = true;
-          const local = leftRig.worldToLocal(cL.clone());
+        rig.updateMatrixWorld(true); leftRig.updateMatrixWorld(true);
+        // middle of the two palms
+        _mc.set(0, 0, -0.05).applyMatrix4(rig.matrixWorld);
+        _v.set(0, 0, -0.05).applyMatrix4(leftRig.matrixWorld);
+        _mc.add(_v).multiplyScalar(0.5);
+        const fill = Math.min(1, carried / Math.max(1, carryMax));
+        const moundOn = carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
+        heap.visible = moundOn; heapL.visible = moundOn;
+        if (moundOn) {
+          _invR.copy(rig.matrixWorld).invert(); _invL.copy(leftRig.matrixWorld).invert();
+          const n = Math.min(MOUND, Math.round(40 + 80 * fill)), sc = 0.8 + 0.3 * fill;
+          let nr = 0, nl = 0;
           for (let i = 0; i < n; i++) {
-            _v.copy(heapOffsets[i]).multiplyScalar(0.85).add(local);
-            heapL.setMatrixAt(i, _m.makeTranslation(_v.x, _v.y, _v.z));
+            const o = moundOffsets[i], right = o.x >= 0;
+            if ((right ? nr : nl) >= GRAINS) continue;
+            _v.set(o.x * sc, o.y * (0.7 + 0.5 * fill) + 0.012, o.z * sc).add(_mc).applyMatrix4(right ? _invR : _invL);
+            (right ? heap : heapL).setMatrixAt(right ? nr++ : nl++, _m.makeScale(1.7, 1.5, 1.7).setPosition(_v));
           }
-          heapL.instanceMatrix.needsUpdate = true;
+          heap.count = nr; heapL.count = nl;
+          heap.instanceMatrix.needsUpdate = true; heapL.instanceMatrix.needsUpdate = true;
+          // a light trickle of grains from the seam and from the outer edges, more when fuller
+          trickleT -= dt;
+          if (trickleT <= 0) {
+            trickleT = 1 / (3 + 9 * fill) * (0.6 + 0.8 * Math.random());
+            const w = Math.random();
+            const px = w < 0.5 ? (Math.random() - 0.5) * 0.02 : (w < 0.75 ? 0.1 : -0.1) + (Math.random() - 0.5) * 0.02;
+            _v.set(_mc.x + px, _mc.y - 0.012, _mc.z + 0.01 + Math.random() * 0.03);
+            _pv.x = (Math.random() - 0.5) * 0.02; _pv.y = -0.04; _pv.z = 0;
+            emit(_v, _pv);
+          }
         }
-        if (shown === 'hands' && throwT >= 0.35 && throwT - dt / 0.38 < 0.35) {
-          for (let k = 0; k < 18; k++) emit(cL, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
+        if (throwT >= 0.35 && throwT - dt / 0.38 < 0.35 && carried > 0) {
+          for (const rg of [rig, leftRig]) {
+            _v.set(0, 0, -0.08).applyMatrix4(rg.matrixWorld);
+            for (let k = 0; k < 16; k++) emit(_v, { x: (Math.random() - 0.5) * 0.4, y: 0.15 + Math.random() * 0.3, z: -1.2 - Math.random() * 0.8 });
+          }
         }
       } else if (bag) {
         // left fist holding the pouch (hanging) or the sack's neck (sack over the shoulder)
         const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
         leftRig.position.set(sack ? -0.19 : -0.19, (sack ? -0.19 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
+        leftRig.rotation.order = 'XYZ';
         leftRig.rotation.set(0.95, 0.1, 1.4);
         applyPoseTo(L, curL, POSES.grip, Math.min(1, dt * 14));
         leftRig.updateMatrixWorld(true);
