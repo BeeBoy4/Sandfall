@@ -40,6 +40,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 // Finger curl poses: [base joint, middle joint] per finger (index, middle, ring, pinky), thumb [swing, curl].
+// both hands together (palms up) are drawn a little smaller than the one-hand rig (designer request)
+const PAIR_SCALE = 0.88;
 const POSES = {
   relaxed: { fingers: [[0.35, 0.35], [0.4, 0.4], [0.45, 0.45], [0.5, 0.5]], thumb: [0.25, 0.2] },
   pinch: { fingers: [[0.95, 0.75], [1.05, 0.7], [1.4, 1.3], [1.5, 1.35]], thumb: [0.95, 0.35] },
@@ -467,7 +469,7 @@ export function createHands() {
       if (pairHands) {
         // both hands low in front, palms up (rolled half a turn), inner little-finger edges touching and a bit lower,
         // fingers forward and slightly inward
-        x = 0.05; y = -0.135 - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = -0.3 + Math.cos(bobT * 0.5) * bobAmp * 0.6;
+        x = 0.05 * PAIR_SCALE; y = -0.135 - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = -0.3 + Math.cos(bobT * 0.5) * bobAmp * 0.6;
         rx = 0.12; ry = 0.1; rz = Math.PI + 0.3;
         if (scoopT < 1) {
           // dip down and forward together, tip the fingers down to scoop, come back up
@@ -527,6 +529,8 @@ export function createHands() {
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; }
       }
       rig.position.set(x, y, z);
+      rig.scale.setScalar(pairHands ? PAIR_SCALE : 1);
+      leftRig.scale.setScalar(pairHands ? PAIR_SCALE : 1);
       rig.rotation.order = pairHands ? 'YXZ' : 'XYZ';
       rig.rotation.set(rx, ry, rz);
       // the bottle stays put in the hand: while drinking the whole hand tips (not the bottle inside the fist)
