@@ -293,14 +293,14 @@ function buildTool(kind) {
     bowlIn.scale.set(1, 0.55, 1.35);
     spot.position.set(0, 0.0, -0.1); r = 0.018;
     g.scale.setScalar(1.6);
-    hold = { rot: [0.5, 0.2, -1.3], face: [0, 0.5, 1], shift: 0.004 };
+    hold = { rot: [0.75, 0.2, -1.3], face: [0, 0.5, 1], shift: 0.004 };
   } else if (kind === 'toyShovel') {
     rod(0.007, 0.14, TOY_RED, 0.04);
     add(new THREE.SphereGeometry(0.011, 8, 6), TOY_RED, 0, 0, 0.045);
     add(new THREE.BoxGeometry(0.022, 0.012, 0.02), TOY_YELLOW, 0, 0.002, -0.105);
     tray(0.07, 0.075, 0.016, TOY_BLUE, -0.11);
     spot.position.set(0, 0.004, -0.15); r = 0.026;
-    hold = { rot: [0.5, 0.2, -1.3], face: [0, 0.5, 1], shift: 0 };
+    hold = { rot: [0.75, 0.2, -1.3], face: [0, 0.5, 1], shift: 0 };
   } else if (kind === 'shovel') {
     // a long-handled shovel: a T-grip at the back, the shaft through the fist, the blade out front
     rod(0.0075, 0.4, WOOD, 0.2);
@@ -310,7 +310,7 @@ function buildTool(kind) {
     // rounded front edge
     add(new THREE.CylinderGeometry(0.0475, 0.0475, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.335).scale.set(1, 1, 0.35);
     spot.position.set(0, 0.004, -0.28); r = 0.036;
-    hold = { rot: [0.1, 0.2, -1.3], face: [0, 0.6, 1], shift: 0.09 };
+    hold = { rot: [0.35, 0.2, -1.3], face: [0, 0.6, 1], shift: 0.09 };
   } else if (kind === 'bucket') {
     // held by the bail: the wire runs straight across the curled fingers, the pail hangs below the fist, rim tipped toward you so
     // you see the sand inside
@@ -333,8 +333,9 @@ function buildTool(kind) {
   const dir = new THREE.Vector3(-Math.cos(hold.tilt || 0), 0, -Math.sin(hold.tilt || 0)).applyQuaternion(qHand);
   const face = new THREE.Vector3(...hold.face);
   let qCam;
-  if (hold.bail) { // the bail along the handle axis, the pail hanging down
-    const xt = new THREE.Vector3(1, 0, 0).applyQuaternion(qHand), yt = new THREE.Vector3(0, 1, 0).addScaledVector(xt, -xt.y).normalize(), zt = new THREE.Vector3().crossVectors(xt, yt);
+  if (hold.bail) { // the pail hangs straight down (upright, not tipped sideways), the bail level, turned the way the fist faces
+    const xt = new THREE.Vector3(1, 0, 0).applyQuaternion(qHand); xt.y = 0; xt.normalize();
+    const yt = new THREE.Vector3(0, 1, 0), zt = new THREE.Vector3().crossVectors(xt, yt);
     qCam = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xt, yt, zt));
   } else {
     const zt = dir.clone().negate(), yt = face.addScaledVector(zt, -face.dot(zt)).normalize(), xt = new THREE.Vector3().crossVectors(yt, zt);
