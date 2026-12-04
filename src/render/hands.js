@@ -315,6 +315,7 @@ export function createHands() {
   let drinking = false, drinkK = 0, slurpT = 1; // mug at the mouth (0..1, eased) and a little pulse per slurp
   let bobT = 0, trickleT = 0, mugTilt = 0, scoopT = 1, fillT = 1;
   const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+  const _rigBase = new THREE.Quaternion(), _qTip = new THREE.Quaternion(), _X = new THREE.Vector3(1, 0, 0);
   const cur = JSON.parse(JSON.stringify(POSES.relaxed));
   const _v = new THREE.Vector3(), _tipA = new THREE.Vector3(), _tipB = new THREE.Vector3(), _m = new THREE.Matrix4();
   const _invR = new THREE.Matrix4(), _invL = new THREE.Matrix4(), _mc = new THREE.Vector3(), _pv = { x: 0, y: 0, z: 0 };
@@ -462,6 +463,10 @@ export function createHands() {
       rig.position.set(x, y, z);
       rig.rotation.order = pairHands ? 'YXZ' : 'XYZ';
       rig.rotation.set(rx, ry, rz);
+      // the bottle stays put in the hand: while drinking the whole hand tips (not the bottle inside the fist)
+      const bottleTip = shown === 'mug' && cup.kind === 'bottle' ? mugTilt - 0.35 : 0;
+      _rigBase.copy(rig.quaternion);
+      if (bottleTip) rig.quaternion.premultiply(_qTip.setFromAxisAngle(_X, bottleTip));
       if (tool) {
         tool.group.visible = shown === 'tool';
         if (tool.group.visible) {
@@ -504,8 +509,8 @@ export function createHands() {
       if (mug.visible) {
         // in the palm (palm side is -y in hand space); kept upright on screen whatever the hand's angle,
         // tilted toward you while drinking
-        _q.setFromEuler(_e.set(mugTilt, 0, 0));
-        mug.quaternion.copy(rig.quaternion).invert().multiply(_q);
+        _q.setFromEuler(_e.set(mugTilt - bottleTip, 0, 0));
+        mug.quaternion.copy(_rigBase).invert().multiply(_q);
         // put the mug so its handle sits right in the curled fingers (between the middle joints of the
         // middle and ring fingers): mug position = grip point − (handle loop centre, turned like the mug)
         rig.updateMatrixWorld(true);
