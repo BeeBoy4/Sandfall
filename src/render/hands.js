@@ -245,7 +245,7 @@ function buildBag(kind) {
     sack.scale.set(1.08, 1, 0.72);
     body.position.y = -0.03;
   }
-  if (kind === 'sack') bag.scale.setScalar(0.54); // not so big it fills the screen
+  if (kind === 'sack') bag.scale.setScalar(0.36); // not so big it fills the screen
   return {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.78 + 0.22 * f, k); },
@@ -786,7 +786,7 @@ export function createHands() {
         // left fist holding the pouch or the sack by its neck: both hang down and swing a little with the walk
         const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
         armL.visible = sack;
-        leftRig.position.set(sack ? -0.24 : -0.19, (sack ? -0.08 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, (sack ? -0.5 : -0.37) + lb);
+        leftRig.position.set(sack ? -0.25 : -0.19, (sack ? -0.075 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, (sack ? -0.4 : -0.37) + lb);
         leftRig.rotation.order = 'XYZ';
         if (sack) leftRig.rotation.set(0.8, -0.5, 0.7); // forearm from the lower left, hand turned thumb-up so the bag hangs clear in front of the arm
         else leftRig.rotation.set(0.95, 0.1, 1.4);
