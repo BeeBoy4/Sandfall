@@ -28,6 +28,7 @@ const CANVAS = new THREE.MeshLambertMaterial({ color: '#7d8a4c', flatShading: tr
 const LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5432', flatShading: true });
 const BURLAP = new THREE.MeshLambertMaterial({ color: '#c8a66e', flatShading: true });
 const BURLAP_LIGHT = new THREE.MeshLambertMaterial({ color: '#e2c88f', flatShading: true });
+const BAG_BURLAP = new THREE.MeshLambertMaterial({ color: '#f2d88c', emissive: '#6a5224', flatShading: true }); // sack cloth: a touch self-lit so it reads light even in shade
 const ROPE = new THREE.MeshLambertMaterial({ color: '#6e5232', flatShading: true });
 const METAL = new THREE.MeshLambertMaterial({ color: '#b9c2c8', flatShading: true });
 const METAL_IN = new THREE.MeshLambertMaterial({ color: '#8e989f', flatShading: true, side: THREE.BackSide });
@@ -207,19 +208,36 @@ function buildBag(kind) {
     body.position.y = -0.075;
   } else {
     // a burlap money-bag sack hanging from the fist: the hand grips the gathered, tied neck, a ruffled flare sticks out above the fist,
-    // a rope tie sits just under it, and the body below is widest near the bottom with a flat-ish base
-    const frill = add(bag, new THREE.CylinderGeometry(0.042, 0.014, 0.06, 9), BURLAP_LIGHT, 0, 0.05, 0);
-    frill.scale.z = 0.75;
-    add(bag, new THREE.CylinderGeometry(0.0125, 0.0145, 0.05, 8), BURLAP_LIGHT, 0, -0.012, 0);
-    add(bag, new THREE.TorusGeometry(0.0165, 0.0035, 4, 10), ROPE, 0, -0.04, 0, Math.PI / 2);
-    // body: a lathe profile (radius, y) from the neck down, wider at the bottom, squashed front to back, flat-ish base
-    const prof = [[0.014, 0], [0.026, -0.022], [0.044, -0.055], [0.06, -0.095], [0.07, -0.135], [0.073, -0.165], [0.066, -0.178], [0, -0.18]]
+    // a rope tie sits just under it, and the body below is a plump pear: narrow neck, wide low shoulders, flat-ish rounded base
+    const burlap2 = BAG_BURLAP.clone(); burlap2.side = THREE.DoubleSide;
+    // ruffle a lathe: radius wobbles with the angle (folds), more toward the free edge
+    const ruffle = (geo, folds, amp, seed = 0, jag = 0) => {
+      const p = geo.attributes.position;
+      let ymin = Infinity, ymax = -Infinity;
+      for (let i = 0; i < p.count; i++) { ymin = Math.min(ymin, p.getY(i)); ymax = Math.max(ymax, p.getY(i)); }
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i), y = p.getY(i), r = Math.hypot(x, z), a = Math.atan2(z, x);
+        const t = (y - ymin) / (ymax - ymin || 1);
+        const k = 1 + amp * (1 - t) * (Math.cos(a * folds + seed) * 0.8 + Math.sin(a * (folds + 3) + seed * 2) * 0.4);
+        p.setXYZ(i, Math.cos(a) * r * k, y + jag * t * Math.cos(a * folds * 1.5 + seed), Math.sin(a) * r * k);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    // frill: the gathered top, flaring from the tie up past the fist, ragged at the free edge
+    const fprof = [[0.012, -0.03], [0.015, 0.0], [0.02, 0.04], [0.036, 0.08], [0.056, 0.115], [0.05, 0.126]].map(([r, y]) => new THREE.Vector2(r, y));
+    const frill = add(bag, ruffle(new THREE.LatheGeometry(fprof, 14), 7, 0.3, 1, 0.012), burlap2, 0, 0, 0);
+    frill.scale.z = 0.8;
+    add(bag, new THREE.CylinderGeometry(0.02, 0.026, 0.035, 8), BAG_BURLAP, 0, -0.016, 0);
+    add(bag, new THREE.TorusGeometry(0.025, 0.005, 4, 10), ROPE, 0, -0.026, 0, Math.PI / 2);
+    // body: lathe from the neck down, folds near the neck smoothing out toward the plump belly
+    const prof = [[0.026, 0], [0.05, -0.014], [0.085, -0.04], [0.108, -0.08], [0.12, -0.125], [0.122, -0.165], [0.117, -0.2], [0.1, -0.22], [0.06, -0.228], [0, -0.23]]
       .map(([r, y]) => new THREE.Vector2(r, y));
-    const sack = add(body, new THREE.LatheGeometry(prof, 12), BURLAP_LIGHT, 0, 0, 0);
-    sack.scale.z = 0.62;
-    body.position.y = -0.045;
+    const sack = add(body, ruffle(new THREE.LatheGeometry(prof, 14), 6, 0.1, 0.5), BAG_BURLAP, 0, 0, 0);
+    sack.scale.set(1.08, 1, 0.72);
+    body.position.y = -0.03;
   }
-  if (kind === 'sack') bag.scale.setScalar(0.55); // small, so it doesn't fill the screen (the designer's pick)
+  if (kind === 'sack') bag.scale.setScalar(0.54); // not so big it fills the screen
   return {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.78 + 0.22 * f, k); },
@@ -372,6 +390,9 @@ export function createHands() {
   mirror.scale.x = -1; leftRig.add(mirror); scene.add(leftRig);
   const L = buildHand();
   mirror.add(L.hand);
+  // a long sleeve running back from the wrist, only shown while the left arm holds the sack (it is held out in the open, so the arm must reach the screen edge)
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.054, 0.7, 8), SLEEVE);
+  armL.rotation.x = Math.PI / 2; armL.scale.set(1, 1, 0.62); armL.position.z = 0.085 + 0.35; armL.visible = false; L.hand.add(armL);
   leftRig.visible = false;
   const heapL = new THREE.InstancedMesh(grainGeo, SAND, GRAINS);
   heapL.frustumCulled = false; leftRig.add(heapL);
@@ -709,6 +730,7 @@ export function createHands() {
       leftRig.visible = pairHands || !!bag;
       heapL.visible = false;
       if (bag) bag.bag.visible = true;
+      armL.visible = false;
       if (pairHands) {
         // mirror image of the right hand (palms up, little fingers meeting in the middle)
         leftRig.position.set(-x, y, z);
@@ -755,14 +777,16 @@ export function createHands() {
       } else if (bag) {
         // left fist holding the pouch or the sack by its neck: both hang down and swing a little with the walk
         const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
-        leftRig.position.set(sack ? -0.2 : -0.19, (sack ? -0.14 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, -0.37 + lb);
+        armL.visible = sack;
+        leftRig.position.set(sack ? -0.24 : -0.19, (sack ? -0.08 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, (sack ? -0.5 : -0.37) + lb);
         leftRig.rotation.order = 'XYZ';
-        leftRig.rotation.set(0.95, 0.1, 1.4);
+        if (sack) leftRig.rotation.set(0.8, -0.5, 0.7); // forearm from the lower left, hand turned thumb-up so the bag hangs clear in front of the arm
+        else leftRig.rotation.set(0.95, 0.1, 1.4);
         applyPoseTo(L, curL, POSES.grip, Math.min(1, dt * 14));
         leftRig.updateMatrixWorld(true);
         L.fingers[1].mid.getWorldPosition(_tipA); L.fingers[1].tip.getWorldPosition(_tipB);
         bag.bag.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
-        if (sack) bag.bag.position.x += 0.012; // hangs just right of the forearm, so it isn't hidden behind it
+        if (sack) bag.bag.position.z += 0.025, bag.bag.position.y -= 0.015; // a touch toward the camera so the gathered top shows above the fist
         bag.bag.rotation.set((sack ? 0.2 : 0.25) + Math.sin(bobT + 0.6) * bobAmp * 5, sack ? 0.35 : 0, Math.cos(bobT + 1) * bobAmp * 6);
         bag.setFill(Math.min(1, carried / Math.max(1, carryMax)));
       }
