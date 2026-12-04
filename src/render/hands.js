@@ -62,7 +62,9 @@ const POSES = {
   cupped: { fingers: [[0.12, 0.45], [0.1, 0.45], [0.12, 0.45], [0.16, 0.45]], thumb: [0.55, 0.15] },
   grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.55, 0.3] },
   // a firm fist round a tool handle (spoon, shovels, the bucket's wire): all four fingers wrapped right round it, thumb over the front
-  fist: { fingers: [[1.4, 1.35], [1.38, 1.5], [1.4, 1.4], [1.45, 0.75]], thumb: [1.8, 0.8] },
+  fistAcross: { fingers: [[1.4, 1.35], [1.38, 1.5], [1.4, 1.4], [1.45, 0.75]], thumb: [1.8, 0.8] },
+  // spoon / toy shovel: the handle lies along the hand, end in the palm; the index and middle fingers curl over it, ring and pinky tuck in
+  fist: { fingers: [[1.3, 1.6], [1.5, 1.9], [1.7, 1.9], [1.7, 1.9]], thumb: [0.3, 0] },
   // round the water bottle's body: a looser fist (the bottle is much wider than a mug handle)
   bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
 };
@@ -271,6 +273,12 @@ function buildSandbag() {
   return g;
 }
 
+/** Hand orientation with its x axis along `xAxis` and its z axis (the forearm) as near `fore` as is perpendicular to it (camera space). */
+function handBasis(xAxis, fore) {
+  const xh = xAxis.clone().normalize(), zh = fore.clone().addScaledVector(xh, -fore.dot(xh)).normalize(), yh = new THREE.Vector3().crossVectors(zh, xh);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xh, yh, zh));
+}
+
 /** Sand tools held in a fist. Each is built with the handle's grip point at the origin, the handle running forward (-z), up = +y.
  *  `spot` is where carried sand sits (its +y is up from the blade/bowl), `r` the size of the heap there.
  *  hold: the hand keeps the same arm orientation as the empty hand (REST: forearm from the lower right), with `rot` = the wrist tipped a
@@ -296,24 +304,26 @@ function buildTool(kind) {
     bowlIn.scale.set(1, 0.55, 1.35);
     spot.position.set(0, 0.0, -0.1); r = 0.018;
     g.scale.setScalar(1.6);
-    hold = { rot: [0.4, 0.5, -1.6], bend: [0, -1.1], face: [0, 1, 1], shift: 0.004, lift: 0.01 };
+    hold = { rot: [0.5, 0.4, -0.6], bend: [0, 0], tilt: 1.0, grip: [-0.02, -0.027, -0.03], face: [0, 1, 0.6], shift: 0, lift: -0.02 };
   } else if (kind === 'toyShovel') {
     rod(0.007, 0.14, TOY_RED, 0.04);
     add(new THREE.SphereGeometry(0.011, 8, 6), TOY_RED, 0, 0, 0.045);
     add(new THREE.BoxGeometry(0.022, 0.012, 0.02), TOY_YELLOW, 0, 0.002, -0.105);
     tray(0.07, 0.075, 0.016, TOY_BLUE, -0.11);
     spot.position.set(0, 0.004, -0.15); r = 0.026;
-    hold = { rot: [0.4, 0.5, -1.6], bend: [0, -1.1], face: [0, 1, 1], shift: 0, lift: 0.01 };
+    hold = { rot: [0.5, 0.4, -0.6], bend: [0, 0], tilt: 1.0, grip: [-0.02, -0.027, -0.03], face: [0, 1, 0.6], shift: 0, lift: -0.02 };
   } else if (kind === 'shovel') {
-    // a long-handled shovel: a T-grip at the back, the shaft through the fist, the blade out front
-    rod(0.0075, 0.4, WOOD, 0.2);
-    add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.085, 8), WOOD, 0, 0, 0.2, 0, 0, Math.PI / 2);
-    add(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 8), METAL, 0, 0, -0.215, Math.PI / 2);
-    tray(0.095, 0.11, 0.018, METAL, -0.225);
+    // a long-handled shovel carried in both hands: the right fist round the end of the shaft, the left partway up it, the blade out front.
+    // Built with the right grip at the origin, the shaft running forward.
+    rod(0.0075, 0.56, WOOD, 0.06);
+    add(new THREE.SphereGeometry(0.0095, 8, 6), WOOD, 0, 0, 0.062);
+    add(new THREE.CylinderGeometry(0.012, 0.009, 0.03, 8), METAL, 0, 0, -0.515, Math.PI / 2);
+    tray(0.13, 0.15, 0.022, METAL, -0.525);
     // rounded front edge
-    add(new THREE.CylinderGeometry(0.0475, 0.0475, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.335).scale.set(1, 1, 0.35);
-    spot.position.set(0, 0.004, -0.28); r = 0.036;
-    hold = { rot: [0.4, 0.5, -1.6], bend: [0, -1.1], face: [0, 1, 1], shift: 0.13, lift: 0.01 };
+    add(new THREE.CylinderGeometry(0.065, 0.065, 0.004, 12, 1, false, Math.PI / 2, Math.PI), METAL, 0, 0, -0.675).scale.set(1, 1, 0.35);
+    spot.position.set(0, 0.004, -0.6); r = 0.046;
+    // dir = along the shaft toward the blade (camera space); fore / foreL = the way each forearm comes in from; `at` = the right grip, `dist` = how far up the shaft the left grip is
+    hold = { two: { dist: 0.3, foreL: [-0.5, -0.55, 0.65] }, dir: [-0.85, 0.15, -0.5], fore: [0.5, -0.55, 0.65], at: [0.18, -0.15, -0.4], grip: [0, -0.027, -0.072], face: [0, 1, 0.5], shift: 0 };
   } else if (kind === 'bucket') {
     // held by the bail: the wire runs straight across the curled fingers, the pail hangs below the fist, rim tipped toward you so
     // you see the sand inside
@@ -327,15 +337,18 @@ function buildTool(kind) {
     const fill = add(new THREE.CircleGeometry(0.05, 12), SAND, 0, RIM - 0.08, 0, -Math.PI / 2);
     g.userData.fill = fill; g.userData.fillY = RIM - 0.085;
     spot.position.set(0, RIM - 0.08, 0); r = 0.04;
-    hold = { rot: [0.55, 0.2, -0.9], bend: [0, 0], face: [0, 1, 0.3], shift: 0, bail: true, lift: 0.07 };
+    hold = { rot: [0.55, 0.2, -0.9], bend: [0, 0], tilt: 0, grip: [0, -0.027, -0.072], face: [0, 1, 0.3], shift: 0, bail: true, lift: 0.07 };
   }
   g.add(spot);
   // the hand keeps the empty hand's orientation (tipped forward a bit); the tool's orientation in view follows from it
   // rot = the arm (like the empty hand); `bend` = the wrist bent against it (flex, side), which turns the fist so the tool can point ahead
-  const qBend = new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.bend[0], hold.bend[1], 0, 'XYZ'));
-  const qHand = new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.rot[0], hold.rot[1], hold.rot[2], 'XYZ')).multiply(qBend);
+  const qBend = new THREE.Quaternion().setFromEuler(new THREE.Euler((hold.bend || [0, 0])[0], (hold.bend || [0, 0])[1], 0, 'XYZ'));
+  const qHand = hold.dir
+    ? handBasis(new THREE.Vector3(...hold.dir).negate(), new THREE.Vector3(...hold.fore)) // dir / fore given directly (camera space): the handle axis along `dir`
+    : new THREE.Quaternion().setFromEuler(new THREE.Euler(hold.rot[0], hold.rot[1], hold.rot[2], 'XYZ')).multiply(qBend);
   // toward the index side = toward the scoop (a little toward the fingertips: `tilt`), camera space
-  const dir = new THREE.Vector3(-Math.cos(hold.tilt || 0), 0, -Math.sin(hold.tilt || 0)).applyQuaternion(qHand);
+  const dh = new THREE.Vector3(-Math.cos(hold.tilt || 0), 0, -Math.sin(hold.tilt || 0)); // the handle's direction in hand space
+  const dir = dh.clone().applyQuaternion(qHand);
   const face = new THREE.Vector3(...hold.face);
   let qCam;
   if (hold.bail) { // the pail hangs straight down (upright, not tipped sideways), the bail level, turned the way the fist faces
@@ -347,7 +360,8 @@ function buildTool(kind) {
     qCam = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xt, yt, zt));
   }
   const qTool = qHand.clone().invert().multiply(qCam);
-  return { group: g, spot, r, kind, qHand, qTool, armLocal: qBend.clone().invert(), dir, shift: hold.shift, lift: hold.lift || 0 };
+  return { group: g, spot, r, kind, qHand, qTool, armLocal: qBend.clone().invert(), dir, two: hold.two || null, at: hold.at ? new THREE.Vector3(...hold.at) : null,
+    qLeft: hold.two ? handBasis(dir.clone(), new THREE.Vector3(...hold.two.foreL)) : null, grip: new THREE.Vector3(...hold.grip), back: dh.clone().multiplyScalar(-hold.shift), lift: hold.lift || 0 };
 }
 
 /** The scoop pail: a small tin pail with a wire handle, held by the wire in the fist (grip at the origin, the pail hanging below, like the
@@ -562,7 +576,7 @@ export function createHands() {
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
-      else if (shown === 'tool') target = POSES.fist;
+      else if (shown === 'tool') target = tool && tool.kind !== 'spoon' && tool.kind !== 'toyShovel' ? POSES.fistAcross : POSES.fist;
       else if (shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
       else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
@@ -632,6 +646,7 @@ export function createHands() {
       if (shown === 'tool' && tool) {
         // same wrist spot as the empty hand; the tool is placed into the fist (see buildTool)
         x = REST.x; y = REST.y + tool.lift - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = REST.z;
+        if (tool.at) { x = tool.at.x; y = tool.at.y - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = tool.at.z; } // the shovel: x/y/z = where the right grip is
         if (scoopT < 1) { const k = bell(scoopT, 0.35, 0.55); y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; tPitch -= 0.7 * k; }
         if (throwT < 1) {
           const t = throwT;
@@ -676,7 +691,10 @@ export function createHands() {
         _qa.setFromAxisAngle(_X, tPitch);
         if (tRoll) _qa.multiply(_qb.setFromAxisAngle(tool.dir, tRoll));
         // tip about the grip point: grip G0 with the base orientation, then rotate the wrist about it
-        _G.copy(FIST_GRIP).applyQuaternion(tool.qHand).add(_w.set(x, y, z));
+        if (tool.at) { // wrist so that the grip lands on x/y/z; the pivot is the middle between the two hands
+          _w.set(x, y, z).sub(_v.copy(tool.grip).applyQuaternion(tool.qHand));
+          _G.set(x, y, z).addScaledVector(tool.dir, tool.two.dist * 0.5);
+        } else _G.copy(tool.grip).applyQuaternion(tool.qHand).add(_w.set(x, y, z));
         rig.quaternion.copy(_qa).multiply(tool.qHand);
         rig.position.copy(_w).sub(_G).applyQuaternion(_qa).add(_G);
       }
@@ -689,7 +707,7 @@ export function createHands() {
           rig.updateMatrixWorld(true);
           // the handle runs through the middle of the curled fingers
           tool.group.quaternion.copy(rig.quaternion).multiply(tool.qTool);
-          tool.group.position.copy(rig.position).add(_v.set(tool.shift + FIST_GRIP.x, FIST_GRIP.y, FIST_GRIP.z).applyQuaternion(rig.quaternion));
+          tool.group.position.copy(rig.position).add(_v.copy(tool.grip).add(tool.back).applyQuaternion(rig.quaternion));
           const full = Math.min(1, carried / Math.max(1, toolAmount));
           const showHeap = carried > 0 && !(throwT < 1 && throwT >= 0.4) && !(scoopT < 0.45);
           toolHeap.visible = showHeap;
@@ -844,6 +862,18 @@ export function createHands() {
         if (sack) bag.bag.position.z += 0.025, bag.bag.position.y -= 0.015; // a touch toward the camera so the gathered top shows above the fist
         bag.bag.rotation.set((sack ? 0.2 : 0.25) + Math.sin(bobT + 0.6) * bobAmp * 5, sack ? 0.35 : 0, Math.cos(bobT + 1) * bobAmp * 6);
         bag.setFill(Math.min(1, carried / Math.max(1, carryMax)));
+      }
+      if (shown === 'tool' && tool && tool.two) {
+        // two-handed: the left hand grips the shaft partway up (the mirrored left rig); no bag in it
+        leftRig.visible = true; heapL.visible = false; armL.visible = false;
+        if (bag) bag.bag.visible = false;
+        leftRig.scale.setScalar(1);
+        _v.set(x, y, z).addScaledVector(tool.dir, tool.two.dist); // left grip before the tip
+        _w.copy(_G); _v.sub(_w).applyQuaternion(_qa).add(_w);
+        _G.copy(tool.grip); _G.x = -_G.x; // the mirrored grip point
+        leftRig.quaternion.copy(_qa).multiply(tool.qLeft);
+        leftRig.position.copy(_v).sub(_G.applyQuaternion(leftRig.quaternion));
+        applyPoseTo(L, curL, POSES.fistAcross, Math.min(1, dt * 14));
       }
       if (bag && !leftRig.visible) bag.bag.visible = false;
 
