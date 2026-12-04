@@ -5,9 +5,12 @@ import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
 import { makeBagGeometry } from './wall.js';
 
-const GLOVE = new THREE.MeshLambertMaterial({ color: '#c9a46c', flatShading: true });
-const GLOVE_DARK = new THREE.MeshLambertMaterial({ color: '#9c7646', flatShading: true });
+const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
+const GLOVE_LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5a30', flatShading: true }); // darker leather: palm pad, fingertip caps, knuckle strip
+const GAUNTLET = new THREE.MeshLambertMaterial({ color: '#b0602f', flatShading: true, side: THREE.DoubleSide }); // flared cuff, muted orange canvas
+const GAUNTLET_BAND = new THREE.MeshLambertMaterial({ color: '#5a3820', flatShading: true });
 const STITCH = new THREE.MeshLambertMaterial({ color: '#7a5a34', flatShading: true });
+const THREAD = new THREE.MeshLambertMaterial({ color: '#ead9a8', flatShading: true });
 const SAND = new THREE.MeshLambertMaterial({ color: '#e9cf8f', flatShading: true });
 const CLAY = new THREE.MeshLambertMaterial({ color: '#b8653f', flatShading: true });
 const CLAY_IN = new THREE.MeshLambertMaterial({ color: '#7d3f24', flatShading: true, side: THREE.BackSide });
@@ -60,10 +63,14 @@ const POSES = {
   bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
 };
 
+/** Marks a mesh that only exists while the work gloves are on (setGlove shows/hides it). */
+function gloveOnly(m) { m.userData.gloveOnly = true; m.visible = false; return m; }
+
 function capsule(r, len, mat) {
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 2, 6), mat);
   m.rotation.x = Math.PI / 2; // along -z (forward)
   m.userData.skin = mat === GLOVE; // glove or bare skin (setLook)
+  m.userData.puff = mat === GLOVE; // glove only: a touch fatter
   m.position.z = -len / 2;
   return m;
 }
@@ -75,6 +82,11 @@ function makeFinger(r, l1, l2) {
   const mid = new THREE.Group();
   mid.position.z = -l1 - r * 0.6;
   mid.add(capsule(r * 0.95, l2, GLOVE));
+  // glove only: a darker leather cap over the fingertip, and a thin seam along the back of the finger
+  const rc = r * 0.95 * 1.2, lc = l2 * 0.3;
+  const capM = capsule(rc, lc, GLOVE_LEATHER); capM.position.z = -l2 - r * 0.95 - 0.0005 + lc / 2 + rc; gloveOnly(capM); mid.add(capM);
+  const sm = new THREE.Mesh(new THREE.BoxGeometry(0.0035, 0.002, l1 * 0.9), GLOVE_LEATHER);
+  sm.position.set(0, r * 1.13, -l1 / 2); gloveOnly(sm); base.add(sm);
   const tip = new THREE.Object3D(); tip.position.z = -l2 - r; mid.add(tip);
   base.add(mid);
   return { base, mid, tip };
@@ -90,9 +102,30 @@ function buildHand() {
   // seam stitch across the back of the hand
   const seam = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.004, 0.005), STITCH);
   seam.position.set(0, 0.017, -0.05); seam.userData.seam = true; hand.add(seam);
-  // cuff
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.07, 8), GLOVE_DARK);
-  cuff.rotation.x = Math.PI / 2; cuff.scale.set(1, 1, 0.62); cuff.position.z = 0.03; cuff.userData.cuff = true; hand.add(cuff);
+  // cuff: the blue shirt sleeve (always there)
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.07, 8), SLEEVE);
+  cuff.rotation.x = Math.PI / 2; cuff.scale.set(1, 1, 0.62); cuff.position.z = 0.03; hand.add(cuff);
+  // ---- glove-only add-ons (thin, hidden when bare) ----
+  const gadd = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); hand.add(gloveOnly(m)); return m; };
+  // dark leather palm pad on the underside, and a leather knuckle strip across the back
+  gadd(new THREE.BoxGeometry(0.078, 0.006, 0.07), GLOVE_LEATHER, 0, -0.0165, -0.05);
+  gadd(new THREE.BoxGeometry(0.086, 0.006, 0.016), GLOVE_LEATHER, 0, 0.0165, -0.081);
+  // a thin leather wrist strap on the back of the hand, light thread stitches along the knuckle strip
+  gadd(new THREE.BoxGeometry(0.07, 0.0015, 0.003), THREAD, 0, 0.02, -0.0755);
+  gadd(new THREE.BoxGeometry(0.07, 0.0015, 0.003), THREAD, 0, 0.02, -0.0865);
+  // flared gauntlet cuff: wider toward the arm, with a strap band, a trim ring and a stitch line
+  const gaunt = gadd(new THREE.CylinderGeometry(0.069, 0.054, 0.066, 10, 1, true), GAUNTLET, 0, 0, 0.02);
+  const ring = (rBase, h, mat, z, grow = 0.002) => {
+    const t = (z - -0.013) / 0.066, r = 0.054 + (0.069 - 0.054) * t + grow;
+    const m = gadd(new THREE.CylinderGeometry(r, r, h, 10, 1, true), mat, 0, 0, z); m.material = mat; return m;
+  };
+  const parts = [gaunt, ring(0, 0.011, GAUNTLET_BAND, 0.008), ring(0, 0.006, GAUNTLET_BAND, 0.048), ring(0, 0.0025, THREAD, 0.034, 0.0012)];
+  for (const m of parts) { m.rotation.x = Math.PI / 2; m.scale.set(1, 1, 0.74); }
+  // buckle on the strap (top = back of the hand)
+  gadd(new THREE.BoxGeometry(0.014, 0.004, 0.014), METAL, 0, 0.0455, 0.008);
+  // sleeve showing out of the gauntlet's far end
+  const sl = gadd(new THREE.CylinderGeometry(0.052, 0.054, 0.05, 8), SLEEVE, 0, 0, 0.085);
+  sl.rotation.x = Math.PI / 2; sl.scale.set(1, 1, 0.62);
   const fingers = [];
   // right hand, palm down: index on the thumb side (-x), pinky outside (+x)
   const specs = [[0.0115, 0.032, 0.028, -0.03], [0.012, 0.035, 0.03, -0.009], [0.0115, 0.033, 0.028, 0.012], [0.01, 0.026, 0.022, 0.032]];
@@ -342,8 +375,8 @@ export function createHands() {
   function setGlove(on) {
     for (const h of [hand, L.hand]) h.traverse((m) => {
       if (m.userData.skin) m.material = on ? GLOVE : SKIN;
-      if (m.userData.cuff) m.material = on ? GLOVE_DARK : SLEEVE;
-      if (m.userData.seam) m.visible = on;
+      if (m.userData.puff) m.scale.set(on ? 1.12 : 1, 1, on ? 1.12 : 1);
+      if (m.userData.gloveOnly || m.userData.seam) m.visible = on;
     });
   }
   setGlove(false);
