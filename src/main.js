@@ -20,6 +20,7 @@ import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint } from './game/admin.js';
 import { createMenu } from './ui/menu.js';
 import { createWorkbench } from './render/workbench.js';
+import { createBenchLabel } from './ui/benchLabel.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit } from './game/upgrades.js';
 import { WORKBENCH_DIR, groundDistance } from './world/landmarks.js';
@@ -49,8 +50,7 @@ const hud = createHud();
 const hotbar = createHotbar();
 const hands = createHands();
 const inv = newInventory();
-// Short message after an action (e.g. sand put in the workbench). Refused actions just shake the hotbar.
-let flashText = '', flashTimer = 0;
+// Refused actions just shake the hotbar (no text hints).
 function refuse() { hotbar.shake(); }
 let faintTimer = 0;
 const adminOverlay = createAdminOverlay(scene, heightfield);
@@ -78,6 +78,19 @@ applyStats();
 /** [sand per throw, spread radius] for what's in your hand: the tool in slot 3, or your (gloved) hands. */
 const throwPower = () => (held(inv) === 'tool' ? [stats.toolAmount, stats.toolRadius] : [stats.handAmount, stats.handRadius]);
 const workbench = createWorkbench(scene, heightfield);
+const benchLabel = createBenchLabel();
+const _benchPt = new THREE.Vector3();
+/** Float the sand counter over the table (only `show`n when playing near it); projected with the world camera. */
+function updateBenchLabel(show) {
+  let sx = null, sy = null;
+  if (show) {
+    camera.updateMatrixWorld();
+    workbench.labelAnchor(_benchPt).project(camera);
+    if (_benchPt.z > -1 && _benchPt.z < 1) { sx = (_benchPt.x * 0.5 + 0.5) * window.innerWidth; sy = (-_benchPt.y * 0.5 + 0.5) * window.innerHeight; }
+  }
+  benchLabel.update(show, upgrades.bank, sx, sy);
+}
+let benchNear = false;
 let benchOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
@@ -214,17 +227,20 @@ function frame(now) {
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
   if (!playing) {
+    updateBenchLabel(false);
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera);
     if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
     signalReady(); requestAnimationFrame(frame); return;
   }
   if (benchOpen) {
+    updateBenchLabel(false);
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
     if (inp.interact) closeBench();
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     signalReady(); requestAnimationFrame(frame); return;
   }
+  benchNear = false;
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt, stats.pileRate);
@@ -237,6 +253,7 @@ function frame(now) {
     stepPlayer(player, inp, dt, heightfield);
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
     const nearBench = groundDistance(player.pos, WORKBENCH_DIR) <= BENCH_RANGE;
+    benchNear = nearBench;
     // switch what's in hand (1/2/3, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
@@ -259,8 +276,6 @@ function frame(now) {
     if (inp.deposit && nearBench) {
       const n = deposit(upgrades, sand);
       if (n > 0) {
-        flashText = `+${Math.round(n)} sand in the workbench (${Math.floor(upgrades.bank + 1e-6)} total)`;
-        flashTimer = 1.8;
         hands.throwFlick(); save();
       }
     }
@@ -294,11 +309,8 @@ function frame(now) {
       marker.quaternion.setFromUnitVectors(_Y, target);
     }
     const mugOut = held(inv) === 'mug';
-    flashTimer -= dt;
     let hintText = '';
-    if (!input.locked && playing && !params.has('autoplay')) hintText = 'Click to look around';
-    else if (flashTimer > 0) hintText = flashText;
-    else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
+    if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText });
@@ -306,6 +318,7 @@ function frame(now) {
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera();
+  updateBenchLabel(benchNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   terrain.update(camera);

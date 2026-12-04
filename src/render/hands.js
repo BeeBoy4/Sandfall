@@ -127,8 +127,8 @@ function buildMug(kind = 'mug') {
     add(new THREE.CylinderGeometry(0.0278, 0.0278, 0.032, 12, 1, true), ENAMEL, 0, -0.012, 0);
     const water = add(new THREE.CylinderGeometry(0.025, 0.025, 1, 12), WATER, 0, 0, 0);
     water.renderOrder = -1;
-    // held by the neck (a fist fits round it like round the mug handle), the bottle hanging below the hand
-    offset = new THREE.Vector3(0, 0.08, 0);
+    // held by its body, a bit above the middle (the fist wraps the cylinder)
+    offset = new THREE.Vector3(0.024, 0.016, 0);
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
     // round flask with a cloth cover and a metal rim, its flat side pressed into the palm (the hand is on its +x

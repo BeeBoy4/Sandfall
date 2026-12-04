@@ -27,8 +27,11 @@ export function createWorkbench(scene, heightfield) {
   // face the hourglass (the table's front, +z, toward the pole)
   placeOnPlanet(g, WORKBENCH_DIR, heightfield.groundHeight(WORKBENCH_DIR), Math.PI + 0.4);
   scene.add(g);
+  g.updateMatrixWorld(true);
   let shown = -1;
   return {
+    /** World position 0.5 m above the middle of the table top (for the floating sand counter). */
+    labelAnchor(out) { return g.localToWorld(out.set(0, 1.4, 0)); },
     /** Show how much sand is banked (heap grows quickly at first, then slowly). */
     update(bank) {
       const k = Math.min(1, Math.sqrt(bank / 60));
