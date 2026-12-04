@@ -1,6 +1,7 @@
-// Your own legs, seen when you look down: khaki shorts, knees, shins and feet that change with the Boots upgrade
-// (bare feet, sandals, rubber boots, waders). A small low-poly body drawn in the world scene, standing at the
-// player's feet and facing the way you face. The legs lean forward from hips just behind the camera so the feet sit about half a metre ahead
+// Your own body, seen when you look down: a low-poly torso (blue shirt, belt, khaki shorts or wader bib) joined to
+// the legs, whose knees, shins and feet change with the Boots upgrade (bare feet, sandals, rubber boots, waders).
+// Drawn in the world scene, standing at the player's feet and facing the way you face. The torso sits just behind
+// the camera and leans back, with its top well below the eye, so it is only seen when you look down past ~35 degrees. The legs lean forward from hips just behind the camera so the feet sit about half a metre ahead
 // of the camera: they only come into view when you pitch down past roughly 35-40 degrees. They swing when you walk.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -15,6 +16,7 @@ const RUBBER = mat('#e8b92e');
 const RUBBER_SOLE = mat('#3a3a32');
 const WADER = mat('#2f5d3a');
 const WADER_DARK = mat('#1f4228');
+const SHIRT = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true }); // shirt + hem + belt via vertex colours
 
 export const LOOKS = ['bare', 'sandals', 'rubber', 'waders'];
 
@@ -22,6 +24,7 @@ const HIP_Y = 0.74, THIGH = 0.42, SHIN = 0.42;
 const LEAN = 0.65; // legs angled forward from the hips (rad): the feet end up about half a metre ahead of the camera
 const BODY_Z = 0.06; // hips this far behind the camera (m)
 const HIP_X = 0.1;
+const TORSO_LEAN = -0.05; // torso leans forward a little (rad) so the belly shows from ~-0.6 pitch, its top stays ~0.45 m below the eye
 
 const cyl = (rt, rb, h, m, seg = 7) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
 const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
@@ -106,16 +109,50 @@ function buildLeg(side) {
   return { hip, knee, ankle, thigh, shin, foot };
 }
 
+/** Low-poly torso around the hips (origin = hip joint height, y up, forward -z). Merged per material. */
+function buildTorso() {
+  const g = new THREE.Group();
+  // elliptical prism from y0 to y1 (hip-relative), radii in x and z at bottom/top, z shifted by zc, vertex-coloured
+  const prism = (y0, y1, rxB, rxT, rz, zc, color) => {
+    const geo = new THREE.CylinderGeometry(1, 1, y1 - y0, 8, 1).toNonIndexed();
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getY(i) > 0 ? rxT : rxB;
+      pos.setXYZ(i, pos.getX(i) * t, pos.getY(i) + (y0 + y1) / 2, pos.getZ(i) * rz + zc);
+    }
+    geo.deleteAttribute('uv'); geo.computeVertexNormals();
+    if (color) {
+      const c = new THREE.Color(color), arr = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    }
+    return geo;
+  };
+  const mesh = (geos, m) => { const o = new THREE.Mesh(mergeGeometries(geos), m); g.add(o); return o; };
+  mesh([
+    prism(0.10, 0.19, 0.18, 0.18, 0.15, 0.025, '#3a6c93'), // darker shirt hem over the belt
+    prism(0.19, 0.5, 0.18, 0.2, 0.15, 0.025, '#4a87b5'), // belly and chest
+    prism(0.5, 0.58, 0.2, 0.1, 0.15, 0.025, '#4a87b5'), // sloping shoulders
+    prism(0.06, 0.11, 0.185, 0.185, 0.155, 0.025, '#8a5432'), // belt
+  ], SHIRT);
+  const khaki = mesh([prism(-0.14, 0.07, 0.18, 0.185, 0.15, 0.025, null)], KHAKI);
+  const wader = mesh([prism(-0.14, 0.07, 0.18, 0.185, 0.15, 0.025, null)], WADER);
+  g.userData = { khaki, wader };
+  return g;
+}
+
 export function createLegs(scene) {
   const root = new THREE.Group(); root.matrixAutoUpdate = false; root.visible = false;
   const body = new THREE.Group(); body.position.z = BODY_Z; root.add(body); // the lean pivot is each hip
   const legs = [buildLeg(-1), buildLeg(1)];
   for (const l of legs) body.add(l.hip);
+  const torso = buildTorso(); torso.position.set(0, HIP_Y, 0.04); torso.rotation.x = TORSO_LEAN; body.add(torso);
   scene.add(root);
 
   let look = 'bare', phase = 0, amp = 0;
   const applyLook = () => {
     for (const lg of legs) for (const part of ['thigh', 'shin', 'foot']) for (const l of LOOKS) lg[part][l].visible = l === look;
+    torso.userData.khaki.visible = look !== 'waders'; torso.userData.wader.visible = look === 'waders';
   };
   applyLook();
 
@@ -140,6 +177,7 @@ export function createLegs(scene) {
         lg.knee.rotation.x = -Math.max(0, Math.cos(p)) * amp * 1.3; // the leg swinging forward bends at the knee
         lg.ankle.rotation.x = -(lg.hip.rotation.x + lg.knee.rotation.x) * 0.9; // feet stay near flat
       });
+      torso.position.y = HIP_Y + Math.abs(Math.sin(phase)) * amp * 0.012; // a very small walking bob
       // stand at the player's feet, facing forward, upright along the local up
       _up.copy(player.pos).normalize();
       _right.crossVectors(player.forward, _up).normalize();

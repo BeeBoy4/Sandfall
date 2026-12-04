@@ -171,7 +171,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/scenery.js` | Sky, light, fog, the ocean |
 | `render/props.js` | Palm trees and the pond |
 | `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
-| `render/legs.js` | Your own legs and feet, seen when you look down: shorts, bare feet / sandals / rubber boots / waders, walking swing |
+| `render/legs.js` | Your own body, seen when you look down: low-poly torso (blue shirt, belt, khaki shorts or wader bib) joined to the legs, bare feet / sandals / rubber boots / waders, walking swing |
 | `render/workbench.js` | The workbench and the sand in its tray |
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
