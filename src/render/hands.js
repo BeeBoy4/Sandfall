@@ -17,7 +17,7 @@ const SLEEVE = new THREE.MeshLambertMaterial({ color: '#4a87b5', flatShading: tr
 const ENAMEL = new THREE.MeshLambertMaterial({ color: '#3d7fc1', flatShading: true });
 const ENAMEL_IN = new THREE.MeshLambertMaterial({ color: '#e9eef2', flatShading: true, side: THREE.BackSide });
 const WHITE = new THREE.MeshLambertMaterial({ color: '#f2f4f5', flatShading: true });
-const BOTTLE = new THREE.MeshLambertMaterial({ color: '#cfeefa', transparent: true, opacity: 0.35, depthWrite: false });
+const BOTTLE = new THREE.MeshLambertMaterial({ color: '#cfeefa', transparent: true, opacity: 0.6, depthWrite: false });
 const CAP = new THREE.MeshLambertMaterial({ color: '#d9473a', flatShading: true });
 const CANVAS = new THREE.MeshLambertMaterial({ color: '#7d8a4c', flatShading: true });
 const LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5432', flatShading: true });
@@ -46,7 +46,7 @@ const POSES = {
   cupped: { fingers: [[0.12, 0.45], [0.1, 0.45], [0.12, 0.45], [0.16, 0.45]], thumb: [0.55, 0.15] },
   grip: { fingers: [[1.45, 1.5], [1.5, 1.5], [1.55, 1.5], [1.6, 1.45]], thumb: [0.55, 0.3] },
   // round the water bottle's body: a looser fist (the bottle is much wider than a mug handle)
-  bottle: { fingers: [[1.05, 1.05], [1.1, 1.05], [1.15, 1.05], [1.2, 1.0]], thumb: [0.45, 0.2] },
+  bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
 };
 
 function capsule(r, len, mat) {
@@ -129,8 +129,9 @@ function buildMug(kind = 'mug') {
     add(new THREE.CylinderGeometry(0.0278, 0.0278, 0.032, 12, 1, true), ENAMEL, 0, -0.012, 0);
     const water = add(new THREE.CylinderGeometry(0.025, 0.025, 1, 12), WATER, 0, 0, 0);
     water.renderOrder = -1;
-    // held by its body, a bit above the middle: pushed into the palm, a looser fist (POSES.bottle) wraps it
-    offset = new THREE.Vector3(0.004, 0.016, 0);
+    // held round its upper body: the palm against its side and the looser fist (POSES.bottle) wrapped round the back,
+    // placed so no finger goes into the bottle
+    offset = new THREE.Vector3(0.0122, 0.0481, -0.0526);
     setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
     // round flask with a cloth cover and a metal rim, its flat side pressed into the palm (the hand is on its +x
