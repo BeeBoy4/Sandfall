@@ -2,7 +2,7 @@
 // octagon at its current level, and a patch for the ocean sphere so it is not drawn inside the drained part.
 import * as THREE from 'three';
 import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS } from '../config.js';
-import { corners, localToDir, level } from '../game/wall.js';
+import { corners, localToDir, level, columnOnLand } from '../game/wall.js';
 
 const HALF = WALL_THICKNESS / 2;
 const BAG_H = 0.2, BAG_LEN = 0.55, MAX_LAYERS = 40;
@@ -47,6 +47,7 @@ export function bagLayout(w, hf) {
     const total = L + 2 * ext, n = Math.ceil(total / BAG_LEN), step = total / n;
     for (let i = 0; i < n; i++) {
       const s = -ext + (i + 0.5) * step, x = ax + ux * s, y = ay + uy * s;
+      if (columnOnLand(hf, w, x, y, ux, uy, step)) continue; // the island is the wall here
       const g = hf.baseGroundHeight(localToDir(w, x, y, _d));
       const layers = Math.max(1, Math.min(MAX_LAYERS, Math.ceil((WALL_TOP - g + 0.25) / BAG_H)));
       for (let j = 0; j < layers; j++) out.push({ x, y, elev: WALL_TOP - BAG_H / 2 - BAG_H * j, ang, len: step * 1.05, layer: j });

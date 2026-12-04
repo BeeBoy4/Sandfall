@@ -6,7 +6,7 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, scoopBlock, scoopSeawater, level, inside, onBand, localToDir, corners,
-  distanceToOutline, aimedAtInnerWater, wallToSave, wallFromSave } from '../src/game/wall.js';
+  distanceToOutline, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { newUpgrades } from '../src/game/upgrades.js';
@@ -214,4 +214,28 @@ test('a damaged wall save is ignored, a sane one is rebuilt', () => {
   const w = wallFromSave({ dir: [0, 2, 0], rot: 0.3, water: 999, cap: 40, floor: -1.2 });
   expect(w.water).toBe(40); expect(w.floor).toBe(-1.2); expect(w.c.y).toBeCloseTo(1);
   expect(wallFromSave(wallToSave(w)).rot).toBeCloseTo(0.3);
+});
+
+test('the band does not raise land: on land the ground is unchanged, over water it is the wall top', () => {
+  const hf = new Heightfield(), w = placed(hf);
+  const ref = new Heightfield();
+  let land = 0, water = 0;
+  const d = { x: 0, y: 0, z: 0 };
+  for (const [x, y] of Array.from({ length: 160 }, (_, i) => [Math.cos(w.rot + i * Math.PI / 80) * w.apothem, Math.sin(w.rot + i * Math.PI / 80) * w.apothem])) {
+    localToDir(w, x, y, d);
+    const base = ref.baseGroundHeight(d);
+    if (base >= 0) { land++; expect(hf.groundHeight(d)).toBe(base); }
+    else { water++; expect(hf.groundHeight(d)).toBe(WALL_TOP); }
+  }
+  expect(land).toBeGreaterThan(0); expect(water).toBeGreaterThan(0);
+});
+test('columnOnLand hides columns on the island and keeps shoreline and water ones', () => {
+  const w = makeWall(at(38), 0), stub = (f) => ({ baseGroundHeight: f });
+  expect(columnOnLand(stub(() => 0.5), w, 0, 0, 1, 0, 0.5)).toBe(true);
+  expect(columnOnLand(stub(() => -1), w, 0, 0, 1, 0, 0.5)).toBe(false);
+  // shoreline: centre on land but one end in water -> kept
+  let n = 0; const shore = stub(() => (n++ === 0 ? 0.5 : -0.2));
+  expect(columnOnLand(shore, w, 0, 0, 1, 0, 0.5)).toBe(false);
+  // just above sea level is still shoreline
+  expect(columnOnLand(stub(() => 0.02), w, 0, 0, 1, 0, 0.5)).toBe(false);
 });

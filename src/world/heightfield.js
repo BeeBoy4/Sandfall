@@ -82,10 +82,10 @@ export class Heightfield {
   }
   /** Put a wall in the world (or take it away with null). */
   setWall(w) { this.wall = w || null; }
-  /** The ground you stand on: the terrain, except on top of the wall, which is ground at WALL_TOP. */
+  /** The ground you stand on: the terrain, except on top of the wall over water (base ground < 0), which is ground at WALL_TOP; on land the wall adds nothing. */
   groundHeight(dir) {
     const g = this.baseGroundHeight(dir), w = this.wall;
-    return w && g < WALL_TOP && onBand(w, dir.x, dir.y, dir.z) ? WALL_TOP : g;
+    return w && g < 0 && onBand(w, dir.x, dir.y, dir.z) ? WALL_TOP : g;
   }
   /** Continuous terrain surface through the grid corners — exactly the surface the terrain mesh draws (no wall). */
   baseGroundHeight(dir) {

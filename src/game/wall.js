@@ -49,6 +49,17 @@ export function inside(w, x, y, z) { return norm(w, x, y, z) < w.apothem - HALF;
 /** Current water surface inside, relative to sea level: 0 when full, `floor` when empty. */
 export function level(w) { return w.floor * (1 - Math.max(0, Math.min(1, w.water / w.cap))); }
 
+/** Margin (m above sea level) for "this spot is land" when deciding which bag columns to hide. */
+export const LAND_MARGIN = 0.05;
+/** Is the bag column centred at local (x, y), `len` metres long along direction (ux, uy), on land? Only when the terrain
+ *  WITHOUT the wall is >= LAND_MARGIN at the centre and at both ends, so shoreline columns stay and leave no gap. */
+export function columnOnLand(hf, w, x, y, ux, uy, len) {
+  const h = (px, py) => hf.baseGroundHeight(localToDir(w, px, py, _d));
+  if (h(x, y) < LAND_MARGIN) return false;
+  const e = len / 2;
+  return h(x - ux * e, y - uy * e) >= LAND_MARGIN && h(x + ux * e, y + uy * e) >= LAND_MARGIN;
+}
+
 /** Local metres (x along t1, y along t2) → unit direction on the sphere. */
 export function localToDir(w, x, y, out = { x: 0, y: 0, z: 0 }) {
   const px = w.c.x * R + w.t1.x * x + w.t2.x * y, py = w.c.y * R + w.t1.y * x + w.t2.y * y, pz = w.c.z * R + w.t1.z * x + w.t2.z * y;

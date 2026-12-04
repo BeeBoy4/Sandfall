@@ -284,6 +284,10 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   instead of blue. Slice B pours `surv.mugSips` of it into the evaporator with F.
 - **Drawing:** the ocean sphere's shader discards fragments inside the octagon while any water has been taken out, a small
   octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam.
+- **Next to the island:** the island works as part of the wall. A bag column is not drawn when the terrain without the wall
+  is at or above sea level (>= 0.05 m) at its centre and both ends (`columnOnLand`); shoreline columns stay so no gap shows
+  where water meets land. Decided when the wall is placed or loaded. The walk band only raises ground that is below sea
+  level, so on land the ground is unchanged and the wall top starts where the bags start.
 - **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`.
 - **Saving:** the placed wall (centre direction, rotation, water left, floor) and the mug's `mugSalt`; old saves load with no wall.
 - **Admin (F3):** shows the water left in the wall and its current level.
