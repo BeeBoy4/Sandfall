@@ -299,7 +299,9 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   (the seabed itself, below sea level). Sand thrown in works as normal. Picking the wall up puts the sea back (you
   end up swimming, or standing in the shallows, if you stood on it or inside).
   **Deep water needs the wall (§5.3):** inside a drained wall you can throw sand anywhere (the ring stays normal); outside, and
-  on the wall top, only where the water is shallower than 1.5 m.
+  on the wall top, only where the water is shallower than 1.5 m. **While any seawater is still inside, no sand goes in or on the
+  wall at all** (ring red): not inside, not on the wall top, and not just outside where the throw's spread would reach over it —
+  pump it dry first (`canBuildAt(hf, dir, wall, radius)`).
 - **Scooping (the pail):** the wall comes with a **scoop pail** (free, no purchase). Slot 4, once the wall stands, holds the pail
   (unless you carry the hand pump, §7.18). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
   E scoops `SCOOP_SIPS` = 4 sips of **seawater** (as much as the wall has left) into the pail (capacity 4; `game/pail.js`). F at the

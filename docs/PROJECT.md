@@ -46,7 +46,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **The wall (money loop, slice A):**
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
-  - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
+  - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build, but while any water is still in the wall no sand goes in it or on it (pump it dry first). Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
   - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
 - **The evaporator and money (money loop, slice B):**
   - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.

@@ -117,7 +117,7 @@ test('sand only builds where the water is shallower than DEEP_SAND_LIMIT', () =>
   for (const c of cellsInDisc(dirAt(60), 6).keys()) hf.setHeight(c, -DEEP_SAND_LIMIT - 0.01);
   expect(canBuildAt(hf, dirAt(60))).toBe(false);
 });
-test('inside a drained wall you can always build; inside a full wall the rule is the same as outside', () => {
+test('no sand in or on a wall that still has water in it; a drained wall can be built in anywhere', () => {
   const hf = new Heightfield();
   for (const c of cellsInDisc(dirAt(80), 8).keys()) hf.setHeight(c, -3);
   const w = makeWall(dirAt(80), 0, { water: 10, cap: 10, floor: -3 });
@@ -127,9 +127,20 @@ test('inside a drained wall you can always build; inside a full wall the rule is
   expect(canBuildAt(hf, mid, null)).toBe(false);
   drain(w, 5); expect(level(w)).toBeCloseTo(-1.5, 5);
   expect(canBuildAt(hf, mid, w)).toBe(false); // 1.5 m of water left on a 3 m floor
-  drain(w, 3); expect(canBuildAt(hf, mid, w)).toBe(true); // 0.75 m left
+  drain(w, 4.9); expect(canBuildAt(hf, mid, w)).toBe(false); // a little water left: still no
+  expect(canBuildAt(hf, localToDir(w, w.apothem, 0.1), w)).toBe(false); // nor on the wall top
   drain(w, 10); expect(canBuildAt(hf, mid, w)).toBe(true); // dry
   expect(canBuildAt(hf, outside, w)).toBe(false); // outside the wall the deep sea is still too deep
+});
+test('a throw just outside a wet wall whose spread would reach over it is refused', () => {
+  const hf = new Heightfield();
+  for (const c of cellsInDisc(dirAt(80), 12).keys()) hf.setHeight(c, -0.5); // shallow all round
+  const w = makeWall(dirAt(80), 0, { water: 10, cap: 10, floor: -0.5 });
+  hf.setWall(w);
+  const near = localToDir(w, w.apothem + 1.2, 0), far = localToDir(w, w.apothem + 5, 0);
+  expect(canBuildAt(hf, near, w, 1.5)).toBe(false);
+  expect(canBuildAt(hf, far, w, 1.5)).toBe(true);
+  drain(w, 10); expect(canBuildAt(hf, near, w, 1.5)).toBe(true);
 });
 test('the wall top over deep water is not buildable, even though you can stand on it', () => {
   const hf = new Heightfield();

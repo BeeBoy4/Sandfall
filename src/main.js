@@ -449,7 +449,7 @@ function frame(now) {
       } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
-    const canBuild = canBuildAt(heightfield, target, wall);
+    const canBuild = canBuildAt(heightfield, target, wall, throwPower()[1]);
     if (inp.throw && swimming) refuse();
     else if (inp.throw && holdsSand(held(inv))) {
       if (sand.carried > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
