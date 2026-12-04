@@ -9,7 +9,7 @@ import { newSandState, tickPile, scoop, throwTarget, throwSand, distanceToHourgl
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
-import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS } from './config.js';
+import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
@@ -129,6 +129,7 @@ let gameStarted = playing;
 const save = () => { if (gameStarted && !resetting) saveGame(game); };
 function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
+  player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   applyStats();
   sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
@@ -176,10 +177,17 @@ let readySent = false;
 function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 let slurpTimer = 0;
-window.__debug = { player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
-function syncCamera() {
-  const c = cameraFromPlayer(player);
+let eyeH = EYE_HEIGHT, swimClock = 0;
+const _camUp = new THREE.Vector3();
+/** Camera at the player's eye: it sinks to just above the water when swimming and bobs gently there. */
+function syncCamera(dt = 1) {
+  const goal = player.swimming ? SWIM_EYE_HEIGHT : EYE_HEIGHT;
+  eyeH += (goal - eyeH) * Math.min(1, dt * (player.swimming ? 9 : 6));
+  let eye = eyeH;
+  if (player.swimming) { swimClock += dt; eye += Math.sin(swimClock * Math.PI * 2 * SWIM_BOB_HZ) * SWIM_BOB; }
+  const c = cameraFromPlayer(player, undefined, eye);
   camera.position.copy(c.position);
   camera.quaternion.copy(c.quaternion);
 }
@@ -220,7 +228,7 @@ function frame(now) {
   if (adminOn) {
     adminOverlay.update(dt, player.pos);
     const cell = heightfield.cellAt(player.pos);
-    adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, cell,
+    adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, swimming: player.swimming, health: surv.health, cell,
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
       carried: sand.carried, water: surv.water, fps: window.__stats.fps });
   }
@@ -246,11 +254,15 @@ function frame(now) {
   tickPile(sand, dt, stats.pileRate);
   if (surv.passedOut) {
     // Fade out, then wake up at home.
-    hud.setFaint(true);
+    hud.setFaint(true, surv.faintCause || 'heat');
+    hands.setSwimming(false);
     faintTimer += dt;
-    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); surv.mugSips = stats.mugSips; faintTimer = 0; hud.setFaint(false); }
+    if (faintTimer > 2) { respawn({ player, sand, surv, heightfield }); surv.mugSips = stats.mugSips; faintTimer = 0; hud.setFaint(false); eyeH = EYE_HEIGHT; }
   } else {
     stepPlayer(player, inp, dt, heightfield);
+    const swimming = !!player.swimming;
+    hands.setSwimming(swimming);
+    if (player.splash) { player.splash = false; throwFx.splash(player.pos.clone().addScaledVector(player.forward, 2.5)); } // just ahead, where you can see it
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
     const nearBench = groundDistance(player.pos, WORKBENCH_DIR) <= BENCH_RANGE;
     benchNear = nearBench;
@@ -260,7 +272,7 @@ function frame(now) {
       if (!r.ok) refuse(r.reason);
       hands.setHeld(held(inv));
     }
-    if (inp.interact) {
+    if (inp.interact && !swimming) {
       if (nearBench) openBench();
       else if (nearGlass) {
         const b = actionBlock(inv, 'scoop');
@@ -273,19 +285,20 @@ function frame(now) {
       }
     }
     // F at the workbench: put the sand you're holding into it
-    if (inp.deposit && nearBench) {
+    if (inp.deposit && nearBench && !swimming) {
       const n = deposit(upgrades, sand);
       if (n > 0) {
         hands.throwFlick(); save();
       }
     }
     const ctx = survivalContext(player.pos, heightfield);
+    ctx.swimming = swimming;
     tickSurvival(surv, ctx, dt);
 
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     const target = throwTarget(camera.position, _view, heightfield);
     // mug: hold the mouse button to drink — the mug stays at your mouth and you take a slurp now and then
-    if (held(inv) === 'mug') {
+    if (held(inv) === 'mug' && !swimming) {
       const thirsty = surv.water < WATER_MAX - 0.5;
       const drinking = !!inp.fireHeld && surv.mugSips > 0 && thirsty;
       hands.setDrinking(drinking);
@@ -295,14 +308,15 @@ function frame(now) {
       } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
-    if (inp.throw && held(inv) !== 'mug') {
+    if (inp.throw && swimming) refuse();
+    else if (inp.throw && held(inv) !== 'mug') {
       if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
         const { used } = throwSand(sand, target, heightfield, ...throwPower());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
-    marker.visible = sand.carried > 0 && held(inv) !== 'mug';
+    marker.visible = !swimming && sand.carried > 0 && held(inv) !== 'mug';
     marker.scale.setScalar(throwPower()[1] / THROW_RADIUS);
     if (marker.visible) {
       marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
@@ -313,17 +327,17 @@ function frame(now) {
     if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
-    hud.update({ surv, hintText });
+    hud.update({ surv, hintText: swimming ? '' : hintText, swimming });
     hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
-  syncCamera();
+  syncCamera(dt);
   updateBenchLabel(benchNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   terrain.update(camera);
   hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
-  renderAll(!surv.passedOut);
+  renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { window.__stats.fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }

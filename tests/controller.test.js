@@ -54,7 +54,7 @@ test('cannot wade into deep water even next to land', () => {
   expect(h.walkable(s.pos)).toBe(true);
   expect((angleFromPole(s.pos) * PLANET_RADIUS)).toBeLessThan(23);
 });
-test('jump over a small pond; falling into deep water puts you back', () => {
+test('jump over a small pond; falling short puts you in the water', () => {
   const h = new Heightfield();
   const pond = dirFromPole(24, 0);
   for (const c of cellsInDisc(pond, 2.5).keys()) h.setHeight(c, -2);
@@ -65,15 +65,16 @@ test('jump over a small pond; falling into deep water puts you back', () => {
   run(s, { ...idle, moveZ: 1, sprint: true }, 1.2, h, undefined, []);
   expect((angleFromPole(s.pos) * PLANET_RADIUS)).toBeGreaterThan(27);
   expect(s.grounded).toBe(true); expect(h.walkable(s.pos)).toBe(true);
-  // a short hop into the middle of the pond → back where you jumped from
+  // a short hop into the middle of the pond → you land in it and swim
   const t = spawnState(h);
   run(t, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
   const before = (angleFromPole(t.pos) * PLANET_RADIUS);
   run(t, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
   run(t, { ...idle, moveZ: 1 }, 0.6, h, undefined, []);
   run(t, idle, 1, h, undefined, []);
-  expect(t.grounded).toBe(true); expect(h.walkable(t.pos)).toBe(true);
-  expect(Math.abs((angleFromPole(t.pos) * PLANET_RADIUS) - before)).toBeLessThan(1);
+  expect(t.swimming).toBe(true); expect(h.walkable(t.pos)).toBe(false);
+  expect(t.pos.length()).toBeCloseTo(PLANET_RADIUS, 6); // body at sea level
+  expect((angleFromPole(t.pos) * PLANET_RADIUS)).toBeGreaterThan(before + 0.5);
 });
 test('can walk onto new sand', () => {
   const h = new Heightfield();
@@ -138,7 +139,8 @@ test('jumping toward water stops at the shore and lands', () => {
   run(s, { ...idle, moveZ: 1 }, 8);
   run(s, { ...idle, moveZ: 1, jump: true }, 3);
   run(s, idle, 1);
-  expect(hf.walkable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
+  // holding jump toward open sea: you never stand on water — you either stand on land or swim
+  expect(s.swimming || hf.walkable(s.pos)).toBe(true); expect(s.grounded).toBe(true);
 });
 test('stepPlayer snaps a resting player onto the surface', () => {
   const s = spawnState(hf);
@@ -219,4 +221,70 @@ test('following the real (wiggly) island coast, angled 15° into the water, keep
     travelled += s.pos.distanceTo(prev); prev.copy(s.pos);
   }
   expect(travelled).toBeGreaterThan(50); // the old slide got ~30 m, then stuck on a wiggle for good
+});
+
+// ---- Part 4: falling in and swimming ----
+import { SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT } from '../src/config.js';
+function pondWorld() {
+  const h = new Heightfield();
+  for (const c of cellsInDisc(dirFromPole(24, 0), 2.5).keys()) h.setHeight(c, -2);
+  return h;
+}
+function swimmerAtPond(h) {
+  const s = spawnState(h);
+  run(s, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
+  run(s, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
+  run(s, { ...idle, moveZ: 1 }, 0.6, h, undefined, []);
+  run(s, idle, 1, h, undefined, []);
+  return s;
+}
+test('walking never enters deep water (slides along the edge, never swims)', () => {
+  const h = pondWorld();
+  const s = spawnState(h);
+  run(s, { ...idle, moveZ: 1 }, 6, h, (p) => { expect(p.swimming).toBeFalsy(); expect(h.walkable(p.pos)).toBe(true); }, []);
+  run(s, { ...idle, moveZ: 1, moveX: 0.5, sprint: true }, 6, h, (p) => { expect(p.swimming).toBeFalsy(); expect(h.walkable(p.pos)).toBe(true); }, []);
+});
+test('jumping into deep water lands you swimming at sea level, with a splash flag', () => {
+  const h = pondWorld();
+  const s = spawnState(h);
+  run(s, { ...idle, moveZ: 1 }, 1.3, h, undefined, []);
+  run(s, { ...idle, moveZ: 1, jump: true }, 0.1, h, undefined, []);
+  let splashed = false;
+  run(s, { ...idle, moveZ: 1 }, 1, h, (p) => { if (p.splash) splashed = true; }, []);
+  expect(s.swimming).toBe(true); expect(splashed).toBe(true);
+  expect(s.pos.length()).toBeCloseTo(PLANET_RADIUS, 6);
+  validFrame(s);
+});
+test('swimming moves at SWIM_SPEED / SWIM_SPRINT and Space does nothing', () => {
+  const h = pondWorld();
+  const s = swimmerAtPond(h);
+  expect(s.swimming).toBe(true);
+  const start = s.pos.clone();
+  // swim sideways (along the pond's width) a little so we stay in the water
+  run(s, { ...idle, moveX: 1, jump: true }, 0.5, h, undefined, []);
+  expect(s.swimming).toBe(true);
+  expect(s.pos.length()).toBeCloseTo(PLANET_RADIUS, 6);
+  expect(s.pos.distanceTo(start)).toBeGreaterThan(SWIM_SPEED * 0.5 * 0.9);
+  expect(s.pos.distanceTo(start)).toBeLessThan(SWIM_SPEED * 0.5 * 1.1);
+  const t = swimmerAtPond(h), st = t.pos.clone();
+  run(t, { ...idle, moveX: 1, sprint: true }, 0.5, h, undefined, []);
+  expect(t.pos.distanceTo(st)).toBeLessThan(SWIM_SPRINT * 0.5 * 1.1);
+  expect(t.pos.distanceTo(st)).toBeGreaterThan(SWIM_SPEED * 0.5 * 1.2);
+});
+test('a swim step into walkable ground climbs you out', () => {
+  const h = pondWorld();
+  const s = swimmerAtPond(h);
+  expect(s.swimming).toBe(true);
+  // swim on forward across the pond to the far shore
+  run(s, { ...idle, moveZ: 1 }, 6, h, undefined, []);
+  expect(s.swimming).toBe(false);
+  expect(s.grounded).toBe(true);
+  expect(h.walkable(s.pos)).toBe(true);
+  expect(Math.abs(elev(s) - h.groundHeight(s.pos))).toBeLessThan(1e-6);
+  expect(s.lastSafe.distanceTo(s.pos)).toBeLessThan(1e-6);
+});
+test('camera eye is low while swimming', () => {
+  const s = spawnState(hf);
+  s.swimming = true;
+  expect(cameraFromPlayer(s).position.distanceTo(s.pos)).toBeCloseTo(SWIM_EYE_HEIGHT, 4);
 });

@@ -1,7 +1,8 @@
 // Save format v2: only cells that differ from the natural seabed are stored (height in cm), plus the grid size.
 // v1 saves (640-cell faces) are converted: each old cell becomes its k×k smaller cells.
 import * as THREE from 'three';
-import { SAVE_KEY, GRID_N } from '../config.js';
+import { SAVE_KEY, GRID_N, HEALTH_MAX, PLANET_RADIUS } from '../config.js';
+import { spawnState } from '../player/controller.js';
 import { sanitizeUpgrades } from './upgrades.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -18,9 +19,9 @@ export function serialize({ heightfield, player, sand, surv, upgrades }) {
     v: 2,
     grid: GRID_N,
     cells,
-    player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch },
+    player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch, lastSafe: (player.lastSafe || player.pos).toArray() },
     sand: { pile: sand.pile, carried: sand.carried },
-    surv: { water: surv.water, mugSips: surv.mugSips },
+    surv: { water: surv.water, mugSips: surv.mugSips, health: surv.health },
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels } } : undefined,
   });
 }
@@ -53,10 +54,21 @@ export function deserialize(str, heightfield) {
     }
   }
   if (touched.length) heightfield.emit(touched);
+  // Never load into the water: if the saved spot isn't walkable (saved mid-swim), go back to where you last stood, or home.
+  let lastSafe = vec3(p.lastSafe) ? new THREE.Vector3().fromArray(p.lastSafe) : pos.clone();
+  if (lastSafe.lengthSq() === 0 || !heightfield.walkable(lastSafe)) lastSafe = null;
+  if (!heightfield.walkable(pos)) {
+    if (lastSafe) pos.copy(lastSafe);
+    else { const home = spawnState(heightfield); pos.copy(home.pos); forward.copy(home.forward); lastSafe = home.pos.clone(); }
+  }
+  if (!lastSafe) lastSafe = pos.clone();
+  pos.setLength(PLANET_RADIUS + heightfield.groundHeight(pos));
+  // health: old saves have none (full); a saved 0 can't happen (you'd have passed out), treat as full
+  const health = fin(w.health) && w.health > 0 ? Math.min(HEALTH_MAX, w.health) : HEALTH_MAX;
   return {
-    player: { pos, forward: forward.normalize(), pitch: p.pitch },
+    player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
     sand: { pile: s.pile, carried: s.carried },
-    surv: { water: w.water, mugSips: w.mugSips, passedOut: false },
+    surv: { water: w.water, mugSips: w.mugSips, health, passedOut: false, faintCause: null },
     upgrades: sanitizeUpgrades(d.upgrades), // older saves have none: start without upgrades
   };
 }

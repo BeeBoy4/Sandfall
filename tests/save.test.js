@@ -114,3 +114,30 @@ test('a mug that is partly drunk (quarter sips) saves and loads', async () => {
   const str = serialize({ heightfield: hf, player: spawnState(hf), sand: { pile: 1, carried: 0 }, surv: { water: 40, mugSips: 2.25 } });
   expect(deserialize(str, new Heightfield()).surv.mugSips).toBe(2.25);
 });
+
+// ---- Part 4: health and never loading into water ----
+import { HEALTH_MAX } from '../src/config.js';
+test('health round-trips; an old save without health loads at full health', () => {
+  const g = makeGame(); g.surv.health = 37;
+  expect(deserialize(serialize(g), new Heightfield()).surv.health).toBe(37);
+  const d = JSON.parse(serialize(g)); delete d.surv.health;
+  expect(deserialize(JSON.stringify(d), new Heightfield()).surv.health).toBe(HEALTH_MAX);
+});
+test('a save made while swimming loads back on land (at lastSafe)', () => {
+  const g = makeGame();
+  const safe = g.player.pos.clone();
+  g.player.lastSafe = safe.clone();
+  g.player.pos.copy(dirFromPole(200, 1)).multiplyScalar(R); // deep sea
+  g.player.swimming = true;
+  const back = deserialize(serialize(g), new Heightfield());
+  expect(back.player.pos.distanceTo(safe)).toBeLessThan(1e-3);
+  const hf2 = new Heightfield();
+  expect(hf2.walkable(back.player.pos)).toBe(true);
+});
+test('an old save with a position in the sea (no lastSafe) loads at home', () => {
+  const g = makeGame();
+  g.player.pos.copy(dirFromPole(200, 1)).multiplyScalar(R);
+  const d = JSON.parse(serialize(g)); delete d.player.lastSafe;
+  const back = deserialize(JSON.stringify(d), new Heightfield());
+  expect(back.player.pos.distanceTo(spawnState(new Heightfield()).pos)).toBeLessThan(1e-3);
+});

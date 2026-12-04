@@ -1,7 +1,8 @@
 // First-person movement on a sphere. Pure math: no DOM, no rendering.
 import * as THREE from 'three';
 import { blocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
-import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY } from '../config.js';
+import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY,
+  SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT } from '../config.js';
 
 const R = PLANET_RADIUS;
 const PITCH_LIMIT = 1.45;
@@ -13,7 +14,7 @@ export function spawnState(heightfield) {
   const a = SPAWN_OFFSET / R;
   const dir = new THREE.Vector3(0, Math.cos(a), Math.sin(a));
   const pos = dir.clone().multiplyScalar(R + Math.max(0, heightfield.groundHeight(dir)));
-  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true, lastSafe: pos.clone() };
+  return { pos, forward: new THREE.Vector3(0, -Math.sin(a), Math.cos(a)), pitch: 0, vy: 0, grounded: true, swimming: false, lastSafe: pos.clone() };
 }
 
 /** Move sideways along the surface; keeps the current elevation (vertical is handled after). */
@@ -66,6 +67,20 @@ function slideAlongWater(state, move, hf, obstacles) {
   return false;
 }
 
+/** One swim step: free over water (obstacles still apply). Stepping onto walkable ground climbs you out. */
+function swimMove(state, delta, hf, obstacles) {
+  _cand.copy(state.pos).add(delta).normalize();
+  if (obstacles.length && blocked(_cand, -hf.groundHeight(_cand), obstacles)) return false;
+  if (hf.walkable(_cand)) {
+    // climb out: stand on the ground there
+    state.swimming = false; state.grounded = true; state.vy = 0;
+    state.pos.copy(_cand).multiplyScalar(R + hf.groundHeight(_cand));
+    return true;
+  }
+  state.pos.copy(_cand).multiplyScalar(R);
+  return true;
+}
+
 export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   dt = Math.min(dt, MAX_DT);
   _up.copy(state.pos).normalize();
@@ -75,7 +90,16 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   _right.crossVectors(state.forward, _up).normalize();
   _move.set(0, 0, 0).addScaledVector(state.forward, input.moveZ || 0).addScaledVector(_right, input.moveX || 0);
   const len = _move.length();
-  if (len > 0) {
+  if (state.swimming) {
+    if (len > 0) {
+      _move.multiplyScalar(((input.sprint ? SWIM_SPRINT : SWIM_SPEED) * dt) / Math.max(1, len));
+      if (!swimMove(state, _move, hf, obstacles)) {
+        const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
+        const r = _right.clone().multiplyScalar(_move.dot(_right));
+        if (!(f.lengthSq() > 1e-12 && swimMove(state, f, hf, obstacles))) if (r.lengthSq() > 1e-12) swimMove(state, r, hf, obstacles);
+      }
+    }
+  } else if (len > 0) {
     _move.multiplyScalar(((input.sprint ? SPRINT_SPEED : WALK_SPEED) * dt) / Math.max(1, len));
     if (!tryMove(state, _move, hf, obstacles) && !(state.grounded && slideAlongWater(state, _move, hf, obstacles))) {
       // slide: try forward part and sideways part separately
@@ -99,8 +123,10 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   if (!state.lastSafe) state.lastSafe = state.pos.clone();
   const ground = hf.groundHeight(state.pos);
   let e = state.pos.length() - R;
-  if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
-  if (state.grounded) e = ground;
+  if (state.swimming) { state.vy = 0; e = 0; } // floats at sea level; Space does nothing
+  else if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
+  if (state.swimming) { /* stays at sea level */ }
+  else if (state.grounded) e = ground;
   else {
     state.vy -= GRAVITY * dt;
     e += state.vy * dt;
@@ -110,14 +136,14 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
       state.vy = 0; state.grounded = true;
       if (walk) e = ground;
       else {
-        // Fell in deep water: back to where you last stood (swimming and damage come later).
-        state.pos.copy(state.lastSafe);
-        e = hf.groundHeight(state.pos);
+        // Fell in deep water: you land in it and swim.
+        state.swimming = true; e = 0;
+        state.splash = true; // one-shot flag for the splash effect (main clears it)
       }
     }
   }
   state.pos.setLength(R + e);
-  if (state.grounded && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
+  if (state.grounded && !state.swimming && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
 
   // Keep forward tangent to the new surface (parallel transport).
   _up.copy(state.pos).normalize();
@@ -127,7 +153,8 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   return state;
 }
 
-export function cameraFromPlayer(state, out = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }) {
+/** `eye` overrides the eye height (main eases it between walking and swimming). */
+export function cameraFromPlayer(state, out = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() }, eye = state.swimming ? SWIM_EYE_HEIGHT : EYE_HEIGHT) {
   _up.copy(state.pos).normalize();
   _right.crossVectors(state.forward, _up).normalize();
   const back = state.forward.clone().negate();
@@ -135,6 +162,6 @@ export function cameraFromPlayer(state, out = { position: new THREE.Vector3(), q
   out.quaternion.setFromRotationMatrix(_m);
   _q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), state.pitch);
   out.quaternion.multiply(_q);
-  out.position.copy(state.pos).addScaledVector(_up, EYE_HEIGHT);
+  out.position.copy(state.pos).addScaledVector(_up, eye);
   return out;
 }

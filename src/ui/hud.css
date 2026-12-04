@@ -1,6 +1,7 @@
 #hud { position: fixed; inset: 0; pointer-events: none; font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
 #hud .cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-#hud .panel { position: absolute; left: 20px; bottom: 20px; display: grid; gap: 8px; background: rgba(20,60,80,.35); padding: 10px 14px; border-radius: 12px; min-width: 220px; }
+#hud .stack { position: absolute; left: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; }
+#hud .panel { display: grid; gap: 8px; background: rgba(20,60,80,.35); padding: 10px 14px; border-radius: 12px; min-width: 220px; }
 #hud .row { display: flex; align-items: center; gap: 10px; font-size: 15px; }
 #hud .bar { flex: 1; height: 12px; border-radius: 6px; background: rgba(255,255,255,.25); overflow: hidden; }
 #hud .bar > i { display: block; height: 100%; width: 100%; background: #5cccff; transition: width .2s; }
@@ -10,3 +11,14 @@
 #hud .hint:empty { display: none; }
 #faint { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255,170,90,.0); color: #fff; font: 600 26px "Trebuchet MS", system-ui, sans-serif; opacity: 0; transition: opacity .6s, background .6s; pointer-events: none; }
 #faint.on { opacity: 1; background: rgba(200,110,50,.85); }
+
+#hud .panel.hp { opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; }
+#hud .panel.hp.show { opacity: 1; transform: none; }
+#hud .panel.hp .bar > i { background: #ff4d4d; }
+#hud .panel.hp .bar.low > i { background: #ff2d2d; }
+#hud .heart { width: 18px; height: 16px; flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+#hud .vig { position: absolute; inset: 0; pointer-events: none; }
+#hud .vig-hurt { opacity: 0; transition: opacity .3s; background: radial-gradient(ellipse at center, rgba(180,0,0,0) 55%, rgba(190,10,10,.25) 80%, rgba(150,0,0,.6) 100%); }
+#hud .vig-swim { opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse at center, rgba(70,200,190,.12) 30%, rgba(30,150,170,.4) 100%); }
+#hud .vig-swim.on { opacity: 1; }
+#faint.on.drowned { background: rgba(20,80,120,.88); }

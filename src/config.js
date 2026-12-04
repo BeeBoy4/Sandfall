@@ -36,3 +36,12 @@ export const GRAVITY = 10;
 export const ADMIN_RADIUS = 20;
 export const WADE_DEPTH = 0.6; // you can wade into water this shallow...
 export const WADE_DIST = 0.6; // ...only this many metres past the edge of land (boots will raise it)
+// Falling in and swimming (part 4)
+export const SWIM_SPEED = 2.0; // m/s
+export const SWIM_SPRINT = 2.8; // m/s with Shift
+export const SWIM_EYE_HEIGHT = 0.25; // camera height above the water while swimming (EYE_HEIGHT when walking)
+export const SWIM_BOB = 0.05; // metres the camera bobs up and down while swimming
+export const SWIM_BOB_HZ = 0.5;
+export const HEALTH_MAX = 100;
+export const SWIM_DAMAGE = 10; // health per second in deep water: a full bar lasts 10 s
+export const HEALTH_REGEN = 15; // health per second on land

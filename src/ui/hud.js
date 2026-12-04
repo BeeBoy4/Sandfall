@@ -1,6 +1,8 @@
 // On-screen meters: water, context hints, pass-out fade. (Mug sips and carried sand are on the hotbar.)
 import './hud.css';
-import { WATER_MAX } from '../config.js';
+import { WATER_MAX, HEALTH_MAX } from '../config.js';
+
+const FAINT_TEXT = { heat: 'You passed out from the heat…', drowned: 'You were dragged under…' };
 
 export function createHud() {
   const root = document.createElement('div');
@@ -8,25 +10,40 @@ export function createHud() {
   root.innerHTML = `
     <div class="cross"></div>
     <div class="hint"></div>
+    <div class="vig vig-swim"></div>
+    <div class="vig vig-hurt"></div>
+    <div class="stack">
+    <div class="panel hp">
+      <div class="row"><svg class="heart" viewBox="0 0 20 18"><path d="M10 16.6C4.2 12.2 1.6 9 1.6 5.9A4.2 4.2 0 0 1 10 4.1a4.2 4.2 0 0 1 8.4 1.8c0 3.1-2.6 6.3-8.4 10.7z" fill="#ff5a5a" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.6 6.4a2.4 2.4 0 0 1 2.2-2" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg><div class="bar"><i></i></div></div>
+    </div>
     <div class="panel">
       <div class="row"><svg class="drop" viewBox="0 0 16 20"><path d="M8 1.5C6 5 2.5 8.6 2.5 12.5a5.5 5.5 0 0 0 11 0C13.5 8.6 10 5 8 1.5z" fill="#5cccff" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/><path d="M5.6 12.6a2.5 2.5 0 0 0 1.9 2.6" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg><div class="bar"><i></i></div></div>
+    </div>
     </div>`;
   const faint = document.createElement('div');
   faint.id = 'faint';
-  faint.textContent = 'You passed out from the heat…';
+  faint.textContent = FAINT_TEXT.heat;
   document.body.append(root, faint);
   const $ = (s) => root.querySelector(s);
-  const bar = $('.bar'), fill = $('.bar > i');
+  const bar = $('.panel:not(.hp) .bar'), fill = $('.panel:not(.hp) .bar > i');
+  const hpPanel = $('.panel.hp'), hpFill = $('.panel.hp .bar > i');
+  const vigHurt = $('.vig-hurt'), vigSwim = $('.vig-swim');
   const hint = $('.hint');
   return {
     root,
-    update({ surv, hintText }) {
+    update({ surv, hintText, swimming = false }) {
       const f = surv.water / WATER_MAX;
       fill.style.width = `${(f * 100).toFixed(1)}%`;
       bar.classList.toggle('low', f < 0.25);
+      const hf = Math.max(0, Math.min(1, (surv.health ?? HEALTH_MAX) / HEALTH_MAX));
+      hpPanel.classList.toggle('show', hf < 0.999);
+      hpFill.style.width = `${(hf * 100).toFixed(1)}%`;
+      hpPanel.querySelector('.bar').classList.toggle('low', hf < 0.3);
+      vigHurt.style.opacity = hf < 0.999 ? (Math.min(0.85, (1 - hf) * 0.9)).toFixed(3) : '0';
+      vigSwim.classList.toggle('on', swimming);
       if (hint.textContent !== hintText) hint.textContent = hintText;
     },
-    setFaint(on) { faint.classList.toggle('on', on); },
+    setFaint(on, cause = 'heat') { if (on) faint.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
     setVisible(on) { root.style.display = on ? '' : 'none'; },
   };
 }

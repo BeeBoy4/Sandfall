@@ -28,6 +28,12 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A water bar drains in the sun: faster on thrown sand and further from home, at half speed on the island's grass, and not at all in the hourglass's shade.
   - Hold click with the mug out to drink, a slurp at a time. E at the pond refills the mug.
   - If the bar runs out you pass out and wake at home, losing only the sand you were carrying.
+- **Falling in and swimming:**
+  - Walking still slides along deep water (no accidental falls). Jump and come down over deep water and you land in it and swim.
+  - Swimming: 2 m/s (Shift 2.8), camera just above the water and bobbing gently, no jumping, hands lowered out of view; no scooping, throwing, drinking or depositing.
+  - You climb out by swimming onto walkable ground.
+  - A red health bar (heart icon) appears above the water bar when hurt; deep water drains it (a full bar lasts 10 s) and it refills fast on land. Red vignette when low, blue-green tint while swimming.
+  - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand. Thirst keeps draining while you swim.
 - **Hands and hotbar:**
   - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one).
   - Animations for scooping, throwing, drinking and filling the mug.
@@ -48,9 +54,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 ## 3. The plan (in order)
 1. ✅ Stage 1 core, part 1 / 1b fixes, part 2 (hands and hotbar), part 5 (workbench and skill tree) with the follow-up polish.
 2. ✅ Title menu and loading screen.
-3. **Part 4 — Water:**
-   - You can fall into the water and swim, and you take damage while in it.
-   - Later, with the monsters: a monster grabs you and pulls you under if you stay in too long.
+3. ✅ **Part 4 — Water:** falling in, swimming, health and damage, climbing out, splash (all done).
+   - Still to come, with the monsters: a monster grabs you and pulls you under if you stay in too long.
 4. **Money loop:**
    - Place an **octagonal wall** in the water touching your land.
    - **Pump** the water out: mug → bucket → hand pump → foot pump → motor pump (burns sand as fuel) → double → giant pump.
@@ -88,7 +93,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 ## 5. Controls
 | Key | Action |
 |---|---|
-| W A S D / Shift / Space / mouse | move, run, jump, look |
+| W A S D / Shift / Space / mouse | move, run, jump (swim if you land in deep water), look |
 | 1 / 2 / 3 or wheel | hands / mug / sand tool |
 | E | scoop sand at the hourglass · fill the mug at the pond · open the workbench |
 | F | put the sand you hold into the workbench |
@@ -101,7 +106,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (122 tests)
+  - `npx vitest run` (135 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -123,17 +128,17 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `main.js` | Wires everything together: world, rendering, player, UI, save, the frame loop |
 | `config.js` | Tuning numbers (planet size, grid, speeds, thirst, sand rates…) |
 | `game/sand.js` | Pile growth, scooping, where a throw lands, throwing |
-| `game/survival.js` | Water bar, shade/grass/sand drain, slurp, pond, pass out and respawn |
+| `game/survival.js` | Water bar, shade/grass/sand drain, health (swim damage, regen), slurp, pond, pass out and respawn |
 | `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slot, what each item can do |
-| `game/save.js` | Save format v2 (only changed cells), loading, converting v1 saves |
+| `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
 | `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
 | `world/seabed.js` | The natural sea floor: the island and the deepening rings |
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules |
 | `world/landmarks.js` | Where things are: hourglass, pond, workbench, palms, pillars |
 | `world/collision.js` | Solid things and pushing the player around them |
-| `player/controller.js` | Walking on the sphere, jumping, sliding along water and obstacles, the camera |
+| `player/controller.js` | Walking on the sphere, jumping, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
 | `render/terrainChunks.js` | Terrain meshes in chunks, low detail far away, horizon culling |
 | `render/visibility.js` | The "past the horizon?" and level-of-detail tests |
@@ -142,16 +147,16 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
 | `render/workbench.js` | The workbench and the sand in its tray |
 | `render/hands.js` | First-person hands, tools, mugs, left hand, sack, all hand animations |
-| `render/throwFx.js` | The arc of thrown sand |
+| `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
 | `ui/menu.js` | Title and pause menus |
-| `ui/hud.js`, `ui/hud.css` | Water bar, key prompts (E / F at things), pass-out fade |
+| `ui/hud.js`, `ui/hud.css` | Water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
 | `ui/hotbar.js` | Hotbar slots, icons, sip dots, carry counter |
 | `ui/skillTree.js` | The workbench upgrade screen |
 | `ui/adminPanel.js` | The F3 numbers panel |
 
-**`tests/`** (14 files, 122 tests):
+**`tests/`** (14 files, 135 tests):
 - `admin`, `collision`, `controller`, `cubeSphere`, `heightfield`, `input`, `inventory`, `sand`, `save`, `seabed`, `survival`, `terrainChunks`, `upgrades`, `visibility`.
 
 **`scripts/`:**

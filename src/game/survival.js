@@ -1,13 +1,14 @@
 // Heat and thirst: a water meter that drains in the sun, a mug to drink from, the pond and shade to recover.
 import {
   WATER_MAX, DRAIN_BASE, PLAYER_SAND_MULT, GRASS_MULT, GRASS_HEIGHT, SHADE_RADIUS, POND_RADIUS, INTERACT_RANGE,
-  MUG_SIPS, SIP_RESTORE, MAX_DT,
+  MUG_SIPS, SIP_RESTORE, MAX_DT, HEALTH_MAX, SWIM_DAMAGE, HEALTH_REGEN,
 } from '../config.js';
 import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
 import { angleFromPole } from '../world/seabed.js';
 import { spawnState } from '../player/controller.js';
 
-export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, passedOut: false }; }
+/** passedOut: you faint; faintCause says why ('heat' = thirst ran out, 'drowned' = health ran out). */
+export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, health: HEALTH_MAX, passedOut: false, faintCause: null }; }
 
 export function survivalContext(playerPos, heightfield) {
   const cell = heightfield.cellAt(playerPos), onPlayerSand = heightfield.isPlayerSand(cell);
@@ -29,8 +30,21 @@ export function drainRate({ inShade, onPlayerSand, onGrass = false, angleFromHom
 export function tickSurvival(surv, ctx, dt) {
   dt = Math.min(dt, MAX_DT);
   if (surv.passedOut) return surv;
-  else surv.water = Math.max(0, surv.water - drainRate(ctx) * dt);
-  if (surv.water <= 0) surv.passedOut = true;
+  surv.water = Math.max(0, surv.water - drainRate(ctx) * dt);
+  if (surv.water <= 0) { surv.passedOut = true; surv.faintCause = 'heat'; return surv; }
+  return tickHealth(surv, !!ctx.swimming, dt);
+}
+
+/** Health drains in deep water (a full bar lasts HEALTH_MAX / SWIM_DAMAGE seconds) and refills on land.
+ *  At 0 you pass out (cause 'drowned'). */
+export function tickHealth(surv, swimming, dt) {
+  dt = Math.min(dt, MAX_DT);
+  if (surv.passedOut) return surv;
+  if (!Number.isFinite(surv.health)) surv.health = HEALTH_MAX;
+  surv.health = swimming
+    ? Math.max(0, surv.health - SWIM_DAMAGE * dt)
+    : Math.min(HEALTH_MAX, surv.health + HEALTH_REGEN * dt);
+  if (surv.health <= 0) { surv.passedOut = true; surv.faintCause = 'drowned'; }
   return surv;
 }
 
@@ -66,7 +80,8 @@ export function usePond(surv, playerPos, mugSips = MUG_SIPS) {
 export function respawn(game) {
   const fresh = spawnState(game.heightfield);
   game.player.pos.copy(fresh.pos); game.player.forward.copy(fresh.forward); game.player.pitch = 0;
-  game.player.vy = 0; game.player.grounded = true;
+  game.player.vy = 0; game.player.grounded = true; game.player.swimming = false;
+  game.player.lastSafe?.copy(fresh.pos);
   game.sand.carried = 0;
   Object.assign(game.surv, newSurvival());
   return game;

@@ -21,6 +21,7 @@ export function createAdminPanel() {
         `pile     ${f(i.pile, 1)}  (+${f(i.pileRate, 1)}/s)`,
         `carried  ${f(i.carried, 1)}`,
         `water    ${f(i.water, 1)}`,
+        `health   ${f(i.health, 1)}   ${i.swimming ? 'swimming' : ''}`,
         `fps      ${i.fps}`,
         '',
         'green = walk   blue = wade   yellow = almost   red = water',

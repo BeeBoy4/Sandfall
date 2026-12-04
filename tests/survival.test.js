@@ -85,3 +85,44 @@ test('slurp: a quarter sip at a time; stops when the mug is empty or you are not
   const full = { water: WATER_MAX, mugSips: 2, passedOut: false };
   expect(slurp(full)).toBe(0); expect(full.mugSips).toBe(2); // not thirsty: water stays in the mug
 });
+
+// ---- Part 4: health ----
+import { tickHealth } from '../src/game/survival.js';
+import { HEALTH_MAX, SWIM_DAMAGE, HEALTH_REGEN } from '../src/config.js';
+const inShade = { inShade: true, onPlayerSand: false, angleFromHome: 0 };
+
+test('a new survival state has full health', () => {
+  expect(newSurvival().health).toBe(HEALTH_MAX);
+});
+test('swimming drains health so a full bar lasts about 10 s; then you pass out (drowned)', () => {
+  expect(HEALTH_MAX / SWIM_DAMAGE).toBeGreaterThan(9); expect(HEALTH_MAX / SWIM_DAMAGE).toBeLessThan(11);
+  const s = newSurvival();
+  for (let i = 0; i < 5 * 60; i++) tickSurvival(s, { ...inShade, swimming: true }, 1 / 60);
+  expect(s.health).toBeCloseTo(HEALTH_MAX - 5 * SWIM_DAMAGE, 1);
+  expect(s.passedOut).toBe(false);
+  for (let i = 0; i < 6 * 60; i++) tickSurvival(s, { ...inShade, swimming: true }, 1 / 60);
+  expect(s.health).toBe(0); expect(s.passedOut).toBe(true); expect(s.faintCause).toBe('drowned');
+});
+test('health regenerates on land, capped at the maximum', () => {
+  const s = { ...newSurvival(), health: 40 };
+  tickHealth(s, false, 1 / 10);
+  expect(s.health).toBeCloseTo(40 + HEALTH_REGEN / 10, 5);
+  for (let i = 0; i < 600; i++) tickHealth(s, false, 0.1);
+  expect(s.health).toBe(HEALTH_MAX);
+});
+test('thirst keeps draining while swimming; running dry still faints from heat', () => {
+  const s = newSurvival();
+  tickSurvival(s, { ...sun, swimming: true }, MAX_DT);
+  expect(s.water).toBeCloseTo(WATER_MAX - DRAIN_BASE * MAX_DT, 5);
+  const t = { ...newSurvival(), water: 0.001 };
+  tickSurvival(t, sun, MAX_DT);
+  expect(t.passedOut).toBe(true); expect(t.faintCause).toBe('heat');
+});
+test('respawn after drowning: full health, not swimming, back home', () => {
+  const heightfield = new Heightfield();
+  const player = spawnState(heightfield); player.swimming = true; player.pos.setLength(R);
+  const surv = { ...newSurvival(), health: 0, passedOut: true, faintCause: 'drowned' };
+  respawn({ player, sand: { carried: 3 }, surv, heightfield });
+  expect(surv.health).toBe(HEALTH_MAX); expect(surv.passedOut).toBe(false); expect(surv.faintCause).toBeNull();
+  expect(player.swimming).toBe(false);
+});

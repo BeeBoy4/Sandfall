@@ -27,7 +27,7 @@ Open the address Vite prints (usually http://localhost:5173) and click **Start**
 | **E** | Scoop sand at the hourglass (hands) · fill your mug at the pond (mug) · open the workbench (upgrades) |
 | **F** | At the workbench: put the sand you're holding into it (that sand pays for upgrades) |
 | **Click** | Throw sand (hands or tool — the ring shows where it lands) · **hold** with the mug out to drink, a slurp at a time |
-| **Space** | Jump |
+| **Space** | Jump (jump into deep water and you swim: swim back to land to climb out, health drains in the water) |
 | **F3** | Admin view: green = walk, blue = wade, yellow = almost land, red = water, plus the numbers |
 | **Esc** | Pause (the game saves) · continue with a **click anywhere**, **Enter** or **Space** (Esc also continues, but then click once to look around — browsers don't let Esc grab the mouse) · **Main menu** button → Continue / New game |
 

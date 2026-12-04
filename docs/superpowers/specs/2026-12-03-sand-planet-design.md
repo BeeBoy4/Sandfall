@@ -206,6 +206,26 @@ cost sand instead.)
 - Hand poses: relaxed, pinching a heap of grains (size grows with carried sand, grains trickle), mug grip.
   Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
 
+### 7.15 Falling in and swimming (part 4)
+- **Walking is unchanged:** you slide along the edge of deep water and never fall in by walking. Only a jump that
+  comes down over deep water (not walkable) drops you in: `swimming = true`, body at sea level, a small splash of
+  white/blue droplets just ahead of you.
+- **Swimming:** free movement over water (solid things still block), `SWIM_SPEED` 2.0 m/s, Shift `SWIM_SPRINT` 2.8 m/s.
+  No jumping. The camera eye drops to `SWIM_EYE_HEIGHT` 0.25 m and bobs 0.05 m at 0.5 Hz. A light blue-green tint
+  covers the screen edges. Thirst drains at the normal rate.
+- **Climbing out:** a swim step onto a walkable cell (including wading cells) puts you on the ground there
+  (`swimming = false`, `lastSafe` updated).
+- **Hands:** lowered out of view while swimming; scooping, throwing (the hotbar shakes), drinking, filling the mug
+  and depositing do nothing. The throw ring is hidden.
+- **Health:** `health` 0..`HEALTH_MAX` (100) in the survival state, saved with the game (old saves load at full).
+  Swimming drains `SWIM_DAMAGE` 10/s (a full bar lasts 10 s); on land it refills at `HEALTH_REGEN` 15/s. The red bar
+  (heart icon) shows above the water bar only when health is below max; a red vignette grows as it drops.
+  At 0 you pass out ("You were dragged under…", blue overlay), wake at home losing carried sand, with full health.
+  The rules are pure functions in `game/survival.js` (`tickHealth`).
+- **Saving:** the save keeps `lastSafe`. If the saved position isn't walkable (saved mid-swim) the game loads at
+  `lastSafe`, or at home if that is gone too: it never loads into the water.
+- Still to come with the monsters: a monster grabs and pulls you under if you stay in too long.
+
 ### 7.13 Saving
 Auto-save to the browser regularly; continue from the main menu. Upgrades and banked sand are saved too.
 

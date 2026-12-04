@@ -310,6 +310,7 @@ export function createHands() {
   }
 
   let shown = 'hands', want = 'hands';
+  let swimming = false, swimK = 0; // 0..1: hands lowered out of view while swimming
   let switchT = 1; // 0..1: drop down then up
   let throwT = 1; // 0..1 animation progress
   let drinking = false, drinkK = 0, slurpT = 1; // mug at the mouth (0..1, eased) and a little pulse per slurp
@@ -354,6 +355,10 @@ export function createHands() {
     },
     /** Item in hand changed ('hands' | 'mug' | 'tool'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
+    /** While swimming the hands sink out of view (and stay there). */
+    setSwimming(on) { swimming = on; },
+    /** True once the hands are completely out of view (the caller can skip drawing them). */
+    isHidden() { return swimK >= 0.995; },
     throwFlick() { throwT = 0; },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
     setDrinking(on) { drinking = on; },
@@ -369,6 +374,9 @@ export function createHands() {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
+      swimK += ((swimming ? 1 : 0) - swimK) * Math.min(1, dt * 8);
+      if (!swimming && swimK < 0.005) swimK = 0; else if (swimming && swimK > 0.995) swimK = 1;
+      scene.position.y = -swimK * 1.2;
       throwT = Math.min(1, throwT + dt / 0.38);
       drinkK += ((drinking && shown === 'mug' ? 1 : 0) - drinkK) * Math.min(1, dt * 7);
       slurpT = Math.min(1, slurpT + dt / 0.4);
