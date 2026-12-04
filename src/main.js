@@ -21,16 +21,19 @@ import { classifyPoint } from './game/admin.js';
 import { createMenu } from './ui/menu.js';
 import { createWorkbench } from './render/workbench.js';
 import { createBenchLabel } from './ui/benchLabel.js';
+import { createEvaporator } from './render/evaporator.js';
+import { createEvapLabel } from './ui/evapLabel.js';
+import { newEvaporator, pour, pourBlock, tickEvaporator, isBoiling, catchUp } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit } from './game/upgrades.js';
-import { WORKBENCH_DIR, groundDistance } from './world/landmarks.js';
+import { WORKBENCH_DIR, EVAPORATOR_DIR, groundDistance } from './world/landmarks.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
 import { makeWall, ghostCentre, rotFacing, checkPlacement, scoopSeawater, scoopBlock, aimedAtInnerWater, distanceToOutline, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
-import { WALL_PICKUP_RANGE } from './config.js';
+import { WALL_PICKUP_RANGE, EVAP_RANGE, EVAP_TANK } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -96,7 +99,25 @@ function updateBenchLabel(show) {
   }
   benchLabel.update(show, upgrades.bank, sx, sy);
 }
-let benchNear = false;
+// --- evaporator and money ---
+const evap = newEvaporator();
+const wallet = { money: 0 };
+const evaporator = createEvaporator(scene, heightfield);
+const evapLabel = createEvapLabel();
+const _evapPt = new THREE.Vector3();
+/** Float the tank level over the evaporator (only `show`n when playing near it). */
+function updateEvapLabel(show) {
+  let sx = null, sy = null;
+  if (show) {
+    camera.updateMatrixWorld();
+    evaporator.labelAnchor(_evapPt).project(camera);
+    if (_evapPt.z > -1 && _evapPt.z < 1) { sx = (_evapPt.x * 0.5 + 0.5) * window.innerWidth; sy = (-_evapPt.y * 0.5 + 0.5) * window.innerHeight; }
+  }
+  evapLabel.update(show, evap.tank, sx, sy);
+}
+/** The tank boils all the time, in the menus and at the workbench too. */
+function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
+let benchNear = false, evapNear = false;
 let benchOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
@@ -118,7 +139,7 @@ function closeBench() {
 const params = new URLSearchParams(location.search);
 let playing = params.has('autoplay'); // test scripts skip the menu
 let resetting = false, saveTimer = 0;
-const game = { heightfield, player, sand, surv, upgrades };
+const game = { heightfield, player, sand, surv, upgrades, evap, wallet };
 if (params.has('debugFill')) {
   // Performance test: turn a wide ring of sea around the island into land.
   resetting = true; // never save this debug world
@@ -137,6 +158,8 @@ function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
+  Object.assign(evap, l.evap); wallet.money = l.money;
+  wallet.money += catchUp(evap, l.evapAt); // it kept boiling while you were away
   applyStats();
   wallView.sync(heightfield.wall); // deserialize already put the saved wall (or none) in the heightfield
   sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
@@ -185,7 +208,7 @@ let readySent = false;
 function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 let slurpTimer = 0;
-window.__debug = { applyStats, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { applyStats, evap, wallet, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0;
 const _camUp = new THREE.Vector3();
@@ -238,26 +261,27 @@ function frame(now) {
     const cell = heightfield.cellAt(player.pos);
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, swimming: player.swimming, health: surv.health, cell,
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
-      carried: sand.carried, water: surv.water, fps: window.__stats.fps,
+      carried: sand.carried, water: surv.water, evapTank: evap.tank, evapCap: EVAP_TANK, money: Math.floor(wallet.money), fps: window.__stats.fps,
       wall: heightfield.wall, wallLevel: heightfield.wall ? wallLevel(heightfield.wall) : 0 });
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
+  tickBoiling(dt);
   if (!playing) {
-    updateBenchLabel(false);
+    updateBenchLabel(false); updateEvapLabel(false);
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera);
     if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
     signalReady(); requestAnimationFrame(frame); return;
   }
   if (benchOpen) {
-    updateBenchLabel(false);
+    updateBenchLabel(false); updateEvapLabel(false);
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
     if (inp.interact) closeBench();
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     signalReady(); requestAnimationFrame(frame); return;
   }
-  benchNear = false;
+  benchNear = false; evapNear = false;
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt, stats.pileRate);
@@ -275,6 +299,8 @@ function frame(now) {
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
     const nearBench = groundDistance(player.pos, WORKBENCH_DIR) <= BENCH_RANGE;
     benchNear = nearBench;
+    const nearEvap = groundDistance(player.pos, EVAPORATOR_DIR) <= EVAP_RANGE;
+    evapNear = nearEvap;
     // switch what's in hand (1/2/3, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
@@ -330,6 +356,10 @@ function frame(now) {
         hands.throwFlick(); save();
       }
     }
+    // F at the evaporator with the mug out: pour all the seawater in (fresh water or an empty mug: nothing)
+    if (inp.deposit && nearEvap && !nearBench && !swimming) {
+      if (held(inv) === 'mug' && pour(evap, surv).ok) { hands.throwFlick(); save(); } else refuse();
+    }
     const ctx = survivalContext(player.pos, heightfield);
     ctx.swimming = swimming;
     tickSurvival(surv, ctx, dt);
@@ -363,17 +393,19 @@ function frame(now) {
     }
     const mugOut = held(inv) === 'mug';
     let hintText = '';
-    if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
+    if (nearEvap && mugOut && !pourBlock(evap, surv)) hintText = 'F — pour seawater in';
+    else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (wallHeld && nearWall) hintText = 'E — pick up the wall';
     else if (atWater && !scoopBlock(surv, wall, stats.mugSips)) hintText = 'E — scoop seawater';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
-    hud.update({ surv, hintText: swimming ? '' : hintText, swimming });
+    hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
     hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wall: stats.wall, wallPlaced: !!heightfield.wall, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
   updateBenchLabel(benchNear);
+  updateEvapLabel(evapNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   terrain.update(camera);

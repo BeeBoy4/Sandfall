@@ -46,7 +46,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - With the mug, E at the water inside scoops **seawater** (grey-green; you can't drink it). The water inside drops as you scoop (40 sips), and when it's empty you can walk down onto the dry seabed.
-  - The evaporator that turns the seawater into money is slice B (next).
+- **The evaporator and money (money loop, slice B):**
+  - A brick evaporator with a boiling tank and a chimney stands on the home island, 13 m from the hourglass. It is solid.
+  - F near it with the mug out holding seawater pours it all in (tank holds 30 sips; only what fits goes in).
+  - The tank boils 0.5 sips/s and each sip pays 1 coin. Steam puffs from the chimney and the fire glows while it boils; it keeps boiling in the menus and while the game is closed (up to 12 h).
+  - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near. Nothing spends coins yet.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -61,7 +65,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 2. ✅ Title menu and loading screen.
 3. ✅ **Part 4 — Water:** falling in, swimming, health and damage, climbing out, splash (all done).
    - Still to come, with the monsters: a monster grabs you and pulls you under if you stay in too long.
-4. **Money loop:** (slice A, the sandbag wall, placing it, scooping with the mug and walking on the drained seabed, is ✅ done; slice B, the evaporator and money, is next)
+4. **Money loop:** (slice A, the sandbag wall, placing it, scooping with the mug and walking on the drained seabed, is ✅ done; slice B, the evaporator and money, is ✅ done; next: the shop, then treasure and the shelf)
    - Place an **octagonal wall** in the water touching your land.
    - **Pump** the water out: mug → bucket → hand pump → foot pump → motor pump (burns sand as fuel) → double → giant pump.
    - The **evaporator** on the island boils the water into **steam**, and steam sells for **money**.
@@ -102,7 +106,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | W A S D / Shift / Space / mouse | move, run, jump (swim if you land in deep water), look |
 | 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall |
 | E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · scoop seawater from inside the wall (mug out) · pick up the wall (wall out, near it) |
-| F | put the sand you hold into the workbench |
+| F | put the sand you hold into the workbench · pour the seawater in your mug into the evaporator |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) |
 | F3 | admin view |
 | Esc | pause · continue with a click anywhere, Enter or Space |
@@ -112,7 +116,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (158 tests)
+  - `npx vitest run` (167 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -137,13 +141,14 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/survival.js` | Water bar, shade/grass/sand drain, health (swim damage, regen), slurp, pond (and `mugSalt`: seawater in the mug can't be drunk), pass out and respawn |
 | `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
+| `game/evaporator.js` | The evaporator's rules: pouring, boiling into coins, catch-up for time away, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
 | `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
 | `world/seabed.js` | The natural sea floor: the island and the deepening rings |
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules, the wall hook (`setWall`: wall top is ground, drained inside is dry) |
-| `world/landmarks.js` | Where things are: hourglass, pond, workbench, palms, pillars |
+| `world/landmarks.js` | Where things are: hourglass, pond, workbench, evaporator, palms, pillars |
 | `world/collision.js` | Solid things and pushing the player around them |
 | `player/controller.js` | Walking on the sphere, jumping, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
@@ -153,19 +158,22 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/props.js` | Palm trees and the pond |
 | `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
 | `render/workbench.js` | The workbench and the sand in its tray |
+| `render/evaporator.js` | The brick evaporator, boiling tank, chimney, glowing fire and the steam puffs |
 | `render/hands.js` | First-person hands, tools, mugs, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
 | `render/wall.js` | The wall's sandbags, the placement ghost, the water level inside, the ocean patch |
 | `ui/menu.js` | Title and pause menus |
-| `ui/hud.js`, `ui/hud.css` | Water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
+| `ui/floatLabel.js` | A reusable floating icon-and-text label that follows a point in the world |
+| `ui/benchLabel.js`, `ui/evapLabel.js` | The floating sand counter at the workbench and the tank level at the evaporator |
+| `ui/hud.js`, `ui/hud.css` | Coin counter, water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
 | `ui/hotbar.js` | Hotbar slots (four), icons, sip dots (grey-green for seawater), carry counter |
 | `ui/skillTree.js` | The workbench upgrade screen |
 | `ui/adminPanel.js` | The F3 numbers panel |
 
-**`tests/`** (15 files, 158 tests):
-- `admin`, `collision`, `controller`, `cubeSphere`, `heightfield`, `input`, `inventory`, `sand`, `save`, `seabed`, `survival`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
+**`tests/`** (16 files, 167 tests):
+- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `sand`, `save`, `seabed`, `survival`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
 
 **`scripts/`:**
 - `screenshot.mjs`: a headless screenshot of the built game.

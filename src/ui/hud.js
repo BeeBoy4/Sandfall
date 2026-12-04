@@ -12,6 +12,7 @@ export function createHud() {
     <div class="hint"></div>
     <div class="vig vig-swim"></div>
     <div class="vig vig-hurt"></div>
+    <div class="money"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f7c948" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#c98f1a" stroke-width="1.4"/><path d="M12 8v8M9.8 10.2c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.5c0 1.9-4.4 1.2-4.4 3.2 0 .9 1 1.5 2.2 1.5s2.2-.6 2.2-1.5" fill="none" stroke="#c98f1a" stroke-width="1.3" stroke-linecap="round"/></svg><span class="n">0</span><span class="plus"></span></div>
     <div class="stack">
     <div class="panel hp">
       <div class="row"><svg class="heart" viewBox="0 0 20 18"><path d="M10 16.6C4.2 12.2 1.6 9 1.6 5.9A4.2 4.2 0 0 1 10 4.1a4.2 4.2 0 0 1 8.4 1.8c0 3.1-2.6 6.3-8.4 10.7z" fill="#ff5a5a" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/><path d="M4.6 6.4a2.4 2.4 0 0 1 2.2-2" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/></svg><div class="bar"><i></i></div></div>
@@ -29,9 +30,11 @@ export function createHud() {
   const hpPanel = $('.panel.hp'), hpFill = $('.panel.hp .bar > i');
   const vigHurt = $('.vig-hurt'), vigSwim = $('.vig-swim');
   const hint = $('.hint');
+  const moneyEl = $('.money'), moneyN = $('.money .n'), moneyPlus = $('.money .plus');
+  let moneyShown = 0, popT = 0;
   return {
     root,
-    update({ surv, hintText, swimming = false }) {
+    update({ surv, hintText, swimming = false, money = 0, showMoney = false }) {
       const f = surv.water / WATER_MAX;
       fill.style.width = `${(f * 100).toFixed(1)}%`;
       bar.classList.toggle('low', f < 0.25);
@@ -41,6 +44,15 @@ export function createHud() {
       hpPanel.querySelector('.bar').classList.toggle('low', hf < 0.3);
       vigHurt.style.opacity = hf < 0.999 ? (Math.min(0.85, (1 - hf) * 0.9)).toFixed(3) : '0';
       vigSwim.classList.toggle('on', swimming);
+      const m = Math.floor(money);
+      moneyEl.classList.toggle('show', showMoney || m > 0);
+      if (m !== moneyShown) {
+        if (m > moneyShown) { // a little "+n" floats up and the counter bounces
+          moneyPlus.textContent = `+${m - moneyShown}`; moneyPlus.classList.remove('go'); moneyEl.classList.remove('pop'); void moneyEl.offsetWidth;
+          moneyPlus.classList.add('go'); moneyEl.classList.add('pop');
+        }
+        moneyShown = m; moneyN.textContent = String(m);
+      }
       if (hint.textContent !== hintText) hint.textContent = hintText;
     },
     setFaint(on, cause = 'heat') { if (on) faint.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },

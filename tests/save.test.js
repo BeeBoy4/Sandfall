@@ -141,3 +141,21 @@ test('an old save with a position in the sea (no lastSafe) loads at home', () =>
   const back = deserialize(JSON.stringify(d), new Heightfield());
   expect(back.player.pos.distanceTo(spawnState(new Heightfield()).pos)).toBeLessThan(1e-3);
 });
+
+test('evaporator tank and money round trip', () => {
+  const g = makeGame();
+  g.evap = { tank: 17.5, coinFrac: 0.5, used: true }; g.wallet = { money: 42 };
+  const back = deserialize(serialize(g), new Heightfield());
+  expect(back.money).toBe(42);
+  expect(back.evap).toEqual({ tank: 17.5, coinFrac: 0.5, used: true });
+  expect(typeof back.evapAt).toBe('number');
+});
+
+test('old saves load with no money and an empty tank', () => {
+  const old = JSON.parse(serialize(makeGame()));
+  delete old.money; delete old.evap;
+  const back = deserialize(JSON.stringify(old), new Heightfield());
+  expect(back.money).toBe(0);
+  expect(back.evap).toEqual({ tank: 0, coinFrac: 0, used: false });
+  expect(back.evapAt).toBeNull();
+});

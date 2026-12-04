@@ -13,6 +13,9 @@ export const POND_DIR = dirFromPole(POND_OFFSET, Math.PI * 0.75);
 /** The workbench: a little ahead and to the left of where you wake up, clear of palms and the pond. */
 export const WORKBENCH_SPOT = [15, 0.4];
 export const WORKBENCH_DIR = dirFromPole(...WORKBENCH_SPOT);
+/** The evaporator: west of the hourglass, 13 m out, clear of the pond, palms, pillars, the workbench and the spawn spot. */
+export const EVAPORATOR_SPOT = [13, 4.35];
+export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
 
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {

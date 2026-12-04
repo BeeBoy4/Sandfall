@@ -143,7 +143,7 @@ Shows % of the planet turned into land. Filling it unlocks rings and reveals
 new things (islands, wrecks, ruins to explore/loot).
 
 ### 7.5 The money loop: wall → pump → evaporator
-(Slice A — wall, placing, scooping with the mug, walking on the drained seabed — is built: see §7.16.)
+(Slice A — wall, placing, scooping with the mug, walking on the drained seabed — is built: see §7.16. Slice B — evaporator and money — is built: see §7.17.)
 1. **Wall**: an **octagonal (8-sided)** wall placed in the water touching your
    land. It traps the water inside.
    Stages: sandbags → stone → metal → giant octagon. Better walls can be placed
@@ -287,6 +287,31 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
 - **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`.
 - **Saving:** the placed wall (centre direction, rotation, water left, floor) and the mug's `mugSalt`; old saves load with no wall.
 - **Admin (F3):** shows the water left in the wall and its current level.
+
+### 7.17 Evaporator and money (money loop, slice B)
+Second half of the loop for now: carry the seawater to the evaporator and turn it into coins. The shop that spends the
+coins is the next slice; nothing spends them yet. No tutorial text: only a key prompt and small counters.
+- **Where:** `EVAPORATOR_SPOT` = 13 m from the pole at compass 4.35 rad (west of the hourglass; clear of the pond, palms,
+  pillars, the workbench and the spawn spot). Solid (circle obstacle, radius 0.95 m), like the workbench. Its front faces the hourglass.
+- **Model** (`render/evaporator.js`): a brick furnace (1.3 × 0.8 × 1.0 m) with a stone top, a fire opening at the front,
+  a grey metal boiling tank on top (with a lid and a side valve) and a chimney pipe rising behind it. While boiling the coals glow
+  orange and a flame flickers; steam is a pool of 8 low-poly white puffs that rise from the chimney, grow and fade over 3.2 s.
+  When the tank is empty the fire dies down and the steam stops (puffs finish their rise). Nothing is allocated per frame.
+- **Pouring:** F within `EVAP_RANGE` = 2.8 m of the evaporator with the mug out holding **seawater** pours **all** of it in:
+  `tank += mugSips`, the mug is empty (`mugSips` 0, `mugSalt` false), the hands play the throw flick. Only what fits goes in
+  (tank `EVAP_TANK` = 30 sips); the rest stays in the mug. Fresh water, an empty mug or a full tank: nothing, the hotbar shakes.
+- **Boiling:** `EVAP_RATE` = 0.5 sips/s, `MONEY_PER_SIP` = 1 coin, so a full 30-sip tank takes 60 s and pays 30 coins. It boils
+  while you are at the workbench, in the menus, and **while the game is closed** (on load, the time since the save, capped at
+  `EVAP_OFFLINE_MAX` = 12 h, is boiled). Pure rules in `game/evaporator.js`: `newEvaporator()`, `pour(evap, surv)`,
+  `tickEvaporator(evap, dt)` (returns whole coins; fractions are kept in `coinFrac`), `catchUp`.
+- **Money:** a top-level save value `money` (whole coins). The HUD shows a gold coin and the number at the top right once you
+  have any money or have used the evaporator; a "+n" floats under it and the counter bounces when coins come in.
+  The workbench still uses sand as its currency.
+- **Floating label:** near the evaporator (within `EVAP_RANGE`, hidden in menus) a water-drop icon with "12 / 30" floats above
+  it. It shares the generic `createFloatLabel` with the workbench's sand counter.
+- **Key prompt:** `F — pour seawater in`, only with the mug out holding seawater, near the evaporator, with room in the tank.
+- **Saving:** `money`, and `evap` = `{tank, coinFrac, used, at}`; old saves load with 0 money and an empty tank.
+- **Admin (F3):** shows the tank level and the money.
 
 ## 8. Build stages (each playable)
 

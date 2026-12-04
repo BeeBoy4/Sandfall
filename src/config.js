@@ -53,3 +53,9 @@ export const WALL_THICKNESS = 0.7; // width of the walkable top / the bags, metr
 export const WALL_AHEAD = 0.6; // the ghost's nearest corner is this far in front of you
 export const WALL_TOUCH = 1.5; // the outline must be this close to dry land (or walkable ground) to count as touching
 export const WALL_PICKUP_RANGE = 3; // E picks the wall up from this close to its outline
+// Evaporator and money (money loop, slice B)
+export const EVAP_TANK = 30; // sips the boiling tank holds
+export const EVAP_RATE = 0.5; // sips boiled per second
+export const MONEY_PER_SIP = 1; // coins for each boiled sip
+export const EVAP_RANGE = 2.8; // metres from the evaporator's centre where F pours
+export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still counts while the game was closed

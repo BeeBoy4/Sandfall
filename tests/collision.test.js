@@ -28,7 +28,7 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 1); // + workbench
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 2); // + workbench + evaporator
 });
 test('the workbench is solid, on dry land, and clear of palms, pond and spawn', () => {
   expect(blocked(WORKBENCH_DIR, 0)).toBe(true);

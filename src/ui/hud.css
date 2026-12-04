@@ -22,3 +22,12 @@
 #hud .vig-swim { opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse at center, rgba(70,200,190,.12) 30%, rgba(30,150,170,.4) 100%); }
 #hud .vig-swim.on { opacity: 1; }
 #faint.on.drowned { background: rgba(20,80,120,.88); }
+
+#hud .money { position: absolute; right: 20px; top: 20px; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; background: rgba(20,60,80,.35); font-size: 20px; font-weight: 700; opacity: 0; transform: translateY(-6px); transition: opacity .35s, transform .35s; }
+#hud .money.show { opacity: 1; transform: none; }
+#hud .money svg { width: 24px; height: 24px; flex: none; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+#hud .money.pop.show { animation: coin-pop .35s; }
+#hud .money .plus { position: absolute; right: 14px; top: 100%; font-size: 15px; color: #ffe37a; opacity: 0; pointer-events: none; }
+#hud .money .plus.go { animation: coin-plus 1s ease-out; }
+@keyframes coin-pop { 40% { transform: scale(1.14); } }
+@keyframes coin-plus { 0% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(12px); } }

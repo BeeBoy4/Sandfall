@@ -3,7 +3,7 @@ export function createAdminPanel() {
   const el = document.createElement('pre');
   el.id = 'admin';
   Object.assign(el.style, {
-    position: 'fixed', top: '12px', right: '12px', margin: 0, padding: '10px 12px', display: 'none',
+    position: 'fixed', top: '64px', right: '12px', margin: 0, padding: '10px 12px', display: 'none',
     background: 'rgba(10,20,25,.72)', color: '#e8f1f2', font: '12px/1.5 ui-monospace, Consolas, monospace',
     borderRadius: '8px', pointerEvents: 'none', zIndex: 5, whiteSpace: 'pre',
   });
@@ -23,6 +23,7 @@ export function createAdminPanel() {
         `water    ${f(i.water, 1)}`,
         `health   ${f(i.health, 1)}   ${i.swimming ? 'swimming' : ''}`,
         `wall     ${i.wall ? `water left ${f(i.wall.water, 1)} / ${i.wall.cap}  (level ${f(i.wallLevel, 2)} m)` : 'none placed'}`,
+        `evap     tank ${f(i.evapTank, 1)} / ${i.evapCap}   money ${i.money}`,
         `fps      ${i.fps}`,
         '',
         'green = walk   blue = wade   yellow = almost   red = water',

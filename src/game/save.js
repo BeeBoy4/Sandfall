@@ -5,11 +5,12 @@ import { SAVE_KEY, GRID_N, HEALTH_MAX, PLANET_RADIUS } from '../config.js';
 import { spawnState } from '../player/controller.js';
 import { sanitizeUpgrades } from './upgrades.js';
 import { wallToSave, wallFromSave } from './wall.js';
+import { evapToSave, evapFromSave } from './evaporator.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv, upgrades }) {
+export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -24,11 +25,13 @@ export function serialize({ heightfield, player, sand, surv, upgrades }) {
     sand: { pile: sand.pile, carried: sand.carried },
     surv: { water: surv.water, mugSips: surv.mugSips, mugSalt: !!surv.mugSalt && surv.mugSips > 0, health: surv.health },
     wall: heightfield.wall ? wallToSave(heightfield.wall) : null,
+    money: Math.max(0, Math.floor(wallet?.money || 0)),
+    evap: evap ? evapToSave(evap) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -70,11 +73,14 @@ export function deserialize(str, heightfield) {
   pos.setLength(PLANET_RADIUS + heightfield.groundHeight(pos));
   // health: old saves have none (full); a saved 0 can't happen (you'd have passed out), treat as full
   const health = fin(w.health) && w.health > 0 ? Math.min(HEALTH_MAX, w.health) : HEALTH_MAX;
+  const ev = evapFromSave(d.evap); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
     sand: { pile: s.pile, carried: s.carried },
     surv: { water: w.water, mugSips: w.mugSips, mugSalt: w.mugSalt === true && w.mugSips > 0, health, passedOut: false, faintCause: null },
     upgrades: sanitizeUpgrades(d.upgrades), // older saves have none: start without upgrades
+    money: fin(d.money) && d.money > 0 ? Math.floor(d.money) : 0,
+    evap: ev.evap, evapAt: ev.at, // evapAt: when it was saved, to boil for the time you were away
     wall, // also already set on the heightfield; null when none was saved
   };
 }
