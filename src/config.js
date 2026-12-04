@@ -45,3 +45,11 @@ export const SWIM_BOB_HZ = 0.5;
 export const HEALTH_MAX = 100;
 export const SWIM_DAMAGE = 10; // health per second in deep water: a full bar lasts 10 s
 export const HEALTH_REGEN = 15; // health per second on land
+// Wall and draining (money loop, slice A)
+export const WALL_RADIUS = 3.2; // octagon circumradius, metres (vertex distance from the centre)
+export const WALL_WATER = 40; // sips of seawater a sandbag enclosure holds (one scoop = one mug of sips)
+export const WALL_TOP = 0.6; // top of the wall above sea level; you can walk on it
+export const WALL_THICKNESS = 0.7; // width of the walkable top / the bags, metres
+export const WALL_AHEAD = 0.6; // the ghost's nearest corner is this far in front of you
+export const WALL_TOUCH = 1.5; // the outline must be this close to dry land (or walkable ground) to count as touching
+export const WALL_PICKUP_RANGE = 3; // E picks the wall up from this close to its outline

@@ -2,6 +2,7 @@
 import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
 import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N, WADE_DEPTH, WADE_DIST } from '../config.js';
+import { onBand, inside, level, WALL_TOP } from '../game/wall.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
 
@@ -48,6 +49,7 @@ export class Heightfield {
     this.changed = new Set();
     this.listeners = [];
     this.wadeDist = WADE_DIST; // boots upgrade raises this
+    this.wall = null; // the placed wall (game/wall.js), or null: its top is ground and its drained inside is dry
   }
   height(i) { return this.heights[i]; }
   seabed(i) { return this.seabedArr[i]; }
@@ -78,8 +80,15 @@ export class Heightfield {
     const h = max >= 0 ? max : s / cells.length;
     return { h, playerSand: ps && h >= 0 };
   }
-  /** Continuous ground surface through the grid corners — exactly the surface the terrain mesh draws. */
+  /** Put a wall in the world (or take it away with null). */
+  setWall(w) { this.wall = w || null; }
+  /** The ground you stand on: the terrain, except on top of the wall, which is ground at WALL_TOP. */
   groundHeight(dir) {
+    const g = this.baseGroundHeight(dir), w = this.wall;
+    return w && g < WALL_TOP && onBand(w, dir.x, dir.y, dir.z) ? WALL_TOP : g;
+  }
+  /** Continuous terrain surface through the grid corners — exactly the surface the terrain mesh draws (no wall). */
+  baseGroundHeight(dir) {
     const { face, u, v } = dirToFaceUV(dir);
     const x = Math.min(GRID_N, Math.max(0, ((u + 1) / 2) * GRID_N));
     const y = Math.min(GRID_N, Math.max(0, ((v + 1) / 2) * GRID_N));
@@ -112,6 +121,9 @@ export class Heightfield {
   walkable(dir) {
     const g = this.groundHeight(dir);
     if (g >= 0) return true;
+    // inside the wall: dry wherever the seabed is above the water that is left in there, otherwise it is sea you can't enter
+    const w = this.wall;
+    if (w && inside(w, dir.x, dir.y, dir.z)) return g >= level(w) - 1e-6;
     return g >= -WADE_DEPTH && this.nearLand(dir);
   }
   /** Dry ground: the drawn ground is above the water. */

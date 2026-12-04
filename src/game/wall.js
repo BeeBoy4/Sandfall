@@ -1,0 +1,176 @@
+// The sandbag wall (design §7.16): an octagon of sandbags placed in the sea touching your land. Pure rules, no DOM and no
+// rendering. The wall is plain data: `{ c, t1, t2, rot, radius, water, cap, floor, ... }`
+//   c       unit direction of the centre; t1, t2 the tangent axes there (t2 = t1 × c), so a point `m` metres from the
+//           centre is c·R + t1·x + t2·y
+//   rot     angle (in the t1/t2 plane) of corner 0; the corners are at rot + k·π/4
+//   water   sips of seawater still inside (cap = full); floor = the lowest sea-floor height inside (the empty level)
+// The heightfield asks `onBand` / `inside` / `level` (see Heightfield.setWall) so the wall top is walkable ground and
+// the drained part of the seabed is dry. groundHeight is hot, so every test starts with one dot-product reject.
+import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
+
+export { WALL_TOP };
+const HALF = WALL_THICKNESS / 2;
+const fin = (x) => typeof x === 'number' && Number.isFinite(x);
+
+function frameOf(c) {
+  const ref = Math.abs(c.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+  let t1 = { x: ref.y * c.z - ref.z * c.y, y: ref.z * c.x - ref.x * c.z, z: ref.x * c.y - ref.y * c.x };
+  const l = Math.hypot(t1.x, t1.y, t1.z); t1 = { x: t1.x / l, y: t1.y / l, z: t1.z / l };
+  const t2 = { x: t1.y * c.z - t1.z * c.y, y: t1.z * c.x - t1.x * c.z, z: t1.x * c.y - t1.y * c.x };
+  return { t1, t2 };
+}
+
+/** A wall (no water or floor yet unless given). `dir` need not be normalised. */
+export function makeWall(dir, rot, { radius = WALL_RADIUS, water = WALL_WATER, cap = water, floor = -0.1 } = {}) {
+  const l = Math.hypot(dir.x, dir.y, dir.z), c = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
+  const { t1, t2 } = frameOf(c);
+  const apothem = radius * Math.cos(Math.PI / 8);
+  const nx = [], ny = [];
+  for (let k = 0; k < 8; k++) { const a = rot + (k + 0.5) * Math.PI / 4; nx.push(Math.cos(a)); ny.push(Math.sin(a)); }
+  return { c, t1, t2, rot, radius, apothem, nx, ny, cosMin: Math.cos((radius + 3) / R), water, cap, floor };
+}
+
+/** The octagonal "norm" of a point: how far out it is measured along the nearest edge normal (apothem = on the outline),
+ *  or Infinity when it is clearly nowhere near the wall. Fast reject first. */
+function norm(w, x, y, z) {
+  const l = Math.hypot(x, y, z);
+  const c = w.c, dc = (x * c.x + y * c.y + z * c.z) / l;
+  if (dc < w.cosMin) return Infinity;
+  const k = R / l, t1 = w.t1, t2 = w.t2;
+  const ox = (x * t1.x + y * t1.y + z * t1.z) * k, oy = (x * t2.x + y * t2.y + z * t2.z) * k;
+  let m = -Infinity;
+  for (let i = 0; i < 8; i++) { const v = ox * w.nx[i] + oy * w.ny[i]; if (v > m) m = v; }
+  return m;
+}
+/** On the walkable top of the wall (a band THICKNESS wide centred on the outline). */
+export function onBand(w, x, y, z) { const m = norm(w, x, y, z); return m >= w.apothem - HALF && m <= w.apothem + HALF; }
+/** Strictly inside the enclosure (not on the wall top). */
+export function inside(w, x, y, z) { return norm(w, x, y, z) < w.apothem - HALF; }
+/** Current water surface inside, relative to sea level: 0 when full, `floor` when empty. */
+export function level(w) { return w.floor * (1 - Math.max(0, Math.min(1, w.water / w.cap))); }
+
+/** Local metres (x along t1, y along t2) → unit direction on the sphere. */
+export function localToDir(w, x, y, out = { x: 0, y: 0, z: 0 }) {
+  const px = w.c.x * R + w.t1.x * x + w.t2.x * y, py = w.c.y * R + w.t1.y * x + w.t2.y * y, pz = w.c.z * R + w.t1.z * x + w.t2.z * y;
+  const l = Math.hypot(px, py, pz); out.x = px / l; out.y = py / l; out.z = pz / l; return out;
+}
+export function corners(w) {
+  return Array.from({ length: 8 }, (_, k) => { const a = w.rot + k * Math.PI / 4; return [Math.cos(a) * w.radius, Math.sin(a) * w.radius]; });
+}
+/** Ground distance (metres) from a position to the wall's outline (0 on it). */
+export function distanceToOutline(w, p) {
+  const l = Math.hypot(p.x, p.y, p.z), k = R / l;
+  const ox = (p.x * w.t1.x + p.y * w.t1.y + p.z * w.t1.z) * k, oy = (p.x * w.t2.x + p.y * w.t2.y + p.z * w.t2.z) * k;
+  if ((p.x * w.c.x + p.y * w.c.y + p.z * w.c.z) / l < w.cosMin - 0.01) return Infinity;
+  const cs = corners(w);
+  let best = Infinity;
+  for (let i = 0; i < 8; i++) {
+    const [ax, ay] = cs[i], [bx, by] = cs[(i + 1) % 8], dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((ox - ax) * dx + (oy - ay) * dy) / (dx * dx + dy * dy)));
+    best = Math.min(best, Math.hypot(ox - ax - dx * t, oy - ay - dy * t));
+  }
+  return best;
+}
+
+/** Is the wall rotation `rot` such that a corner points back at the player (forward = tangent unit vector)? */
+export function rotFacing(c, forward) {
+  const { t1, t2 } = frameOf(c);
+  return Math.atan2(-(forward.x * t2.x + forward.y * t2.y + forward.z * t2.z), -(forward.x * t1.x + forward.y * t1.y + forward.z * t1.z));
+}
+/** Where the ghost goes: AHEAD in front of the player's feet, `radius` + WALL_AHEAD metres out along the ground. */
+export function ghostCentre(pos, forward, radius = WALL_RADIUS) {
+  const l = Math.hypot(pos.x, pos.y, pos.z), d = radius + WALL_AHEAD;
+  const x = pos.x / l * R + forward.x * d, y = pos.y / l * R + forward.y * d, z = pos.z / l * R + forward.z * d;
+  const n = Math.hypot(x, y, z);
+  return { x: x / n, y: y / n, z: z / n };
+}
+
+/** Sample points inside the octagon on a square grid (every `step` metres): [[x, y], …] in local metres. */
+function interiorSamples(w, step = 0.6) {
+  const out = [], n = Math.ceil(w.radius / step);
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+    const x = i * step, y = j * step;
+    let m = -Infinity;
+    for (let k = 0; k < 8; k++) m = Math.max(m, x * w.nx[k] + y * w.ny[k]);
+    if (m < w.apothem - HALF) out.push([x, y]);
+  }
+  return out;
+}
+const _d = { x: 0, y: 0, z: 0 };
+
+/** Can a wall go here? Rules: the centre is deep water (not walkable), part of the outline touches your land (walkable
+ *  ground, or dry land within WALL_TOUCH), and most of the inside is water. Returns { valid, reason, floor }.
+ *  The heightfield must not have a wall set (the ground is read as it is without it). */
+export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
+  const w = makeWall(dir, rot, { radius });
+  const ground = (x, y) => (hf.baseGroundHeight || hf.groundHeight).call(hf, localToDir(w, x, y, _d));
+  if (hf.walkable(w.c)) return { valid: false, reason: 'centre', wall: w };
+  const cs = corners(w);
+  let touches = false;
+  outer: for (let i = 0; i < 8; i++) {
+    const [ax, ay] = cs[i], [bx, by] = cs[(i + 1) % 8];
+    for (let s = 0; s < 3; s++) {
+      const t = s / 3, d = localToDir(w, ax + (bx - ax) * t, ay + (by - ay) * t, _d);
+      if (hf.walkable(d) || hf.nearLand(d, WALL_TOUCH)) { touches = true; break outer; }
+    }
+  }
+  if (!touches) return { valid: false, reason: 'land', wall: w };
+  const pts = interiorSamples(w);
+  let wet = 0, floor = 0;
+  for (const [x, y] of pts) { const g = ground(x, y); if (g < 0) wet++; if (g < floor) floor = g; }
+  if (wet < 0.7 * pts.length) return { valid: false, reason: 'dry', wall: w };
+  w.floor = Math.min(floor, -0.05);
+  return { valid: true, reason: null, wall: w };
+}
+
+/** Take up to `amount` sips of seawater out of the enclosure. Returns how much was taken. */
+export function drain(w, amount) {
+  const take = Math.max(0, Math.min(amount, w.water));
+  w.water -= take;
+  if (w.water < 1e-6) w.water = 0;
+  return take;
+}
+
+/** Can the mug scoop seawater right now? null when yes, else why not: 'dry' (nothing left inside),
+ *  'fresh' (the mug holds fresh water: empty it first) or 'full'. */
+export function scoopBlock(surv, w, mugMax) {
+  if (!w || w.water <= 1e-6) return 'dry';
+  const has = surv.mugSips > 1e-6;
+  if (has && !surv.mugSalt) return 'fresh';
+  if (mugMax - (has ? surv.mugSips : 0) <= 1e-6) return 'full';
+  return null;
+}
+/** E with the mug at the inner water: fill the mug (up to its size) with seawater from the enclosure. */
+export function scoopSeawater(surv, w, mugMax) {
+  const why = scoopBlock(surv, w, mugMax);
+  if (why) return { ok: false, reason: why, taken: 0 };
+  const has = surv.mugSips > 1e-6 ? surv.mugSips : 0;
+  const taken = drain(w, mugMax - has);
+  surv.mugSips = has + taken; surv.mugSalt = true;
+  return { ok: true, taken };
+}
+
+/** Is the view ray (eye position + unit view direction, in world metres) pointing at the water inside, within `reach` metres? */
+export function aimedAtInnerWater(w, eye, view, reach = 4.5) {
+  if (!w || w.water <= 1e-6) return false;
+  const lv = level(w);
+  for (let t = 0.2; t <= reach; t += 0.2) {
+    const x = eye.x + view.x * t, y = eye.y + view.y * t, z = eye.z + view.z * t;
+    if (Math.hypot(x, y, z) - R <= lv + 1e-3) return inside(w, x, y, z);
+  }
+  return false;
+}
+
+/** The part of a wall that goes in a save. */
+export function wallToSave(w) {
+  return { dir: [w.c.x, w.c.y, w.c.z], rot: w.rot, water: w.water, cap: w.cap, floor: w.floor, radius: w.radius };
+}
+/** Rebuild from a save, or null when it isn't a sane wall. */
+export function wallFromSave(d) {
+  if (!d || !Array.isArray(d.dir) || d.dir.length !== 3 || !d.dir.every(fin) || !fin(d.rot) || !fin(d.water)) return null;
+  if (Math.hypot(...d.dir) < 0.5) return null;
+  const radius = fin(d.radius) && d.radius > 0.5 && d.radius < 60 ? d.radius : WALL_RADIUS;
+  const cap = fin(d.cap) && d.cap > 0 ? d.cap : WALL_WATER;
+  const floor = fin(d.floor) && d.floor < 0 && d.floor > -200 ? d.floor : -1;
+  return makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor });
+}

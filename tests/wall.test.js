@@ -1,0 +1,217 @@
+import { test, expect } from 'vitest';
+import * as THREE from 'three';
+import { Heightfield } from '../src/world/heightfield.js';
+import { dirFromPole } from '../src/world/landmarks.js';
+import { stepPlayer } from '../src/player/controller.js';
+import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
+import { serialize, deserialize } from '../src/game/save.js';
+import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, scoopBlock, scoopSeawater, level, inside, onBand, localToDir, corners,
+  distanceToOutline, aimedAtInnerWater, wallToSave, wallFromSave } from '../src/game/wall.js';
+import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
+import { POND_DIR } from '../src/world/landmarks.js';
+import { newUpgrades } from '../src/game/upgrades.js';
+
+// On the home island's east side (compass 1.0) the beach ends about 41.5 m from the pole and the sea floor is -0.3 m.
+const PHI = 1;
+const at = (m) => dirFromPole(m, PHI);
+const outward = (m) => { const a = at(m), b = at(m + 1); const f = b.clone().sub(a); f.addScaledVector(a, -f.dot(a)); return f.normalize(); };
+const centreFrom = (m) => ghostCentre(at(m).multiplyScalar(R), outward(m));
+const checkFrom = (m, hf) => { const c = centreFrom(m); return checkPlacement(hf, c, rotFacing(c, outward(m))); };
+/** A wall in the water just off the beach, ready to use. */
+function placed(hf, m = 40.2) {
+  const r = checkFrom(m, hf);
+  expect(r.valid).toBe(true);
+  r.wall.water = r.wall.cap = WALL_WATER;
+  hf.setWall(r.wall);
+  return r.wall;
+}
+
+test('placement is valid when the centre is deep water and the wall touches your land', () => {
+  const hf = new Heightfield();
+  const r = checkFrom(40.2, hf);
+  expect(r.reason).toBeNull(); expect(r.valid).toBe(true);
+  expect(r.wall.floor).toBeLessThan(-0.2); // the lowest sea floor inside is remembered
+  expect(r.wall.water).toBe(WALL_WATER);
+});
+test('placement is invalid when the centre is on land', () => {
+  const hf = new Heightfield();
+  const r = checkFrom(30, hf);
+  expect(r).toMatchObject({ valid: false, reason: 'centre' });
+});
+test('placement is invalid when the wall would float free of your land', () => {
+  const hf = new Heightfield();
+  expect(checkFrom(48, hf)).toMatchObject({ valid: false, reason: 'land' });
+});
+test('placement is invalid when most of the inside is not water', () => {
+  // a made-up world: the centre is sea and land touches, but the ground inside is dry
+  const hf = { walkable: (d) => false, nearLand: () => true, baseGroundHeight: () => 0.3 };
+  expect(checkPlacement(hf, at(44), 0)).toMatchObject({ valid: false, reason: 'dry' });
+  const wet = { ...hf, baseGroundHeight: () => -0.5 };
+  const ok = checkPlacement(wet, at(44), 0);
+  expect(ok.valid).toBe(true); expect(ok.wall.floor).toBeCloseTo(-0.5);
+});
+test('walking: the ghost goes radius + 0.6 m in front, a corner facing you', () => {
+  const pos = at(40).multiplyScalar(R), f = outward(40);
+  const c = ghostCentre(pos, f);
+  expect(new THREE.Vector3(c.x, c.y, c.z).angleTo(at(40)) * R).toBeCloseTo(WALL_RADIUS + 0.6, 1);
+  const w = makeWall(c, rotFacing(c, f));
+  const [cx, cy] = corners(w)[0];
+  const p = localToDir(w, cx, cy);
+  expect(new THREE.Vector3(p.x, p.y, p.z).angleTo(at(40)) * R).toBeCloseTo(0.6, 1); // corner 0 is the near one
+});
+
+test('the wall top is walkable ground at +0.6 m, the sea around it is untouched', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const [cx, cy] = corners(w)[3], [dx, dy] = corners(w)[4];
+  const mid = localToDir(w, (cx + dx) / 2, (cy + dy) / 2); // middle of a side: on the outline
+  expect(hf.groundHeight(mid)).toBeCloseTo(WALL_TOP);
+  expect(hf.walkable(mid)).toBe(true);
+  const out = localToDir(w, (cx + dx) / 2 * 1.5, (cy + dy) / 2 * 1.5); // well outside
+  expect(hf.groundHeight(out)).toBeLessThan(0);
+  expect(hf.walkable(out)).toBe(false);
+  hf.setWall(null);
+  expect(hf.groundHeight(mid)).toBeLessThan(0);
+});
+test('a full enclosure is sea you cannot enter; drained, you can walk on the seabed inside', () => {
+  const hf = new Heightfield();
+  const w = placed(hf);
+  const centre = localToDir(w, 0.5, 0.5);
+  expect(inside(w, centre.x, centre.y, centre.z)).toBe(true);
+  expect(hf.walkable(centre)).toBe(false);
+  drain(w, WALL_WATER);
+  expect(level(w)).toBeCloseTo(w.floor);
+  expect(hf.walkable(centre)).toBe(true);
+  expect(hf.groundHeight(centre)).toBeLessThan(0); // the seabed itself, below sea level
+  // half drained: the water sits half way down to the floor, only cells above it are dry
+  w.water = WALL_WATER / 2;
+  const lv = level(w);
+  expect(lv).toBeCloseTo(w.floor / 2);
+  let dry = 0, wet = 0;
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) {
+    const d = localToDir(w, i * 0.5, j * 0.5);
+    if (!inside(w, d.x, d.y, d.z)) continue;
+    const g = hf.groundHeight(d);
+    expect(hf.walkable(d)).toBe(g >= lv - 1e-6);
+    if (g >= lv) dry++; else wet++;
+  }
+  expect(dry + wet).toBeGreaterThan(20);
+});
+test('sand thrown into the drained enclosure still raises the seabed there', () => {
+  const hf = new Heightfield();
+  const w = placed(hf); drain(w, WALL_WATER);
+  const d = localToDir(w, 0, 0), before = hf.groundHeight(d);
+  expect(hf.addSand(d, 1, 1.2)).toBeGreaterThan(0);
+  expect(hf.groundHeight(d)).toBeGreaterThan(before);
+});
+test('far from the wall nothing changes (the fast reject)', () => {
+  const hf = new Heightfield(), h0 = hf.groundHeight(at(60));
+  placed(hf);
+  expect(hf.groundHeight(at(60))).toBe(h0);
+  expect(hf.groundHeight({ x: 0, y: -1, z: 0 })).toBe(new Heightfield().groundHeight({ x: 0, y: -1, z: 0 }));
+});
+test('band and inside are exclusive and the outline distance is zero on the wall', () => {
+  const hf = new Heightfield(), w = placed(hf);
+  const [ax, ay] = corners(w)[0], [bx, by] = corners(w)[1];
+  const on = localToDir(w, (ax + bx) / 2, (ay + by) / 2);
+  expect(onBand(w, on.x, on.y, on.z)).toBe(true); expect(inside(w, on.x, on.y, on.z)).toBe(false);
+  expect(distanceToOutline(w, { x: on.x * R, y: on.y * R, z: on.z * R })).toBeLessThan(0.05);
+  const c = localToDir(w, 0, 0);
+  expect(onBand(w, c.x, c.y, c.z)).toBe(false);
+  expect(distanceToOutline(w, { x: c.x * R, y: c.y * R, z: c.z * R })).toBeCloseTo(w.apothem, 1);
+  expect(distanceToOutline(w, { x: 0, y: -R, z: 0 })).toBe(Infinity);
+});
+
+test('draining: units come off, never more than is left', () => {
+  const w = makeWall(at(44), 0);
+  expect(drain(w, 3)).toBe(3); expect(w.water).toBe(WALL_WATER - 3);
+  w.water = 2; expect(drain(w, 3)).toBe(2); expect(w.water).toBe(0);
+  expect(drain(w, 3)).toBe(0);
+});
+test('scooping seawater: fills an empty mug, capped by the mug and by what is left', () => {
+  const w = makeWall(at(44), 0), s = { ...newSurvival(), mugSips: 0 };
+  expect(scoopSeawater(s, w, 3)).toEqual({ ok: true, taken: 3 });
+  expect(s).toMatchObject({ mugSips: 3, mugSalt: true }); expect(w.water).toBe(WALL_WATER - 3);
+  expect(scoopSeawater(s, w, 3)).toMatchObject({ ok: false, reason: 'full' });
+  s.mugSips = 1; // a salty top-up
+  expect(scoopSeawater(s, w, 3).taken).toBe(2); expect(s.mugSips).toBe(3);
+  w.water = 1.5; s.mugSips = 0;
+  expect(scoopSeawater(s, w, 4)).toMatchObject({ ok: true, taken: 1.5 }); expect(w.water).toBe(0);
+  expect(scoopSeawater({ ...s, mugSips: 0 }, w, 3)).toMatchObject({ ok: false, reason: 'dry' });
+});
+test('seawater and fresh water do not mix: scooping into a fresh mug is blocked', () => {
+  const w = makeWall(at(44), 0), s = { ...newSurvival(), mugSips: 2, mugSalt: false };
+  expect(scoopBlock(s, w, 3)).toBe('fresh');
+  expect(scoopSeawater(s, w, 3).ok).toBe(false);
+  expect(s).toMatchObject({ mugSips: 2, mugSalt: false }); expect(w.water).toBe(WALL_WATER);
+  s.mugSips = 0; expect(scoopBlock(s, w, 3)).toBeNull(); // an empty mug is fine
+  s.mugSalt = true; s.mugSips = 0; expect(scoopBlock(s, w, 3)).toBeNull(); // a stale salt flag on an empty mug too
+});
+test('you cannot drink seawater; the pond replaces it with fresh water', () => {
+  const s = { ...newSurvival(), water: 10, mugSips: 3, mugSalt: true };
+  expect(slurp(s)).toBe(0); expect(s.water).toBe(10); expect(s.mugSips).toBe(3);
+  drink(s); expect(s.water).toBe(10); expect(s.mugSips).toBe(3);
+  usePond(s, POND_DIR.clone().multiplyScalar(R), 4);
+  expect(s).toMatchObject({ mugSips: 4, mugSalt: false, water: 100 });
+  expect(slurp(s)).toBeGreaterThanOrEqual(0); // fresh water drinks as before
+  expect(newSurvival().mugSalt).toBe(false);
+});
+test('aiming at the inner water: the view ray must meet the surface inside the octagon', () => {
+  const hf = new Heightfield(), w = placed(hf);
+  const top = localToDir(w, corners(w)[2][0] * 0.9, corners(w)[2][1] * 0.9); // by the wall, looking at the middle
+  const eye = new THREE.Vector3(top.x, top.y, top.z).multiplyScalar(R + 0.6 + 1.7);
+  const centre = localToDir(w, 0, 0), toC = new THREE.Vector3(centre.x, centre.y, centre.z).multiplyScalar(R).sub(eye).normalize();
+  expect(aimedAtInnerWater(w, eye, toC)).toBe(true);
+  const up = new THREE.Vector3(top.x, top.y, top.z);
+  expect(aimedAtInnerWater(w, eye, up)).toBe(false); // looking at the sky
+  drain(w, WALL_WATER);
+  expect(aimedAtInnerWater(w, eye, toC)).toBe(false); // nothing left to scoop
+});
+
+test('standing on the wall you step down into the drained pit like a slope, or fall if it is deep', () => {
+  // a made-up world: a wall top at +0.6 for x < 0 (a thin world), a pit 3 m deep after it
+  const hf = { groundHeight: (p) => (p.y > 0 ? 0.6 : -3), walkable: () => true, nearLand: () => true };
+  const st = { pos: new THREE.Vector3(0, R + 0.6, 0), forward: new THREE.Vector3(1, 0, 0), pitch: 0, vy: 0, grounded: true, swimming: false, lastSafe: new THREE.Vector3(0, R + 0.6, 0) };
+  stepPlayer(st, {}, 0.016, { ...hf, groundHeight: () => -3 }, []);
+  expect(st.grounded).toBe(false); // 3.6 m drop: falls (and lands on the next frames)
+  for (let i = 0; i < 60; i++) stepPlayer(st, {}, 0.016, { ...hf, groundHeight: () => -3 }, []);
+  expect(st.grounded).toBe(true); expect(st.pos.length() - R).toBeCloseTo(-3, 1);
+  const st2 = { ...st, pos: new THREE.Vector3(0, R + 0.5, 0), grounded: true, vy: 0 };
+  stepPlayer(st2, {}, 0.016, { ...hf, groundHeight: () => 0.2 }, []);
+  expect(st2.grounded).toBe(true); // a small step down just follows the ground
+});
+
+test('save round trip: the wall, its water, the seawater in the mug', () => {
+  const hf = new Heightfield(), w = placed(hf); w.water = 17.5;
+  const [ax, ay] = corners(w)[2], [bx, by] = corners(w)[3], top = localToDir(w, (ax + bx) / 2, (ay + by) / 2);
+  const player = { pos: new THREE.Vector3(top.x, top.y, top.z), forward: new THREE.Vector3(1, 0, 0), pitch: 0, lastSafe: new THREE.Vector3(0, R, 0) };
+  player.pos.setLength(R + WALL_TOP);
+  const f = player.pos.clone().normalize(); player.forward.addScaledVector(f, -player.forward.dot(f)).normalize();
+  const game = { heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { ...newSurvival(), mugSips: 2, mugSalt: true }, upgrades: newUpgrades() };
+  const hf2 = new Heightfield();
+  const back = deserialize(serialize(game), hf2);
+  expect(back.surv.mugSalt).toBe(true); expect(back.surv.mugSips).toBe(2);
+  expect(hf2.wall).not.toBeNull();
+  expect(hf2.wall.water).toBeCloseTo(17.5); expect(hf2.wall.cap).toBe(WALL_WATER); expect(hf2.wall.floor).toBeCloseTo(w.floor);
+  expect(hf2.wall.c.x).toBeCloseTo(w.c.x, 9); expect(hf2.wall.rot).toBeCloseTo(w.rot, 9);
+  expect(back.wall).toBe(hf2.wall);
+  // you saved standing on the wall top: you load there (the wall counted as ground), not moved to a safe spot
+  expect(back.player.pos.distanceTo(player.pos)).toBeLessThan(1e-6);
+  expect(back.player.pos.length() - R).toBeCloseTo(WALL_TOP, 2);
+});
+test('old saves (no wall, no mugSalt) load with no wall and fresh water', () => {
+  const hf = new Heightfield(), g = { heightfield: hf, player: { pos: new THREE.Vector3(0, R + 0.4, 0), forward: new THREE.Vector3(0, 0, 1), pitch: 0, lastSafe: new THREE.Vector3(0, R + 0.4, 0) },
+    sand: { pile: 0, carried: 0 }, surv: newSurvival() };
+  const d = JSON.parse(serialize(g)); delete d.wall; delete d.surv.mugSalt;
+  const hf2 = new Heightfield(); hf2.setWall(makeWall(at(44), 0)); // a wall left from an earlier game in memory is cleared
+  const back = deserialize(JSON.stringify(d), hf2);
+  expect(back.wall).toBeNull(); expect(hf2.wall).toBeNull(); expect(back.surv.mugSalt).toBe(false);
+});
+test('a damaged wall save is ignored, a sane one is rebuilt', () => {
+  expect(wallFromSave({ dir: [0, 0, 0], rot: 0, water: 3 })).toBeNull();
+  expect(wallFromSave({ dir: [1, 0, 0], rot: NaN, water: 3 })).toBeNull();
+  expect(wallFromSave('x')).toBeNull();
+  const w = wallFromSave({ dir: [0, 2, 0], rot: 0.3, water: 999, cap: 40, floor: -1.2 });
+  expect(w.water).toBe(40); expect(w.floor).toBe(-1.2); expect(w.c.y).toBeCloseTo(1);
+  expect(wallFromSave(wallToSave(w)).rot).toBeCloseTo(0.3);
+});

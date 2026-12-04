@@ -8,6 +8,7 @@ const ICONS = {
   // clay mug with handle
   mug: `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.4 19a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M21.6 12h2.4a3.2 3.2 0 0 1 0 6.4h-2.8" fill="none" stroke="#5a2c16" stroke-width="1.6"/><ellipse cx="14.5" cy="8" rx="7.5" ry="1.8" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.2"/></svg>`,
   // padlock: the tool slot before you've made a tool
+  wall: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`, // padlock until you own the wall
   tool: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`,
 };
 
@@ -27,6 +28,9 @@ const CARRY_ICONS = {
 };
 function ICONS_HAND_PATH() { return '<path d="M9 29v-5c-2-2-4-5-4-8 0-1.6 2-1.8 3-.4l2 3V7.5a1.7 1.7 0 0 1 3.4 0V14V5.2a1.7 1.7 0 0 1 3.4 0V14V6a1.7 1.7 0 0 1 3.4 0v8.5V9a1.6 1.6 0 0 1 3.2 0v9c0 4-1.5 6-3 7.5V29z" fill="#d2ae74" stroke="#5c4123" stroke-width="1.6" stroke-linejoin="round"/>'; }
 function ICONS_HAND() { return `<svg viewBox="0 0 32 32">${ICONS_HAND_PATH()}</svg>`; }
+
+// the sandbag wall for slot 4: a short run of stacked burlap bags
+const WALL_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
 
 // sand tools for slot 3
 const TOOL_ICONS = {
@@ -51,29 +55,31 @@ export function createHotbar() {
     #hotbar .carry svg { width: 28px; height: 28px; }
     #hotbar .slot.sel { border-color: #ffe08a; transform: translateY(-4px); background: rgba(30,45,50,.72); }
     #hotbar .slot.locked { opacity: .5; }
+    #hotbar .slot.placed .icon { opacity: .35; filter: grayscale(.6); }
     #hotbar .key { position: absolute; left: 5px; top: 2px; font-size: 11px; color: rgba(255,255,255,.75); }
     #hotbar .count { position: absolute; right: 6px; bottom: 3px; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
     #hotbar .sips { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 2px; }
     #hotbar .sips b { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.25); }
     #hotbar .sips b.full { background: #6cc6ea; }
+    #hotbar .sips.salt b.full { background: #8aa592; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
-  </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
+  </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
     s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'mug' ? `<span class="sips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.sips');
-  const toolSlot = el.querySelector('[data-id="tool"]');
+  const toolSlot = el.querySelector('[data-id="tool"]'), wallSlot = el.querySelector('[data-id="wall"]');
   const handSlot = el.querySelector('[data-id="hands"] .icon'), mugSlot = el.querySelector('[data-id="mug"] .icon');
   // carry counter, left of the slots: what you carry sand in, and how full it is
   const carryBox = document.createElement('div');
   carryBox.className = 'carry'; carryBox.innerHTML = '<span class="icon"></span><span class="n"></span>';
   el.prepend(carryBox);
-  let toolShown = null, gloveShown = null, mugShown = null, carryShown = null;
+  let toolShown = null, wallShown = null, gloveShown = null, mugShown = null, carryShown = null;
   let sips = [...sipBox.querySelectorAll('b')];
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, mugSalt = false, wall = null, wallPlaced = false, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
@@ -84,6 +90,14 @@ export function createHotbar() {
         toolSlot.querySelector('.icon').innerHTML = tool ? TOOL_ICONS[tool] : ICONS.tool;
         toolSlot.classList.toggle('locked', !tool);
       }
+      if (wall !== wallShown) {
+        // padlock until you buy the wall, then the sandbag wall
+        wallShown = wall;
+        wallSlot.querySelector('.icon').innerHTML = wall ? WALL_ICON : ICONS.wall;
+        wallSlot.classList.toggle('locked', !wall);
+      }
+      wallSlot.classList.toggle('placed', !!wall && wallPlaced); // dimmed while the wall stands in the water
+      sipBox.classList.toggle('salt', !!mugSalt);
       if (sips.length !== mugMax) { sipBox.innerHTML = '<b></b>'.repeat(mugMax); sips = [...sipBox.querySelectorAll('b')]; }
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);

@@ -1,6 +1,6 @@
 // Workbench upgrades (the skill tree). Pure rules, no DOM. For now upgrades are paid with sand delivered to the
 // bench (the "bank"); money from the steam loop replaces that later.
-import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS } from '../config.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../config.js';
 
 /** Each branch: levels[0] is what you start with; costs[i] buys levels[i + 1]. */
 export const BRANCHES = [
@@ -58,6 +58,19 @@ export const BRANCHES = [
     costs: [5, 16, 40],
     value: (l) => l.mugSips,
     show: (l) => `${l.mugSips} sips`,
+  },
+  {
+    // The wall (design §7.5 / §7.16): an octagon of sandbags placed in the water touching your land (hotbar slot 4).
+    // Level 0 = no wall. Stone, metal and the giant octagon come with the money shop.
+    id: 'wall', title: 'Wall',
+    levels: [
+      { name: 'No wall', wall: null, wallRadius: 0, wallWater: 0 },
+      { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER },
+    ],
+    costs: [20],
+    later: 'Stone, metal and giant walls: bought with money in the shop (coming later)',
+    value: (l) => l.wallRadius,
+    show: (l) => (l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
   },
 ];
 /** The next steps of the sand-tool ladder, sold for money in the shop once the steam money loop exists (not buyable

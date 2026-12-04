@@ -22,6 +22,7 @@ export function createAdminPanel() {
         `carried  ${f(i.carried, 1)}`,
         `water    ${f(i.water, 1)}`,
         `health   ${f(i.health, 1)}   ${i.swimming ? 'swimming' : ''}`,
+        `wall     ${i.wall ? `water left ${f(i.wall.water, 1)} / ${i.wall.cap}  (level ${f(i.wallLevel, 2)} m)` : 'none placed'}`,
         `fps      ${i.fps}`,
         '',
         'green = walk   blue = wade   yellow = almost   red = water',

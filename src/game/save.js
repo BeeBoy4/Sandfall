@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SAVE_KEY, GRID_N, HEALTH_MAX, PLANET_RADIUS } from '../config.js';
 import { spawnState } from '../player/controller.js';
 import { sanitizeUpgrades } from './upgrades.js';
+import { wallToSave, wallFromSave } from './wall.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
@@ -21,12 +22,13 @@ export function serialize({ heightfield, player, sand, surv, upgrades }) {
     cells,
     player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch, lastSafe: (player.lastSafe || player.pos).toArray() },
     sand: { pile: sand.pile, carried: sand.carried },
-    surv: { water: surv.water, mugSips: surv.mugSips, health: surv.health },
+    surv: { water: surv.water, mugSips: surv.mugSips, mugSalt: !!surv.mugSalt && surv.mugSips > 0, health: surv.health },
+    wall: heightfield.wall ? wallToSave(heightfield.wall) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -54,6 +56,9 @@ export function deserialize(str, heightfield) {
     }
   }
   if (touched.length) heightfield.emit(touched);
+  // the wall (older saves have none): put it in the world before the player's spot is checked, so the wall top and the drained inside count as ground
+  const wall = wallFromSave(d.wall);
+  heightfield.setWall(wall);
   // Never load into the water: if the saved spot isn't walkable (saved mid-swim), go back to where you last stood, or home.
   let lastSafe = vec3(p.lastSafe) ? new THREE.Vector3().fromArray(p.lastSafe) : pos.clone();
   if (lastSafe.lengthSq() === 0 || !heightfield.walkable(lastSafe)) lastSafe = null;
@@ -68,8 +73,9 @@ export function deserialize(str, heightfield) {
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
     sand: { pile: s.pile, carried: s.carried },
-    surv: { water: w.water, mugSips: w.mugSips, health, passedOut: false, faintCause: null },
+    surv: { water: w.water, mugSips: w.mugSips, mugSalt: w.mugSalt === true && w.mugSips > 0, health, passedOut: false, faintCause: null },
     upgrades: sanitizeUpgrades(d.upgrades), // older saves have none: start without upgrades
+    wall, // also already set on the heightfield; null when none was saved
   };
 }
 

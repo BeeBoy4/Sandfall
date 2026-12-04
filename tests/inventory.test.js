@@ -1,11 +1,11 @@
 import { test, expect } from 'vitest';
-import { newInventory, SLOTS, selectSlot, cycleSlot, held, actionBlock } from '../src/game/inventory.js';
+import { newInventory, SLOTS, selectSlot, cycleSlot, held, actionBlock, unlocked } from '../src/game/inventory.js';
 
 const sandOf = (n) => ({ pile: 0, carried: n });
 
-test('starts with empty hands selected; three slots: hands, mug, tool', () => {
+test('starts with empty hands selected; four slots: hands, mug, tool, wall', () => {
   const inv = newInventory();
-  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'tool']);
+  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'tool', 'wall']);
   expect(held(inv)).toBe('hands');
 });
 test('switching to the mug works with empty hands', () => {
@@ -59,4 +59,22 @@ test('with a tool: slot 3 works, it scoops and throws, and sand on it keeps it i
   expect(selectSlot(inv, 0, sandOf(3)).reason).toBe('handFull');
   selectSlot(inv, 0, sandOf(0));
   cycleSlot(inv, -1, sandOf(0)); expect(held(inv)).toBe('tool'); // wheel now reaches slot 3
+});
+
+test('the wall slot is locked until you own the wall, then it can be held', () => {
+  const inv = newInventory();
+  expect(unlocked(inv, 3)).toBe(false);
+  expect(selectSlot(inv, 3, sandOf(0))).toEqual({ ok: false, reason: 'locked' });
+  inv.wall = 'sandbag';
+  expect(selectSlot(inv, 3, sandOf(0))).toEqual({ ok: true });
+  expect(held(inv)).toBe('wall');
+  expect(actionBlock(inv, 'placeWall')).toBeNull();
+  expect(actionBlock(inv, 'scoopSea')).toBe('needMug');
+  expect(actionBlock(inv, 'throw')).toBe('needHands');
+});
+test('the wheel reaches the wall slot once it is unlocked; sand in hand still blocks the switch', () => {
+  const inv = newInventory(); inv.wall = 'sandbag';
+  cycleSlot(inv, -1, sandOf(0)); expect(held(inv)).toBe('wall');
+  cycleSlot(inv, 1, sandOf(0)); expect(held(inv)).toBe('hands');
+  expect(selectSlot(inv, 3, sandOf(1)).reason).toBe('handFull');
 });

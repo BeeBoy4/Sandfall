@@ -143,6 +143,7 @@ Shows % of the planet turned into land. Filling it unlocks rings and reveals
 new things (islands, wrecks, ruins to explore/loot).
 
 ### 7.5 The money loop: wall → pump → evaporator
+(Slice A — wall, placing, scooping with the mug, walking on the drained seabed — is built: see §7.16.)
 1. **Wall**: an **octagonal (8-sided)** wall placed in the water touching your
    land. It traps the water inside.
    Stages: sandbags → stone → metal → giant octagon. Better walls can be placed
@@ -201,7 +202,8 @@ cost sand instead.)
 
 ### 7.12 Hands and hotbar (part 2)
 - First-person gloved right hand. One thing in hand at a time; hotbar slots: 1 hands (sand), 2 mug,
-  3 locked (tools later). Switch with 1/2/3 or the mouse wheel. Can't take the mug out with sand in hand.
+  3 sand tool (locked until you make one), 4 wall (locked until you buy the sandbag wall; a padlock until then, then a
+  sandbag-wall icon; dimmed while the wall stands in the water). Switch with 1/2/3/4 or the mouse wheel. Can't take the mug out with sand in hand.
 - Hands: E scoops at the hourglass, click throws. Mug: E fills at the pond, click drinks (F removed).
 - Hand poses: relaxed, pinching a heap of grains (size grows with carried sand, grains trickle), mug grip.
   Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
@@ -252,6 +254,39 @@ mirrored left hand that carries, scoops and throws with the right; the sand sack
 swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
 cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
+
+### 7.16 Wall and draining (money loop, slice A)
+First half of the §7.5 loop: place the wall, pump (scoop) the water out with the mug, walk on the drained seabed. The
+evaporator that turns the seawater into money comes next (slice B). No tutorial text: only short key prompts.
+- **Buying:** a workbench branch `wall`: level 0 "No wall", level 1 **Sandbag wall**, 20 sand (`upgrades.js`). Gives
+  `wall: 'sandbag'`, `wallRadius` 3.2 m (octagon circumradius), `wallWater` 40. Stone, metal and giant walls come with the
+  money shop (a "later" note in the tree). Old saves have no wall level (load as 0).
+- **Slot 4:** locked until bought. Held, it is a small burlap sandbag hanging from your fist. While the wall stands in
+  the water the slot is dimmed and holding it shows the empty hand.
+- **Placing:** with slot 4 out and no wall placed, a see-through octagon ghost shows on the water, a corner 0.6 m in front
+  of you (centre `radius + 0.6` m ahead). It is green when **valid**: the centre is deep water (not walkable); part of the
+  outline touches your land (a sample is walkable, or dry land is within 1.5 m); and at least 70 % of the inside is sea
+  (checked every 0.1 s). Otherwise red. Click places it (invalid: the hotbar shakes). One wall exists for now.
+- **The wall:** eight straight sides of stacked low-poly sandbags (0.55 × 0.2 × 0.7 m burlap pillows, one InstancedMesh),
+  from the sea floor up to **+0.6 m**. Its **top is ground** you can walk on (a 0.7 m wide band on the outline, ground
+  height 0.6 m), reached from the beach, and solid to swimming. A drop bigger than 0.8 m off a bag edge is a fall, a
+  smaller one just follows the ground.
+- **Water inside:** the enclosure holds `water` units ("sips"): **40** for the sandbag wall (`WALL_WATER`). The water
+  surface inside sits between sea level (full) and the lowest sea floor inside (`floor`, empty): level = floor × (1 − water/40).
+  A full enclosure is sea you cannot enter. Drained, every cell whose ground is above the level is dry and walkable
+  (the seabed itself, below sea level). Sand thrown in works as normal. Picking the wall up puts the sea back (you
+  end up swimming if you stood on it or inside).
+- **Scooping:** mug out, looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon): E scoops
+  `mugSips` units (as much as the mug takes and the wall has left) and fills the mug with **seawater** (`surv.mugSalt`).
+  Hint `E — scoop seawater` while it applies. Seawater cannot be drunk (hold-click does nothing); the pond (E) replaces
+  anything in the mug with fresh water; scooping into a mug that holds fresh water is refused (the hotbar shakes) unless it
+  is empty; scooping into a salty, part-full mug tops it up. In the mug and on the hotbar dots seawater is grey-green
+  instead of blue. Slice B pours `surv.mugSips` of it into the evaporator with F.
+- **Drawing:** the ocean sphere's shader discards fragments inside the octagon while any water has been taken out, a small
+  octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam.
+- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`.
+- **Saving:** the placed wall (centre direction, rotation, water left, floor) and the mug's `mugSalt`; old saves load with no wall.
+- **Admin (F3):** shows the water left in the wall and its current level.
 
 ## 8. Build stages (each playable)
 

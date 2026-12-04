@@ -11,6 +11,8 @@ const ICONS = {
   tool: `<svg viewBox="0 0 32 32"><path d="M5 28L18 15" stroke="#a8743f" stroke-width="2.8" stroke-linecap="round"/><path d="M3 27l3 3M3.5 30.5l3-3" stroke="#6b4524" stroke-width="2" stroke-linecap="round"/><path d="M16 13l6-6c2-2 6-2 7 1s-1 5-3 7l-6 6z" fill="#c4ccd1" stroke="#5f6a70" stroke-width="1.3" stroke-linejoin="round"/><circle cx="24" cy="9" r="2.4" fill="#e9cf8f"/></svg>`,
   // rubber boot
   boots: `<svg viewBox="0 0 32 32"><path d="M10 4h9v15l7 3c2 1 2 3 2 5v1H8V24c0-2 2-4 2-6z" fill="#e0b13a" stroke="#5a4313" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 25h20" stroke="#5a4313" stroke-width="1.4"/><path d="M10 8h9" stroke="#5a4313" stroke-width="1.2"/></svg>`,
+  // a stack of sandbags
+  wall: `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.500 6-4.500h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`,
   mug: `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.4 19a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M21.6 12h2.4a3.2 3.2 0 0 1 0 6.4h-2.8" fill="none" stroke="#5a2c16" stroke-width="1.6"/><ellipse cx="14.5" cy="8" rx="7.5" ry="1.8" fill="#6cc6ea" stroke="#5a2c16" stroke-width="1.2"/></svg>`,
 };
 const GRAIN = `<svg class="grain" viewBox="0 0 16 16"><path d="M2 13c2-6 4-9 6-9s4 3 6 9z" fill="#f1d79a" stroke="#8a6a35" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
@@ -81,7 +83,7 @@ export function createSkillTree({ onBuy, onClose }) {
         return `<div class="node later">${body}<div class="cost">${GRAIN}${b.costs[i - 1]}</div></div>`;
       }).join('');
       const later = b.later ? `<div class="node later shop">${b.later}</div>` : '';
-      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? 'Fully upgraded' : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}${later}</div></div>`;
+      return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${cost === null ? (b.later ? 'Next: the money shop' : 'Fully upgraded') : `Level ${lvl + 1} of ${b.levels.length}`}</div><div class="nodes">${nodes}${later}</div></div>`;
     }).join('');
     cols.querySelectorAll('button.node').forEach((btn) => { btn.onclick = () => onBuy(btn.dataset.b); });
   }

@@ -14,7 +14,7 @@ import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, r
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
 import { createHands } from './render/hands.js';
-import { newInventory, selectSlot, cycleSlot, held, actionBlock } from './game/inventory.js';
+import { newInventory, selectSlot, cycleSlot, held, actionBlock, holdsSand } from './game/inventory.js';
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint } from './game/admin.js';
@@ -28,16 +28,20 @@ import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
+import { makeWall, ghostCentre, rotFacing, checkPlacement, scoopSeawater, scoopBlock, aimedAtInnerWater, distanceToOutline, level as wallLevel } from './game/wall.js';
+import { createWallView } from './render/wall.js';
+import { WALL_PICKUP_RANGE } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 1500);
-createScenery(scene);
+const scenery = createScenery(scene);
 
 const heightfield = new Heightfield();
 const terrain = new TerrainChunks(scene, heightfield);
+const wallView = createWallView(scene, scenery.water, heightfield);
 
 const input = createInput(canvas);
 const player = spawnState(heightfield);
@@ -52,7 +56,7 @@ const hands = createHands();
 const inv = newInventory();
 // Refused actions just shake the hotbar (no text hints).
 function refuse() { hotbar.shake(); }
-let faintTimer = 0;
+let faintTimer = 0, wallTimer = 0, ghostCheck = null;
 const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
 let adminOn = false;
@@ -71,8 +75,10 @@ function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist;
   inv.tool = stats.tool; hands.setTool(stats.tool);
+  inv.wall = stats.wall;
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
+  if (!inv.wall && held(inv) === 'wall') { inv.slot = 0; hands.setHeld('hands'); }
 }
 applyStats();
 /** [sand per throw, spread radius] for what's in your hand: the tool in slot 3, or your (gloved) hands. */
@@ -132,8 +138,10 @@ function applyLoaded(l) {
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   applyStats();
+  wallView.sync(heightfield.wall); // deserialize already put the saved wall (or none) in the heightfield
   sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
   surv.mugSips = Math.min(surv.mugSips, stats.mugSips);
+  if (surv.mugSips <= 0) surv.mugSalt = false;
 }
 const menu = createMenu({
   hasSave,
@@ -177,7 +185,7 @@ let readySent = false;
 function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 let slurpTimer = 0;
-window.__debug = { throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { applyStats, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0;
 const _camUp = new THREE.Vector3();
@@ -230,7 +238,8 @@ function frame(now) {
     const cell = heightfield.cellAt(player.pos);
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, swimming: player.swimming, health: surv.health, cell,
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
-      carried: sand.carried, water: surv.water, fps: window.__stats.fps });
+      carried: sand.carried, water: surv.water, fps: window.__stats.fps,
+      wall: heightfield.wall, wallLevel: heightfield.wall ? wallLevel(heightfield.wall) : 0 });
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
@@ -272,9 +281,39 @@ function frame(now) {
       if (!r.ok) refuse(r.reason);
       hands.setHeld(held(inv));
     }
+    const wall = heightfield.wall;
+    inv.wallPlaced = !!wall;
+    const wallHeld = held(inv) === 'wall';
+    const mugHeld = held(inv) === 'mug';
+    const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
+    _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const atWater = mugHeld && !swimming && !!wall && aimedAtInnerWater(wall, camera.position, _view);
+    // the ghost for placing the wall (slot 4 out, nothing placed yet): where it would go and whether it is allowed there
+    if (wallHeld && !wall && !swimming) {
+      wallTimer -= dt;
+      const c = ghostCentre(player.pos, player.forward, stats.wallRadius), rot = rotFacing(c, player.forward);
+      if (wallTimer <= 0 || !ghostCheck) { ghostCheck = checkPlacement(heightfield, c, rot, stats.wallRadius); wallTimer = 0.1; }
+      wallView.setGhost(makeWall(c, rot, { radius: stats.wallRadius }), ghostCheck.valid); // drawn every frame, checked every 0.1 s
+    } else { wallView.setGhost(null); ghostCheck = null; wallTimer = 0; }
+    if (inp.throw && wallHeld && !wall && !swimming) {
+      // click: put the wall down where the ghost is (only when it is allowed there)
+      const c = ghostCentre(player.pos, player.forward, stats.wallRadius), r = checkPlacement(heightfield, c, rotFacing(c, player.forward), stats.wallRadius);
+      if (r.valid) {
+        r.wall.cap = r.wall.water = stats.wallWater;
+        heightfield.setWall(r.wall); wallView.sync(r.wall); hands.throwFlick(); save();
+      } else refuse();
+    }
     if (inp.interact && !swimming) {
       if (nearBench) openBench();
-      else if (nearGlass) {
+      else if (wallHeld && nearWall) {
+        // pick the wall up: the water comes back in. If you stood on it or inside it you end up in the sea.
+        heightfield.setWall(null); wallView.sync(null); hands.throwFlick(); save();
+        if (!heightfield.walkable(player.pos)) { player.swimming = true; player.grounded = true; player.vy = 0; player.pos.setLength(PLANET_RADIUS); }
+      } else if (atWater) {
+        // mug at the water inside the wall: scoop seawater (not into a mug that holds fresh water)
+        const r = scoopSeawater(surv, wall, stats.mugSips);
+        if (r.ok) { hands.scoopWater(); wallView.setWater(wall); save(); } else refuse();
+      } else if (nearGlass) {
         const b = actionBlock(inv, 'scoop');
         if (b) refuse(b);
         else { const before = sand.carried; scoop(sand, player.pos, carryLimit(stats, held(inv))); if (sand.carried > before) hands.scoopSand(); }
@@ -309,14 +348,14 @@ function frame(now) {
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
     if (inp.throw && swimming) refuse();
-    else if (inp.throw && held(inv) !== 'mug') {
+    else if (inp.throw && holdsSand(held(inv))) {
       if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
         const { used } = throwSand(sand, target, heightfield, ...throwPower());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
-    marker.visible = !swimming && sand.carried > 0 && held(inv) !== 'mug';
+    marker.visible = !swimming && sand.carried > 0 && holdsSand(held(inv));
     marker.scale.setScalar(throwPower()[1] / THROW_RADIUS);
     if (marker.visible) {
       marker.position.copy(target).multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)) + 0.08);
@@ -325,10 +364,12 @@ function frame(now) {
     const mugOut = held(inv) === 'mug';
     let hintText = '';
     if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
+    else if (wallHeld && nearWall) hintText = 'E — pick up the wall';
+    else if (atWater && !scoopBlock(surv, wall, stats.mugSips)) hintText = 'E — scoop seawater';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, tool: stats.tool,
+    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wall: stats.wall, wallPlaced: !!heightfield.wall, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
@@ -336,7 +377,7 @@ function frame(now) {
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   terrain.update(camera);
-  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, mugSalt: surv.mugSalt, wallPlaced: !!heightfield.wall, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;

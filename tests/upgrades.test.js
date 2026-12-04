@@ -1,10 +1,10 @@
 import { test, expect } from 'vitest';
 import { BRANCHES, SHOP_TOOLS, newUpgrades, statsFor, nextCost, buy, deposit, sanitizeUpgrades } from '../src/game/upgrades.js';
-import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS } from '../src/config.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS });
+    toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0 });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -14,7 +14,7 @@ test('every branch gets better each level and costs go up', () => {
   }
 });
 test('the first upgrade of every branch is cheap (a few minutes of sand)', () => {
-  for (const b of BRANCHES) expect(b.costs[0]).toBeLessThanOrEqual(6);
+  for (const b of BRANCHES.filter((x) => x.id !== 'wall')) expect(b.costs[0]).toBeLessThanOrEqual(6); // the wall is a bigger first purchase (20)
 });
 test('deposit moves the sand in your hand into the bank', () => {
   const up = newUpgrades(), sand = { pile: 0, carried: 2 };
@@ -110,4 +110,23 @@ test('a tool holds at least one full load, even before any carry upgrade', () =>
   expect(carryLimit(st, 'hands')).toBe(2);
   expect(carryLimit(st, 'tool')).toBe(8);
   expect(carryLimit({ carryMax: 20, toolAmount: 8 }, 'tool')).toBe(20);
+});
+
+test('the wall branch: level 0 has no wall, the sandbag wall costs 20 sand and gives the wall stats', () => {
+  const up = newUpgrades();
+  expect(up.levels.wall).toBe(0);
+  expect(statsFor(up).wall).toBeNull();
+  expect(nextCost(up, 'wall')).toBe(20);
+  up.bank = 19; expect(buy(up, 'wall')).toEqual({ ok: false, reason: 'poor' });
+  up.bank = 25; expect(buy(up, 'wall').ok).toBe(true);
+  expect(up.bank).toBe(5);
+  expect(statsFor(up)).toMatchObject({ wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER });
+  expect(buy(up, 'wall')).toEqual({ ok: false, reason: 'max' });
+});
+test('old saves without a wall level load with no wall', () => {
+  const up = sanitizeUpgrades({ bank: 3, levels: { crack: 2, tool: 1, boots: 0, mug: 1 } });
+  expect(up.levels.wall).toBe(0);
+  expect(up.levels.crack).toBe(2);
+  expect(sanitizeUpgrades({ levels: { wall: 7 } }).levels.wall).toBe(1); // clamped
+  expect(sanitizeUpgrades({ levels: { wall: -2 } }).levels.wall).toBe(0);
 });

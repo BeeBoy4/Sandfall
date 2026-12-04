@@ -3,6 +3,7 @@
 // switch (drop down / come back up), throw (flick, grains fly), drink (mug to the mouth, tilt).
 import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
+import { makeBagGeometry } from './wall.js';
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#c9a46c', flatShading: true });
 const GLOVE_DARK = new THREE.MeshLambertMaterial({ color: '#9c7646', flatShading: true });
@@ -11,6 +12,7 @@ const SAND = new THREE.MeshLambertMaterial({ color: '#e9cf8f', flatShading: true
 const CLAY = new THREE.MeshLambertMaterial({ color: '#b8653f', flatShading: true });
 const CLAY_IN = new THREE.MeshLambertMaterial({ color: '#7d3f24', flatShading: true, side: THREE.BackSide });
 const WATER = new THREE.MeshLambertMaterial({ color: '#5fb6d9', transparent: true, opacity: 0.9 });
+const SEAWATER = new THREE.MeshLambertMaterial({ color: '#76927f', transparent: true, opacity: 0.92 }); // seawater from the wall: grey-green, not clear blue
 
 const SKIN = new THREE.MeshLambertMaterial({ color: '#e2b088', flatShading: true });
 const SLEEVE = new THREE.MeshLambertMaterial({ color: '#4a87b5', flatShading: true });
@@ -119,7 +121,7 @@ function buildMug(kind = 'mug') {
     const water = add(new THREE.CircleGeometry(0.031, 10), WATER, 0, 0, 0, -Math.PI / 2);
     g.scale.setScalar(sc);
     offset = new THREE.Vector3(0.043, 0.014, 0).multiplyScalar(sc);
-    setFill = (f) => { water.visible = f > 0; water.position.y = -0.04 + 0.075 * f; const k = 0.88 + 0.12 * f; water.scale.set(k, k, 1); };
+    setFill = (f, salt = false) => { water.material = salt ? SEAWATER : WATER; water.visible = f > 0; water.position.y = -0.04 + 0.075 * f; const k = 0.88 + 0.12 * f; water.scale.set(k, k, 1); };
   } else if (kind === 'bottle') {
     // see-through plastic bottle: you watch the water go down
     add(new THREE.CylinderGeometry(0.027, 0.027, 0.11, 12), BOTTLE, 0, 0, 0);
@@ -132,7 +134,7 @@ function buildMug(kind = 'mug') {
     // held round its upper body: the palm against its side and the looser fist (POSES.bottle) wrapped round the back,
     // placed so no finger goes into the bottle
     offset = new THREE.Vector3(0.0122, 0.0481, -0.0526);
-    setFill = (f) => { const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
+    setFill = (f, salt = false) => { water.material = salt ? SEAWATER : WATER; const h = 0.104 * f; water.visible = f > 0; water.scale.y = Math.max(h, 1e-4); water.position.y = -0.054 + h / 2; };
   } else if (kind === 'canteen') {
     // round flask with a cloth cover and a metal rim, its flat side pressed into the palm (the hand is on its +x
     // side) and its edge inside the curled fingers, held up beside the fist; turned toward you so you see its round face
@@ -175,6 +177,17 @@ function buildBag(kind) {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.8 + 0.2 * f, k); },
   };
+}
+
+/** The sandbag you hold before you place the wall: a small burlap pillow hanging from the fist, tied at the neck.
+ *  Built with the grip at the origin, the bag hanging below it. */
+function buildSandbag() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(makeBagGeometry(0.1, 0.06, 0.075), BURLAP); body.position.y = -0.065; body.rotation.y = 0.3; g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, 0.03, 7), BURLAP); neck.position.y = -0.02; g.add(neck);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.003, 4, 8), ROPE); tie.position.y = -0.012; tie.rotation.x = Math.PI / 2; g.add(tie);
+  g.scale.setScalar(0.75);
+  return g;
 }
 
 /** Sand tools held in the fist. Each is built with the grip at the origin, the handle running forward (-z), up = +y.
@@ -309,6 +322,7 @@ export function createHands() {
     toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
   }
 
+  const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   let shown = 'hands', want = 'hands';
   let swimming = false, swimK = 0; // 0..1: hands lowered out of view while swimming
   let switchT = 1; // 0..1: drop down then up
@@ -353,7 +367,7 @@ export function createHands() {
       tool = kind ? buildTool(kind) : null;
       if (tool) { scene.add(tool.group); tool.spot.add(toolHeap); tool.group.visible = false; }
     },
-    /** Item in hand changed ('hands' | 'mug' | 'tool'): play the drop-and-raise switch. */
+    /** Item in hand changed ('hands' | 'mug' | 'tool' | 'wall'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     /** While swimming the hands sink out of view (and stay there). */
     setSwimming(on) { swimming = on; },
@@ -370,7 +384,7 @@ export function createHands() {
     /** E at the pond: dip the mug down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, mugSalt = false, wallPlaced = false }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -392,7 +406,8 @@ export function createHands() {
       // pose
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
-      else if (shown === 'tool') target = POSES.grip;
+      else if (shown === 'tool' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
+      else if (shown === 'wall') target = POSES.relaxed; // the wall stands in the water: empty hand
       else if (carried > 0) target = POSES.pinch;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
@@ -468,6 +483,11 @@ export function createHands() {
           if (tool.kind === 'bucket') tPitch += 0.6 * fling; else tRoll = 0.9 * fling; // bucket tips out, blades flick over
         }
       }
+      if (shown === 'wall' && !wallPlaced) {
+        // the sandbag hangs from the fist; throwing and scooping do nothing with it, but a place gives it a little push
+        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y -= 0.05 * k; z -= 0.06 * k; }
+      }
       rig.position.set(x, y, z);
       rig.rotation.order = pairHands ? 'YXZ' : 'XYZ';
       rig.rotation.set(rx, ry, rz);
@@ -511,6 +531,13 @@ export function createHands() {
           }
         }
       }
+      sandbag.visible = shown === 'wall' && !wallPlaced;
+      if (sandbag.visible) {
+        rig.updateMatrixWorld(true);
+        fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
+        sandbag.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
+        sandbag.rotation.set(0.45, 0.2, 0, 'YXZ');
+      }
       // mug placement in the hand's grip
       const mug = cup.mug;
       mug.visible = shown === 'mug';
@@ -526,7 +553,7 @@ export function createHands() {
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         const grip = rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5));
         mug.position.copy(grip).sub(_v.copy(cup.offset).applyQuaternion(mug.quaternion));
-        cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)));
+        cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)), mugSalt);
       }
 
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)

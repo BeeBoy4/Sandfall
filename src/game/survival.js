@@ -7,8 +7,9 @@ import { HOURGLASS_DIR, POND_DIR, groundDistance } from '../world/landmarks.js';
 import { angleFromPole } from '../world/seabed.js';
 import { spawnState } from '../player/controller.js';
 
-/** passedOut: you faint; faintCause says why ('heat' = thirst ran out, 'drowned' = health ran out). */
-export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, health: HEALTH_MAX, passedOut: false, faintCause: null }; }
+/** mugSalt: the mug holds seawater (true) instead of fresh water; it only means something while mugSips > 0.
+ *  passedOut: you faint; faintCause says why ('heat' = thirst ran out, 'drowned' = health ran out). */
+export function newSurvival() { return { water: WATER_MAX, mugSips: MUG_SIPS, mugSalt: false, health: HEALTH_MAX, passedOut: false, faintCause: null }; }
 
 export function survivalContext(playerPos, heightfield) {
   const cell = heightfield.cellAt(playerPos), onPlayerSand = heightfield.isPlayerSand(cell);
@@ -52,7 +53,7 @@ export function tickHealth(surv, swimming, dt) {
 export const SLURP = 0.25;
 /** One slurp from the mug. Nothing happens when the mug is empty or you aren't thirsty. Returns how much was drunk. */
 export function slurp(surv, amount = SLURP) {
-  if (surv.mugSips <= 1e-6 || surv.water >= WATER_MAX - 1e-6) return 0;
+  if (surv.mugSips <= 1e-6 || surv.mugSalt || surv.water >= WATER_MAX - 1e-6) return 0; // seawater can't be drunk
   const take = Math.min(amount, surv.mugSips);
   surv.mugSips -= take;
   if (surv.mugSips < 1e-6) surv.mugSips = 0;
@@ -61,7 +62,7 @@ export function slurp(surv, amount = SLURP) {
 }
 
 export function drink(surv) {
-  if (surv.mugSips <= 0) return surv;
+  if (surv.mugSips <= 0 || surv.mugSalt) return surv;
   surv.mugSips--;
   surv.water = Math.min(WATER_MAX, surv.water + SIP_RESTORE);
   return surv;
@@ -72,6 +73,7 @@ export function nearPond(playerPos) { return groundDistance(playerPos, POND_DIR)
 export function usePond(surv, playerPos, mugSips = MUG_SIPS) {
   if (!nearPond(playerPos)) return surv;
   surv.mugSips = mugSips;
+  surv.mugSalt = false; // the pond replaces whatever was in the mug
   surv.water = WATER_MAX;
   return surv;
 }

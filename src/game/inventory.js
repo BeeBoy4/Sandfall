@@ -5,12 +5,16 @@ export const SLOTS = [
   { id: 'hands', key: '1' },
   { id: 'mug', key: '2' },
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
+  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade; dimmed while the wall stands in the water
 ];
 
-export function newInventory() { return { slot: 0, tool: null }; }
+export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false }; }
 export function held(inv) { return SLOTS[inv.slot].id; }
 /** Is slot i usable yet? */
-export function unlocked(inv, i) { return SLOTS[i].id !== 'tool' || !!inv.tool; }
+export function unlocked(inv, i) {
+  const id = SLOTS[i].id;
+  return id === 'tool' ? !!inv.tool : id === 'wall' ? !!inv.wall : true;
+}
 /** Hands and tools hold sand; the mug doesn't. */
 export const holdsSand = (id) => id === 'hands' || id === 'tool';
 
@@ -38,6 +42,7 @@ export function cycleSlot(inv, dir, sand) {
 export function actionBlock(inv, action) {
   const h = held(inv);
   if (action === 'scoop' || action === 'throw') return holdsSand(h) ? null : 'needHands';
-  if (action === 'drink' || action === 'fillMug') return h === 'mug' ? null : 'needMug';
+  if (action === 'drink' || action === 'fillMug' || action === 'scoopSea') return h === 'mug' ? null : 'needMug';
+  if (action === 'placeWall' || action === 'pickUpWall') return h === 'wall' ? null : 'needWall';
   return null;
 }

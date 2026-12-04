@@ -6,6 +6,7 @@ import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_
 
 const R = PLANET_RADIUS;
 const PITCH_LIMIT = 1.45;
+const STEP_DOWN = 0.8; // a drop bigger than this (off the wall into the drained pit) is a fall, not a slope
 const _up = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3();
 const _cand = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
@@ -123,6 +124,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   if (!state.lastSafe) state.lastSafe = state.pos.clone();
   const ground = hf.groundHeight(state.pos);
   let e = state.pos.length() - R;
+  if (state.grounded && !state.swimming && e - ground > STEP_DOWN) { state.grounded = false; state.vy = 0; }
   if (state.swimming) { state.vy = 0; e = 0; } // floats at sea level; Space does nothing
   else if (state.grounded && input.jump) { state.vy = JUMP_SPEED; state.grounded = false; }
   if (state.swimming) { /* stays at sea level */ }
