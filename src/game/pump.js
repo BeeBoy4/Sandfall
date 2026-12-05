@@ -1,5 +1,5 @@
 // The hand pump (design §7.18): a placed device. Put it on the wall top (a ghost shows where); its intake hose runs down into the
-// water inside. Stand next to it with slot 4 out and hold the click: the handle goes up and down and PUMP_RATE sips/s move from
+// water inside. Stand next to it with slot 5 (your free hand) out and hold the click: the handle goes up and down and PUMP_RATE sips/s move from
 // the enclosure into its water sack (PUMP_TANK sips). E picks the pump up together with its sack; F at the evaporator dumps the sack.
 // Pure rules, no DOM and no rendering.
 import { PLANET_RADIUS as R, PUMP_RANGE, PUMP_PLACE_REACH, PUMP_RATE, PUMP_TANK, WALL_TOP } from '../config.js';

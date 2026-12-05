@@ -94,7 +94,8 @@ function applyStats() {
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   legs.setLook(stats.bootsLook);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
-  if (!inv.wall && held(inv) === 'wall') { inv.slot = 0; hands.setHeld('hands'); }
+  if (!inv.wall && inv.slot === 3) { inv.slot = 0; hands.setHeld('hands'); }
+  if (!inv.pump && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
 }
 applyStats();
 /** [sand per throw, spread radius] for what's in your hand: the tool in slot 3, or your (gloved) hands. */
@@ -348,9 +349,10 @@ function frame(now) {
     const nearHopper = groundDistance(player.pos, evaporator.hopperDir(_hopperPt)) <= HOPPER_RANGE; // F pours at the funnel beside the pot
     evapNear = nearEvap || nearHopper;
     const nearShop = groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE;
-    // switch what's in hand (1/2/3, mouse wheel)
+    // switch what's in hand (1-5, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
-      const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand) : cycleSlot(inv, inp.slotDelta, sand);
+      const toolMax = carryLimit(stats, 'tool'); // sand beyond what the tool holds keeps it out of your hand
+      const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand, toolMax) : cycleSlot(inv, inp.slotDelta, sand, toolMax);
       if (!r.ok) refuse(r.reason);
       hands.setHeld(held(inv));
     }
@@ -358,7 +360,7 @@ function frame(now) {
     if (!wall) pump.placed = null; // the pump stands on the wall
     inv.wallPlaced = !!wall; inv.pumpPlaced = !!pump.placed;
     if (inv.pump && pail.sips > 0) pail.sips = 0; // owning the pump retires the pail for good (old saves: what was left in it is gone)
-    hands.setHeld(held(inv)); // slot 4: the wall, then the pump while you carry it / your free hand once it stands (no pail), else the scoop pail
+    hands.setHeld(held(inv)); // slot 4: the wall (then the scoop pail until you own the pump); slot 5: the pump while you carry it, your free hand once it stands
     const wallHeld = held(inv) === 'wall', pumpHeld = held(inv) === 'pump', pailHeld = held(inv) === 'pail', handHeld = held(inv) === 'hand';
     const mugHeld = held(inv) === 'mug';
     const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
@@ -367,7 +369,7 @@ function frame(now) {
     const atWater = pailHeld && !swimming && !!wall && aimedAtInnerWater(wall, camera.position, _view);
     const canScoop = atWater && !scoopBlock(pail, wall);
     const nearPumpNow = !swimming && !!wall && nearPump(wall, pump, player.pos);
-    // the placed hand pump: slot 4 out (your free hand), standing next to it, hold the click: the handle goes up and down, the water goes into its sack
+    // the placed hand pump: slot 5 out (your free hand), standing next to it, hold the click: the handle goes up and down, the water goes into its sack
     if (handHeld && nearPumpNow && inp.fireHeld && !pumpBlock(pump, wall)) {
       pumping = true;
       if (pumpTick(pump, wall, dt) > 0) wallView.setWater(wall);
@@ -377,7 +379,7 @@ function frame(now) {
     pumpStation.setGhost(wall, pumpSpotNow && pumpSpotNow.dist <= PUMP_PLACE_REACH ? pumpSpotNow : null); // only shown once you're close enough to put it there
     if (inp.throw && pumpHeld && wall && !swimming) {
       if (!placeBlock(pump, wall, pumpSpotNow)) { placePump(pump, wall, pumpSpotNow); pumpStation.setPlaced(wall, pump.placed); hands.throwFlick(); save(); } else refuse();
-    }
+    } else if (inp.throw && pumpHeld && !wall && !swimming) refuse(); // no wall to put it on
     // the ghost for placing the wall (slot 4 out, nothing placed yet): where it would go and whether it is allowed there
     if (wallHeld && !wall && !swimming) {
       wallTimer -= dt;
@@ -403,7 +405,7 @@ function frame(now) {
       } else if (nearPumpNow) {
         // pick the hand pump up, sack and all
         pickUpPump(pump); pumpStation.setPlaced(wall, null); hands.throwFlick(); save();
-      } else if ((pailHeld || pumpHeld || handHeld) && nearWall) {
+      } else if ((pailHeld || pumpHeld || handHeld || wallHeld) && nearWall) {
         // pick the wall up (only once all its water is out and no pump stands on it): the sea comes back in.
         // If you stood on it or inside it you end up in the sea.
         if (pickupBlock(wall, pump, heightfield)) refuse();
@@ -482,7 +484,7 @@ function frame(now) {
     else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
     else if (nearPumpNow) hintText = handHeld && !pumpBlock(pump, wall) ? 'Hold click — pump · E — pick up the pump' : 'E — pick up the pump';
-    else if ((pailHeld || pumpHeld || handHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';
+    else if ((pailHeld || pumpHeld || handHeld || wallHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';
     else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });

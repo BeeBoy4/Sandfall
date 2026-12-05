@@ -76,17 +76,18 @@ test('emptying the sack into the evaporator pours what fits', () => {
   expect(pourPump(e, p)).toEqual({ ok: false, reason: 'full', poured: 0 });
 });
 
-test('slot 4: wall, then pail without a pump; with the pump: the pump, then your free hand (never the pail)', () => {
+test('slot 4: wall, then pail without a pump (the placed wall once you own it); slot 5: the pump, then your free hand (never the pail)', () => {
   const inv = newInventory(), sand = { carried: 0 };
   inv.wall = 'sandbag'; inv.slot = 3;
   expect(held(inv)).toBe('wall');
   inv.wallPlaced = true; expect(held(inv)).toBe('pail'); // no pump owned: the scoop pail
-  inv.pump = true; expect(held(inv)).toBe('pump');
+  inv.pump = true; expect(held(inv)).toBe('wall'); // the pail is gone for good
+  inv.slot = 4; expect(held(inv)).toBe('pump');
   inv.pumpPlaced = true; expect(held(inv)).toBe('hand'); // the pump stands on the wall: an empty hand, not a pail
   inv.pumpPlaced = false; expect(held(inv)).toBe('pump'); // picked up again
-  inv.pumpPlaced = false; inv.wallPlaced = false; expect(held(inv)).toBe('wall');
+  inv.wallPlaced = false; expect(held(inv)).toBe('pump'); // no wall: you can still hold it
   inv.wallPlaced = true; inv.pumpPlaced = true; inv.slot = 0;
-  expect(selectSlot(inv, 3, sand).ok).toBe(true); expect(held(inv)).toBe('hand');
+  expect(selectSlot(inv, 4, sand).ok).toBe(true); expect(held(inv)).toBe('hand');
   // the free hand works the pump and may pick the wall up, but it scoops nothing and carries no seawater
   expect(actionBlock(inv, 'pickUpWall')).toBeNull(); expect(actionBlock(inv, 'scoopSea')).toBe('needPail');
   expect(actionBlock(inv, 'throw')).toBe('needHands');

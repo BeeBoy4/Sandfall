@@ -24,11 +24,11 @@ export const BRANCHES = [
     // goes up to the toy shovel; everything after it is bought with money in the shop (SHOP_TOOLS).
     id: 'tool', title: 'Sand tools',
     levels: [
-      { name: 'One hand', glove: false, carryLook: 'one', carryMax: CARRY_MAX, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS, toolAmount: 0, toolRadius: 0 },
-      { name: 'Both hands', glove: false, carryLook: 'both', carryMax: 4, tool: null, handAmount: 2, handRadius: 1.4, toolAmount: 0, toolRadius: 0 },
-      { name: 'Work gloves', glove: true, carryLook: 'both', carryMax: 5, tool: null, handAmount: 3, handRadius: 1.5, toolAmount: 0, toolRadius: 0 },
-      { name: 'Spoon', glove: true, carryLook: 'both', carryMax: 6, tool: 'spoon', handAmount: 3, handRadius: 1.5, toolAmount: 4, toolRadius: 1.7 },
-      { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9 },
+      { name: 'One hand', glove: false, carryLook: 'one', carryMax: CARRY_MAX, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
+      { name: 'Both hands', glove: false, carryLook: 'both', carryMax: 4, tool: null, handAmount: 2, handRadius: 1.4, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
+      { name: 'Work gloves', glove: true, carryLook: 'both', carryMax: 5, tool: null, handAmount: 3, handRadius: 1.5, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
+      { name: 'Spoon', glove: true, carryLook: 'both', carryMax: 6, tool: 'spoon', handAmount: 3, handRadius: 1.5, toolAmount: 4, toolRadius: 1.7, toolCarry: 6 },
+      { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9, toolCarry: 8 },
     ],
     costs: [3, 6, 12, 25],
     value: (l) => l.carryMax,
@@ -75,9 +75,9 @@ export const BRANCHES = [
  *  up.shop.tool says how many you own (0..3); they come after the workbench's last step, in order.
  *  Wheelbarrow, sand cannon, truck and the big machine follow later. */
 export const SHOP_TOOLS = [
-      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
-      { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3 },
-      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 24, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8 },
+      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
+      { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
+      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 24, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
 ];
 
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
@@ -164,7 +164,8 @@ export function sanitizeUpgrades(d) {
   return up;
 }
 
-/** How much sand you can hold right now: a tool always fits at least one full load of its own. */
+/** How much sand you can hold right now: the sand tool in hand carries only what the tool itself holds (a sack doesn't add to it;
+ *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20 once you own it). */
 export function carryLimit(stats, holding) {
-  return holding === 'tool' ? Math.max(stats.carryMax, stats.toolAmount) : stats.carryMax;
+  return holding === 'tool' ? stats.toolCarry : stats.carryMax;
 }

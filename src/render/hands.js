@@ -478,7 +478,7 @@ export function createHands() {
   }
 
   const pail = buildPail(); pail.group.visible = false; scene.add(pail.group); // slot 4 once the wall stands, when you don't own the pump
-  const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 4 while you carry the hand pump
+  const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 5 while you carry the hand pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   let shown = 'hands', want = 'hands';
@@ -675,7 +675,7 @@ export function createHands() {
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; pailPitch += 1.0 * k; }
       }
       if (shown === 'hand' && stroke.on) {
-        // slot 4 with the pump standing on the wall: no pail, just your free hand; the fist rides the handle up and down
+        // slot 5 with the pump standing on the wall: no pail, just your free hand; the fist rides the handle up and down
         const t = (stroke.lever + 1) / 2;
         y += 0.05 - 0.1 * t; z -= 0.08 + 0.04 * t; rx -= 0.25 - 0.25 * t;
       }

@@ -1,11 +1,11 @@
 import { test, expect } from 'vitest';
-import { newInventory, SLOTS, selectSlot, cycleSlot, held, actionBlock, unlocked } from '../src/game/inventory.js';
+import { newInventory, SLOTS, selectSlot, cycleSlot, held, actionBlock, unlocked, slot4, slot5 } from '../src/game/inventory.js';
 
 const sandOf = (n) => ({ pile: 0, carried: n });
 
-test('starts with empty hands selected; four slots: hands, mug, tool, wall', () => {
+test('starts with empty hands selected; five slots: hands, mug, tool, wall, pump', () => {
   const inv = newInventory();
-  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'tool', 'wall']);
+  expect(SLOTS.map((s) => s.id)).toEqual(['hands', 'mug', 'tool', 'wall', 'pump']);
   expect(held(inv)).toBe('hands');
 });
 test('switching to the mug works with empty hands', () => {
@@ -77,4 +77,36 @@ test('the wheel reaches the wall slot once it is unlocked; sand in hand still bl
   cycleSlot(inv, -1, sandOf(0)); expect(held(inv)).toBe('wall');
   cycleSlot(inv, 1, sandOf(0)); expect(held(inv)).toBe('hands');
   expect(selectSlot(inv, 3, sandOf(1)).reason).toBe('handFull');
+});
+
+test('slot 4 is the wall; once it stands it is the scoop pail without the pump, and still the (placed) wall with it', () => {
+  const inv = newInventory(); inv.wall = 'sandbag';
+  selectSlot(inv, 3, sandOf(0));
+  expect(slot4(inv)).toBe('wall');
+  inv.wallPlaced = true; expect(held(inv)).toBe('pail');
+  inv.pump = true; expect(held(inv)).toBe('wall');
+  expect(actionBlock(inv, 'pickUpWall')).toBeNull();
+});
+test('slot 5 (the pump) is locked until you own the pump; then pump while carried, free hand once placed', () => {
+  const inv = newInventory(); inv.wall = 'sandbag';
+  expect(unlocked(inv, 4)).toBe(false);
+  expect(selectSlot(inv, 4, sandOf(0))).toEqual({ ok: false, reason: 'locked' });
+  inv.pump = true;
+  expect(selectSlot(inv, 4, sandOf(0))).toEqual({ ok: true });
+  expect(held(inv)).toBe('pump'); // no wall placed: you can still hold it
+  inv.wallPlaced = true; inv.pumpPlaced = true;
+  expect(slot5(inv)).toBe('hand'); expect(held(inv)).toBe('hand');
+  expect(actionBlock(inv, 'pickUpWall')).toBeNull();
+  expect(actionBlock(inv, 'throw')).toBe('needHands');
+});
+test('the wheel passes through the pump slot once it is owned', () => {
+  const inv = newInventory(); inv.wall = 'sandbag'; inv.pump = true;
+  cycleSlot(inv, -1, sandOf(0)); expect(inv.slot).toBe(4);
+  cycleSlot(inv, 1, sandOf(0)); expect(inv.slot).toBe(0);
+});
+test('the sand tool is refused while you hold more sand than it can carry', () => {
+  const inv = newInventory(); inv.tool = 'shovel';
+  expect(selectSlot(inv, 2, sandOf(15), 10)).toEqual({ ok: false, reason: 'tooMuch' });
+  expect(cycleSlot(inv, -1, sandOf(0), 10).ok).toBe(true);
+  expect(held(inv)).toBe('tool');
 });

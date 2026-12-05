@@ -51,7 +51,7 @@ export function createInput(canvas) {
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;
     if (e.code === 'KeyF' && !e.repeat) deposit = true;
-    if (!e.repeat && /^Digit[1-4]$/.test(e.code)) slot = Number(e.code[5]) - 1;
+    if (!e.repeat && /^Digit[1-5]$/.test(e.code)) slot = Number(e.code[5]) - 1;
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());

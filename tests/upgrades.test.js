@@ -4,7 +4,7 @@ import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, 
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
+    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -104,12 +104,14 @@ test('old saves: throw ladder → tool level; separate Carry → tool moved to i
   expect(up.levels.carry).toBeUndefined();
 });
 import { carryLimit } from '../src/game/upgrades.js';
-test('a tool holds at least one full load, even before any carry upgrade', () => {
+test('the carry limit follows what you hold: the tool its own capacity, hands the (sack) carryMax', () => {
   const up = newUpgrades(); up.bank = 1e6;
-  const st = { carryMax: 2, toolAmount: 8 };
-  expect(carryLimit(st, 'hands')).toBe(2);
-  expect(carryLimit(st, 'tool')).toBe(8);
-  expect(carryLimit({ carryMax: 20, toolAmount: 8 }, 'tool')).toBe(20);
+  for (let i = 0; i < 4; i++) buy(up, 'tool');
+  expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([8, 8]); // toy shovel
+  up.shop.tool = 1; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 10]); // shovel
+  up.shop.tool = 2; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 20]); // sack: shovel still 10
+  up.shop.tool = 3; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 24]); // bucket is a container
+  expect(carryLimit(statsFor(newUpgrades()), 'hands')).toBe(2);
 });
 
 test('the wall branch: level 0 has no wall, the sandbag wall costs 20 sand and gives the wall stats', () => {
