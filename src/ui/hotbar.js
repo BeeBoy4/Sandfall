@@ -75,7 +75,7 @@ export function createHotbar() {
     #hotbar .slot.rows2 .icon { transform: translateY(-6px); }
     #hotbar .slot.rows2 svg { width: 32px; height: 32px; }
     #hotbar .pumpbar { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
-    #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #8aa592; }
+    #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #3f9fc9; }
     #hotbar .slot.haspump .pumpbar { display: block; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
