@@ -118,7 +118,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   if (state.swimming) state.inWater = 'swim'; else if (state.inWater === 'swim') state.inWater = null;
   if (state.inWater) {
     if (len > 0) {
-      const speed = state.swimming ? (input.sprint ? SWIM_SPRINT : SWIM_SPEED) : SHALLOW_SPEED;
+      const speed = state.swimming ? (input.sprint ? SWIM_SPRINT : SWIM_SPEED) : SHALLOW_SPEED * (1 + ((state.speedMult ?? 1) - 1) * 0.5); // boots help a bit when wading, not when swimming
       _move.multiplyScalar((speed * dt) / Math.max(1, len));
       if (!waterMove(state, _move, hf, obstacles)) {
         const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));
@@ -127,7 +127,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
       }
     }
   } else if (len > 0) {
-    _move.multiplyScalar(((input.sprint ? SPRINT_SPEED : WALK_SPEED) * dt) / Math.max(1, len));
+    _move.multiplyScalar(((input.sprint ? SPRINT_SPEED : WALK_SPEED) * (state.speedMult ?? 1) * dt) / Math.max(1, len));
     if (!tryMove(state, _move, hf, obstacles) && !(state.grounded && slideAlongWater(state, _move, hf, obstacles))) {
       // slide: try forward part and sideways part separately
       const f = state.forward.clone().multiplyScalar(_move.dot(state.forward));

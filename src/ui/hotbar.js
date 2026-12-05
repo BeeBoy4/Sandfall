@@ -107,10 +107,10 @@ export function createHotbar() {
     update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
-      // the counter shows the HELD pool: the tool's own load (with the tool's picture) while the tool is out, else the sack / hands
-      const carryIcon = toolOut && tool ? `tool:${tool}` : carry;
-      if (carryIcon !== carryShown) { carryShown = carryIcon; carryBox.querySelector('.icon').innerHTML = toolOut && tool ? TOOL_ICONS[tool] : CARRY_ICONS[carry]; }
-      carryBox.querySelector('.n').textContent = `${Math.floor(carried + 1e-6)} / ${carryMax}`;
+      // the counter only ever shows the SACK once you own it (sack sand / sack max, whatever is in your hand); the tool's load is the badge on slot 3.
+      // Without the sack it is the single hands pool (hands icon, carried / limit).
+      if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
+      carryBox.querySelector('.n').textContent = `${Math.floor((sackOwned ? sack : carried) + 1e-6)} / ${carryMax}`;
       if (tool !== toolShown) {
         // padlock until you own a tool, then that tool's picture
         toolShown = tool;

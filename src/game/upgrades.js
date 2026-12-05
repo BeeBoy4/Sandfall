@@ -37,14 +37,14 @@ export const BRANCHES = [
   {
     id: 'boots', title: 'Boots', unit: 'm',
     levels: [
-      { name: 'Bare feet', wadeDist: WADE_DIST, bootsLook: 'bare' },
-      { name: 'Sandals', wadeDist: 1.2, bootsLook: 'sandals' },
-      { name: 'Rubber boots', wadeDist: 2, bootsLook: 'rubber' },
-      { name: 'Wading boots', wadeDist: 3, bootsLook: 'waders' },
+      { name: 'Bare feet', wadeDist: WADE_DIST, speedMult: 1, bootsLook: 'bare' },
+      { name: 'Sandals', wadeDist: 1.2, speedMult: 1.08, bootsLook: 'sandals' },
+      { name: 'Rubber boots', wadeDist: 2, speedMult: 1.16, bootsLook: 'rubber' },
+      { name: 'Wading boots', wadeDist: 3, speedMult: 1.24, bootsLook: 'waders' },
     ],
     costs: [5, 18, 45],
     value: (l) => l.wadeDist,
-    show: (l) => `wade ${l.wadeDist} m out`,
+    show: (l) => `wade ${l.wadeDist} m out` + (l.speedMult > 1 ? ` · +${Math.round((l.speedMult - 1) * 100)}% speed` : ''),
   },
   {
     id: 'mug', title: 'Mug', unit: 'sips',

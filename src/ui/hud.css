@@ -33,3 +33,10 @@
 #hud .money .plus.go { animation: coin-plus 1s ease-out; }
 @keyframes coin-pop { 40% { transform: scale(1.14); } }
 @keyframes coin-plus { 0% { opacity: 1; transform: translateY(-4px); } 100% { opacity: 0; transform: translateY(12px); } }
+
+/* thirst: thin soft red rim around the screen edges (opacity set from the water level), gently pulsing when very low */
+#hud .vig-thirst { opacity: 0; transition: opacity .4s; background: radial-gradient(ellipse at center, rgba(200,30,20,0) 74%, rgba(215,35,25,.4) 90%, rgba(200,20,15,.8) 100%); }
+#hud .vig-thirst.crit { animation: thirst-pulse 1.4s ease-in-out infinite; }
+@keyframes thirst-pulse { 50% { filter: brightness(.55) saturate(.8); } }
+#hud .bar.low > i { background: #ff6b4a; }
+#hud .bar.crit > i { background: #e8352b; }

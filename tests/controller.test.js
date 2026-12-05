@@ -368,3 +368,15 @@ test('walking from land into shallow water stays blocked (you must jump in)', ()
   run(s, { ...idle, moveZ: 1 }, 6, h, (p) => expect(h.walkable(p.pos)).toBe(true), []);
   expect(s.inWater).toBeNull();
 });
+import { SPRINT_SPEED } from '../src/config.js';
+test('boots speedMult scales walking and sprinting on land (default 1x)', () => {
+  const dist = (mult, sprint) => {
+    const s = spawnState(hf); if (mult !== undefined) s.speedMult = mult;
+    const p0 = s.pos.clone(); run(s, { ...idle, moveZ: 1, sprint }, 0.5, hf, undefined, []);
+    return s.pos.distanceTo(p0);
+  };
+  expect(dist(undefined, false)).toBeCloseTo(WALK_SPEED * 0.5, 1);
+  expect(dist(1.24, false) / dist(1, false)).toBeCloseTo(1.24, 2);
+  expect(dist(1.24, true) / dist(1, true)).toBeCloseTo(1.24, 2);
+  expect(dist(1, true)).toBeCloseTo(SPRINT_SPEED * 0.5, 1);
+});

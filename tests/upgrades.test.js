@@ -4,7 +4,7 @@ import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, 
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
+    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -148,4 +148,12 @@ test('boots levels each have a look for the legs', () => {
   const looks = [];
   for (let i = 0; i < 4; i++) { looks.push(statsFor(up).bootsLook); up.levels.boots = i + 1; }
   expect(looks).toEqual(['bare', 'sandals', 'rubber', 'waders']);
+});
+test('boots: each level adds walking speed (level 0 = 1x, +8% per level)', () => {
+  const up = newUpgrades();
+  expect(statsFor(up).speedMult).toBe(1);
+  const got = [];
+  for (let i = 0; i < 3; i++) { up.levels.boots = i + 1; got.push(statsFor(up).speedMult); }
+  expect(got).toEqual([1.08, 1.16, 1.24]);
+  expect(BRANCHES.find((x) => x.id === 'boots').show({ wadeDist: 1.2, speedMult: 1.08 })).toContain('+8% speed');
 });

@@ -87,7 +87,7 @@ let furnaceReady = false; // the evaporator is created further down; applyStats(
 /** Recompute the upgraded numbers and push them to the parts of the game that use them. */
 function applyStats() {
   stats = statsFor(upgrades);
-  heightfield.wadeDist = stats.wadeDist;
+  heightfield.wadeDist = stats.wadeDist; player.speedMult = stats.speedMult ?? 1;
   inv.tool = stats.tool; hands.setTool(stats.tool);
   inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall;
   if (furnaceReady) syncFurnace();
@@ -505,7 +505,7 @@ function frame(now) {
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
     hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
-      glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
+      glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
   updateBenchLabel(benchNear);

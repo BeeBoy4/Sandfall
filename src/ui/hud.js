@@ -12,6 +12,7 @@ export function createHud() {
     <div class="hint"></div>
     <div class="vig vig-swim"></div>
     <div class="vig vig-hurt"></div>
+    <div class="vig vig-thirst"></div>
     <div class="money"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f7c948" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#c98f1a" stroke-width="1.4"/><path d="M12 8v8M9.8 10.2c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.5c0 1.9-4.4 1.2-4.4 3.2 0 .9 1 1.5 2.2 1.5s2.2-.6 2.2-1.5" fill="none" stroke="#c98f1a" stroke-width="1.3" stroke-linecap="round"/></svg><span class="n">0</span><span class="plus"></span></div>
     <div class="stack">
     <div class="panel hp">
@@ -30,10 +31,10 @@ export function createHud() {
   const $ = (s) => root.querySelector(s);
   const bar = $('.panel:not(.hp) .bar'), fill = $('.panel:not(.hp) .bar > i');
   const hpPanel = $('.panel.hp'), hpFill = $('.panel.hp .bar > i');
-  const vigHurt = $('.vig-hurt'), vigSwim = $('.vig-swim');
+  const vigHurt = $('.vig-hurt'), vigThirst = $('.vig-thirst'), vigSwim = $('.vig-swim');
   const hint = $('.hint');
   const moneyEl = $('.money'), moneyN = $('.money .n'), moneyPlus = $('.money .plus');
-  let moneyShown = 0, popT = 0;
+  let moneyShown = 0, popT = 0, fainted = false;
   return {
     root,
     update({ surv, hintText, swimming = false, money = 0, showMoney = false }) {
@@ -45,6 +46,11 @@ export function createHud() {
       hpFill.style.width = `${(hf * 100).toFixed(1)}%`;
       hpPanel.querySelector('.bar').classList.toggle('low', hf < 0.3);
       vigHurt.style.opacity = hf < 0.999 ? (Math.min(0.85, (1 - hf) * 0.9)).toFixed(3) : '0';
+      // thirst: a thin soft red rim that grows from 25% water to 0, pulsing below 10%; the hurt vignette is a separate layer on top, so both just add up
+      const thirst = fainted || f >= 0.25 ? 0 : Math.min(1, (0.25 - Math.max(0, f)) / 0.25) * 0.6 + 0.4; // visible right at 25%, full at 0
+      vigThirst.style.opacity = thirst.toFixed(3);
+      vigThirst.classList.toggle('crit', !fainted && f < 0.1);
+      bar.classList.toggle('crit', f < 0.1);
       vigSwim.classList.toggle('on', swimming);
       const m = Math.floor(money);
       moneyEl.classList.toggle('show', showMoney || m > 0);
@@ -57,7 +63,7 @@ export function createHud() {
       }
       if (hint.textContent !== hintText) hint.textContent = hintText;
     },
-    setFaint(on, cause = 'heat', coinsLost = 0) { if (on) { faintMsg.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faintLoss.textContent = coinsLost > 0 ? `\u2212${coinsLost} coins` : ''; } faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
+    setFaint(on, cause = 'heat', coinsLost = 0) { fainted = on; if (on) vigThirst.style.opacity = '0'; if (on) { faintMsg.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faintLoss.textContent = coinsLost > 0 ? `\u2212${coinsLost} coins` : ''; } faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
     setVisible(on) { root.style.display = on ? '' : 'none'; },
   };
 }
