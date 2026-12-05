@@ -372,7 +372,7 @@ function frame(now) {
     }
     // the ghost for placing the pump (carrying it, the wall stands): on the wall top where you look, green when you can reach it
     const pumpSpotNow = pumpHeld && !swimming && wall ? pumpSpot(wall, camera.position, _view, player.pos, PUMP_PLACE_REACH, groundOf) : null;
-    pumpStation.setGhost(wall, pumpSpotNow);
+    pumpStation.setGhost(wall, pumpSpotNow && pumpSpotNow.dist <= PUMP_PLACE_REACH ? pumpSpotNow : null); // only shown once you're close enough to put it there
     if (inp.throw && pumpHeld && wall && !swimming) {
       if (!placeBlock(pump, wall, pumpSpotNow)) { placePump(pump, wall, pumpSpotNow); pumpStation.setPlaced(wall, pump.placed); hands.throwFlick(); save(); } else refuse();
     }
