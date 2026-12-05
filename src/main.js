@@ -5,7 +5,7 @@ import { createScenery } from './render/scenery.js';
 import { MAX_DT } from './config.js';
 import { spawnState, stepPlayer, cameraFromPlayer, settleInWater } from './player/controller.js';
 import { createInput } from './player/input.js';
-import { newSandState, tickPile, scoop, throwTarget, throwSand, canBuildAt, distanceToHourglass } from './game/sand.js';
+import { newSandState, tickPile, scoop, throwTarget, throwSand, canBuildAt, wallThrow, distanceToHourglass } from './game/sand.js';
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
@@ -40,6 +40,7 @@ import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
 import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
+import { createWallMarker } from './render/wallMarker.js';
 import { WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, SCOOP_SIPS, PUMP_TANK, PUMP_PLACE_REACH } from './config.js';
 
 const canvas = document.getElementById('game');
@@ -75,6 +76,7 @@ let adminOn = false;
 const marker = new THREE.Mesh(new THREE.RingGeometry(THROW_RADIUS * 0.75, THROW_RADIUS, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
 marker.renderOrder = 2;
 scene.add(marker);
+const wallMarker = createWallMarker(scene); // the octagon shown instead of the ring when aiming into a drained wall
 const _Y = new THREE.Vector3(0, 0, 1);
 
 // --- workbench and upgrades ---
@@ -451,17 +453,21 @@ function frame(now) {
       } else slurpTimer = 0.35; // first slurp once the mug is up at your mouth
     } else hands.setDrinking(false);
     // click: throw sand (hands or tool)
-    const canBuild = canBuildAt(heightfield, target, wall, throwPower()[1]);
+    const fillWall = wallThrow(heightfield, target, wall); // drained wall: the throw fills its inside
+    const canBuild = fillWall || canBuildAt(heightfield, target, wall, throwPower()[1]);
     if (inp.throw && swimming) refuse();
     else if (inp.throw && holdsSand(held(inv))) {
       if (sand.carried > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
       else if (sand.carried > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
-        const { used } = throwSand(sand, target, heightfield, ...throwPower());
+        const { used } = throwSand(sand, target, heightfield, ...throwPower(), wall);
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
-    marker.visible = !swimming && sand.carried > 0 && holdsSand(held(inv));
+    const showMarker = !swimming && sand.carried > 0 && holdsSand(held(inv));
+    marker.visible = showMarker && !fillWall;
+    wallMarker.mesh.visible = showMarker && fillWall;
+    if (wallMarker.mesh.visible) wallMarker.update(wall, heightfield);
     marker.scale.setScalar(throwPower()[1] / THROW_RADIUS);
     if (marker.visible) {
       marker.material.color.set(canBuild ? '#fff3c4' : '#ff5a4a');

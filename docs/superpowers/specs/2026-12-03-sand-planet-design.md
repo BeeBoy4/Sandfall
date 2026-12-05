@@ -337,6 +337,14 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   and an empty pail.
 - **Admin (F3):** shows the water left in the wall and its current level.
 
+- **Filling a drained wall (octagon marker):** while the wall is drained (`water` 0) and your throw target lands inside it or on
+  its top (`wallThrow(hf, dir, wall)` in `game/sand.js`) and you hold sand, the round ring is replaced by an octagon outline
+  matching the inside of the wall (`render/wallMarker.js`, draped on the floor, drawn over the bags). The throw then puts ALL its
+  sand into the inside cells only (`Heightfield.addSandCells(insideCells(hf, wall), amount)`): lowest cells first, like pouring
+  water, so the sand rises evenly in the octagon; nothing outside or on the wall top is touched; same capacity rules as
+  `addSand` (BEACH_HEIGHT cap, natural land refuses); leftovers stay in your hand once the inside is full. While water is left
+  in the wall nothing changes (red ring, no sand in or on it); outside the wall the round ring and normal spreading stay.
+
 ### 7.17 Evaporator and money (money loop, slice B)
 Second half of the loop for now: carry the seawater to the evaporator and turn it into coins. The shop that spends the
 coins is the next slice; nothing spends them yet. No tutorial text: only a key prompt and small counters.

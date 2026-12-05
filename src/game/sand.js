@@ -1,7 +1,7 @@
 // Sand: the hourglass pile (the only sand source), carrying, and throwing into the sea.
 import * as THREE from 'three';
 import { PILE_RATE, PILE_MAX, CARRY_MAX, SCOOP_RANGE, THROW_AMOUNT, THROW_RADIUS, THROW_RANGE, DEEP_SAND_LIMIT, PLANET_RADIUS as R } from '../config.js';
-import { inside, onBand, level, distanceToOutline } from './wall.js';
+import { inside, onBand, level, distanceToOutline, insideCells } from './wall.js';
 
 export const PILE_START = 0;
 const POLE = new THREE.Vector3(0, 1, 0);
@@ -43,10 +43,12 @@ export function throwTarget(eyePos, viewDir, heightfield) {
 }
 
 /** Throw up to `amount` at targetDir, spread over `radius`. Sand that can't land stays in hand. */
-export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, radius = THROW_RADIUS) {
+export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, radius = THROW_RADIUS, wall = null) {
   amount = Math.min(sand.carried, amount);
   if (amount <= 0) return { sand, used: 0 };
-  const used = Math.min(amount, heightfield.addSand(targetDir, amount, radius));
+  const used = Math.min(amount, wallThrow(heightfield, targetDir, wall)
+    ? heightfield.addSandCells(insideCells(heightfield, wall), amount)
+    : heightfield.addSand(targetDir, amount, radius));
   sand.carried = Math.max(0, sand.carried - used);
   if (sand.carried < 1e-4) sand.carried = 0; // float leftovers from Float32 heights
 
@@ -66,4 +68,10 @@ export function canBuildAt(hf, dir, wall = null, radius = 0) {
   }
   if (wall && inside(wall, dir.x, dir.y, dir.z)) return true; // drained
   return -g < DEEP_SAND_LIMIT;
+}
+
+/** Is this throw a "fill the wall" throw? The wall is drained and the target is inside it or on its top: the sand then goes
+ *  only into the cells inside (lowest first), never outside or on the wall top, and the marker is the wall's octagon. */
+export function wallThrow(hf, dir, wall) {
+  return !!wall && wall.water <= 1e-6 && (inside(wall, dir.x, dir.y, dir.z) || onBand(wall, dir.x, dir.y, dir.z));
 }

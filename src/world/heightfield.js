@@ -167,4 +167,35 @@ export class Heightfield {
     if (touched.size) this.emit([...touched]);
     return used;
   }
+
+  /** Pour `amount` sand into exactly these cells, like water: the lowest cells rise first toward a common level, so they fill
+   *  evenly. Same rules as addSand (only cells that were originally sea, capped at BEACH_HEIGHT; natural land takes nothing),
+   *  and no other cell is touched. Returns the amount actually used. */
+  addSandCells(cells, amount) {
+    if (!(amount > 0)) return 0;
+    const open = [];
+    for (const c of cells) if (this.capacity(c) > 1e-9) open.push(c);
+    if (!open.length) return 0;
+    open.sort((a, b) => this.heights[a] - this.heights[b]);
+    // find the water level L: cells below it are raised to it (capacity is up to BEACH_HEIGHT, so L never exceeds it)
+    let sum = 0, k = 0, level = BEACH_HEIGHT;
+    for (; k < open.length; k++) {
+      const h = this.heights[open[k]];
+      const next = k + 1 < open.length ? this.heights[open[k + 1]] : BEACH_HEIGHT;
+      sum += h; // heights of the first k+1 cells, combined
+      const need = (k + 1) * Math.min(next, BEACH_HEIGHT) - sum; // sand to lift the first k+1 cells up to `next`
+      if (need >= amount - 1e-12) { level = (sum + amount) / (k + 1); break; }
+    }
+    level = Math.min(level, BEACH_HEIGHT);
+    let used = 0;
+    const touched = [];
+    for (const c of open) {
+      const before = this.heights[c];
+      if (before >= level) break;
+      this.heights[c] = level;
+      used += level - before; this.changed.add(c); touched.push(c);
+    }
+    if (touched.length) this.emit(touched);
+    return Math.min(used, amount);
+  }
 }

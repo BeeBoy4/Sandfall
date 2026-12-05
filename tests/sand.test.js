@@ -151,3 +151,72 @@ test('the wall top over deep water is not buildable, even though you can stand o
   expect(hf.groundHeight(band)).toBeGreaterThan(0);
   expect(canBuildAt(hf, band, w)).toBe(false);
 });
+
+// ---- throwing into a drained wall: the sand stays inside the octagon ----
+import { makeWall, insideCells, localToDir, inside, onBand } from '../src/game/wall.js';
+import { wallThrow } from '../src/game/sand.js';
+import { cellToDir } from '../src/world/cubeSphere.js';
+
+test('addSandCells fills the lowest cells first, touches nothing else, and reports what it used', () => {
+  const hf = new Heightfield();
+  const d = atAngle(0.4).normalize();
+  const cells = [hf.cellAt(d)];
+  for (const [dx, dy] of [[0.0008, 0], [0, 0.0008], [0.0008, 0.0008]]) cells.push(hf.cellAt(d.clone().add(new THREE.Vector3(dx, 0, dy)).normalize()));
+  const uniq = [...new Set(cells)];
+  uniq.forEach((c, i) => hf.setHeight(c, -1 + i * 0.1));
+  const other = hf.cellAt(atAngle(0.5).normalize());
+  const otherBefore = hf.height(other);
+  const lowest = uniq[0], highest = uniq[uniq.length - 1];
+  const hiBefore = hf.height(highest);
+  const used = hf.addSandCells(uniq, 0.05);
+  expect(used).toBeCloseTo(0.05, 5);
+  expect(hf.height(lowest)).toBeCloseTo(-0.95, 3);
+  expect(hf.height(highest)).toBe(hiBefore);
+  expect(hf.height(other)).toBe(otherBefore);
+  // lots of sand: everything levels out, nothing passes BEACH_HEIGHT, the excess is not used
+  const used2 = hf.addSandCells(uniq, 1000);
+  for (const c of uniq) expect(hf.height(c)).toBeCloseTo(BEACH_HEIGHT, 5);
+  expect(used2).toBeLessThan(1000);
+  expect(hf.addSandCells(uniq, 1)).toBe(0);
+});
+test('addSandCells raises the lowest cells to a common level', () => {
+  const hf = new Heightfield();
+  const d = atAngle(0.4).normalize();
+  const a = hf.cellAt(d), b = hf.cellAt(atAngle(0.4 + 0.002).normalize());
+  expect(a).not.toBe(b);
+  hf.setHeight(a, -0.5); hf.setHeight(b, -0.2);
+  hf.addSandCells([a, b], 0.4); // 0.3 evens them at -0.2, the other 0.1 is shared
+  expect(hf.height(a)).toBeCloseTo(-0.15, 4); expect(hf.height(b)).toBeCloseTo(-0.15, 4);
+});
+test('addSandCells ignores natural land', () => {
+  const hf = new Heightfield();
+  const land = hf.cellAt(atAngle(0.0001).normalize()); // under the hourglass: natural land
+  expect(hf.addSandCells([land], 5)).toBe(0);
+});
+test('a throw at the wall top of a drained wall puts sand only inside', () => {
+  const hf = new Heightfield();
+  const dir = atAngle(0.35).normalize();
+  const wall = makeWall({ x: dir.x, y: dir.y, z: dir.z }, 0.3, { floor: -1, water: 0, cap: 10 });
+  const cells = insideCells(hf, wall);
+  for (const c of cells) hf.setHeight(c, -1);
+  hf.setWall(wall);
+  const snapshot = Float32Array.from(hf.heights);
+  // aim at the wall band
+  const bd = localToDir(wall, wall.apothem, 0);
+  const band = new THREE.Vector3(bd.x, bd.y, bd.z);
+  expect(onBand(wall, band.x, band.y, band.z)).toBe(true);
+  expect(wallThrow(hf, band, wall)).toBe(true);
+  const s = { pile: 0, carried: 5 };
+  const { used } = throwSand(s, band, hf, 3, 1, wall);
+  expect(used).toBeCloseTo(3, 4);
+  expect(s.carried).toBeCloseTo(2, 4);
+  const inSet = new Set(cells);
+  let gained = 0;
+  for (let i = 0; i < hf.heights.length; i++) {
+    if (hf.heights[i] !== snapshot[i]) { expect(inSet.has(i)).toBe(true); gained += hf.heights[i] - snapshot[i]; }
+  }
+  expect(gained).toBeCloseTo(3, 3);
+  // with water left in the wall it is a normal throw, not a fill
+  wall.water = 2;
+  expect(wallThrow(hf, band, wall)).toBe(false);
+});
