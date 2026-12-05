@@ -545,7 +545,7 @@ export function createHands() {
     /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -708,7 +708,7 @@ export function createHands() {
           // the handle runs through the middle of the curled fingers
           tool.group.quaternion.copy(rig.quaternion).multiply(tool.qTool);
           tool.group.position.copy(rig.position).add(_v.copy(tool.grip).add(tool.back).applyQuaternion(rig.quaternion));
-          const full = Math.min(1, carried / Math.max(1, toolAmount));
+          const full = Math.min(1, carried / Math.max(1, toolMax)); // the tool's heap / bucket level follows what it can hold
           const showHeap = carried > 0 && !(throwT < 1 && throwT >= 0.4) && !(scoopT < 0.45);
           toolHeap.visible = showHeap;
           if (tool.group.userData.fill) {

@@ -140,9 +140,10 @@ export function createEvaporator(scene, heightfield) {
     puffs.push({ m, mat, age: -1, wait: (i / PUFFS) * PUFF_LIFE, ph: i * 2.3 });
   }
   // pour effect: drops fall into the funnel for a moment
-  const DROPS = 10, drops = [];
-  for (let i = 0; i < DROPS; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.05, 0), seaMat); d.visible = false; g.add(d); drops.push(d); }
+  const DROPS = 14, drops = [], pourFrom = new THREE.Vector3(); // pourFrom: where the water leaves your hand, in the evaporator's own space
+  for (let i = 0; i < DROPS; i++) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), seaMat); d.visible = false; g.add(d); drops.push(d); }
   let pourT = 1;
+  const _m = new THREE.Vector3();
 
   placeOnPlanet(g, EVAPORATOR_DIR, heightfield.groundHeight(EVAPORATOR_DIR), Math.PI + EVAPORATOR_SPOT[1]); // front toward the hourglass
   scene.add(g);
@@ -165,8 +166,11 @@ export function createEvaporator(scene, heightfield) {
     hopperDir(out) { return g.localToWorld(out.set(fx.hx, 1, fx.hz)).normalize(); },
     /** The three furnace ladders you own ({ size, speed, money }): the look changes with them. */
     setLevels,
-    /** A short splash of water into the funnel (when you pour). */
-    splash() { pourT = 0; },
+    /** A short stream of water from `from` (a world point: your hand) that arcs into the funnel's mouth and falls through it (when you pour). */
+    splash(from = null) {
+      pourT = 0;
+      if (from) g.worldToLocal(pourFrom.copy(from)); else pourFrom.set(fx.hx + 0.3, 1.5, fx.hz + 0.3);
+    },
     /** boiling: the tank has water in it. dt in seconds. */
     update(dt, boiling) {
       clock += dt;
@@ -181,11 +185,22 @@ export function createEvaporator(scene, heightfield) {
       }
       spin += ((boiling ? 7 : 0) - spin) * Math.min(1, dt * 1.5);
       if (wheel) wheel.rotation.z -= spin * dt;
-      if (pourT < 1) pourT = Math.min(1, pourT + dt / 0.7);
+      if (pourT < 1) pourT = Math.min(1, pourT + dt / 0.9);
       for (let i = 0; i < DROPS; i++) {
-        const d = drops[i], k = Math.max(0, Math.min(1, (pourT * 1.4 - i * 0.05)));
+        const d = drops[i], k = Math.max(0, Math.min(1, (pourT * 1.5 - i * 0.04)));
         d.visible = pourT < 1 && k > 0 && k < 1;
-        if (d.visible) d.position.set(fx.hx + 0.5 * (1 - k) + Math.sin(i * 2) * 0.04, 1.2 + 0.5 * (1 - k) * (1 - k) - 0.35 * k, fx.hz + Math.cos(i * 3) * 0.06);
+        if (!d.visible) continue;
+        // each drop lands somewhere inside the funnel's mouth (radius 0.25), arcing there from the hand and then dropping down the spout
+        const a = i * 2.4, rr = 0.03 + 0.1 * ((i * 7) % 5) / 4;
+        const mx = fx.hx + Math.cos(a) * rr, mz = fx.hz + Math.sin(a) * rr;
+        if (k < 0.6) {
+          const u = k / 0.6;
+          _m.set(pourFrom.x + (mx - pourFrom.x) * u, pourFrom.y + (1.22 - pourFrom.y) * u + 0.25 * Math.sin(u * Math.PI), pourFrom.z + (mz - pourFrom.z) * u);
+        } else {
+          const u = (k - 0.6) / 0.4;
+          _m.set(mx + (fx.hx - mx) * u, 1.22 - 0.4 * u * u, mz + (fx.hz - mz) * u);
+        }
+        d.position.copy(_m);
       }
       for (const p of puffs) {
         if (p.age < 0) {

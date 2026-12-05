@@ -104,10 +104,12 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
-      if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
+      // the counter shows the HELD pool: the tool's own load (with the tool's picture) while the tool is out, else the sack / hands
+      const carryIcon = toolOut && tool ? `tool:${tool}` : carry;
+      if (carryIcon !== carryShown) { carryShown = carryIcon; carryBox.querySelector('.icon').innerHTML = toolOut && tool ? TOOL_ICONS[tool] : CARRY_ICONS[carry]; }
       carryBox.querySelector('.n').textContent = `${Math.floor(carried + 1e-6)} / ${carryMax}`;
       if (tool !== toolShown) {
         // padlock until you own a tool, then that tool's picture

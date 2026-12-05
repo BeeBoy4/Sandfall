@@ -139,7 +139,9 @@ const evaporator = createEvaporator(scene, heightfield);
 function syncFurnace() { evap.levels = { ...stats.furnace }; evaporator.setLevels(evap.levels); }
 furnaceReady = true; syncFurnace();
 const evapLabel = createEvapLabel();
-const _evapPt = new THREE.Vector3(), _hopperPt = new THREE.Vector3();
+const _evapPt = new THREE.Vector3(), _hopperPt = new THREE.Vector3(), _pourPt = new THREE.Vector3();
+/** Where the water leaves your hand (a point just ahead of and below the camera), for the pour stream. */
+const handPoint = (out) => camera.localToWorld(out.set(0.15, -0.25, -0.9));
 /** Float the tank level over the evaporator (only `show`n when playing near it). */
 function updateEvapLabel(show) {
   let sx = null, sy = null;
@@ -263,7 +265,7 @@ function signalReady() { if (!readySent) { readySent = true; window.__sandfallRe
 const _view = new THREE.Vector3();
 const groundOf = (d) => heightfield.groundHeight(d); // where the wall top really is (pump placement)
 let slurpTimer = 0;
-window.__debug = { legs, applyStats, evap, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0;
 const _camUp = new THREE.Vector3();
@@ -448,8 +450,8 @@ function frame(now) {
     }
     // F at the evaporator: pour the pail in, or dump the carried pump's sack (the mug never holds seawater)
     if (inp.deposit && nearHopper && !nearBench && !swimming) {
-      if (pailHeld && pourPail(evap, pail).ok) { hands.throwFlick(); evaporator.splash(); save(); }
-      else if (pumpHeld && pourPump(evap, pump).ok) { hands.throwFlick(); evaporator.splash(); save(); }
+      if (pailHeld && pourPail(evap, pail).ok) { hands.throwFlick(); evaporator.splash(handPoint(_pourPt)); save(); }
+      else if (pumpHeld && pourPump(evap, pump).ok) { hands.throwFlick(); evaporator.splash(handPoint(_pourPt)); save(); }
       else refuse();
     }
     const ctx = survivalContext(player.pos, heightfield);
@@ -502,7 +504,7 @@ function frame(now) {
     else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
-    hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool,
+    hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
@@ -514,7 +516,7 @@ function frame(now) {
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });
   pumpStation.update(dt, { w: heightfield.wall, sackSips: pump.sack, pumping });
   { const st = pumpStation.stroke(); hands.setPumpStroke(st.on, st.lever); }
-  hands.update(dt, { carried: handSand(), bagAmount: hasSack(stats) ? sand.sack : sand.carried, bagMax: stats.carryMax, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, sackSips: pump.sack, sackMax: PUMP_TANK, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: handSand(), bagAmount: hasSack(stats) ? sand.sack : sand.carried, bagMax: stats.carryMax, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, sackSips: pump.sack, sackMax: PUMP_TANK, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), toolMax: stats.toolCarry, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;

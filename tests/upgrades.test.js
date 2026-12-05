@@ -110,8 +110,18 @@ test('the carry limit follows what you hold: the tool its own capacity, hands th
   expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([8, 8]); // toy shovel
   up.shop.tool = 1; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 10]); // shovel
   up.shop.tool = 2; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 20]); // sack: shovel still 10
-  up.shop.tool = 3; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 24]); // bucket is a container
+  up.shop.tool = 3; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 20]); // bucket is a container holding its own 24; the sack stays 20
   expect(carryLimit(statsFor(newUpgrades()), 'hands')).toBe(2);
+});
+
+test('the sack stays at 20 once you own the bucket; the bucket has its own 24', () => {
+  const up = newUpgrades(); up.bank = 1e6;
+  for (let i = 0; i < 4; i++) buy(up, 'tool');
+  up.shop.tool = 2; expect(statsFor(up).carryMax).toBe(20);
+  up.shop.tool = 3;
+  const s = statsFor(up);
+  expect(s.tool).toBe('bucket'); expect(s.carryMax).toBe(20); expect(s.toolCarry).toBe(24);
+  expect(SHOP_TOOLS[1].carryMax).toBe(SHOP_TOOLS[2].carryMax);
 });
 
 test('the wall branch: level 0 has no wall, the sandbag wall costs 20 sand and gives the wall stats', () => {

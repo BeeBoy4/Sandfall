@@ -17,7 +17,7 @@ const SAND = `<svg class="sand" viewBox="0 0 16 16"><path d="M1.500 14c1-4 3.500
 const ICONS = { shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.group === 'furnace' ? item.stat : item.info ? `carry ${item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · sack ${PUMP_TANK}`);
+const stat = (item) => (item.group === 'furnace' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · sack ${PUMP_TANK}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose }) {

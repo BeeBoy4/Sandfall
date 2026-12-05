@@ -77,7 +77,7 @@ export const BRANCHES = [
 export const SHOP_TOOLS = [
       { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
       { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
-      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 24, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
+      { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 20, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
 ];
 
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
@@ -165,7 +165,7 @@ export function sanitizeUpgrades(d) {
 }
 
 /** How much sand you can hold right now: the sand tool in hand carries only what the tool itself holds (a sack doesn't add to it;
- *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20 once you own it). */
+ *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20 once you own it, whatever tool you buy after). */
 export function carryLimit(stats, holding) {
   return holding === 'tool' ? stats.toolCarry : stats.carryMax;
 }
