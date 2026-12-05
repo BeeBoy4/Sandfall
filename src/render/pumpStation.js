@@ -92,6 +92,16 @@ export function createPumpStation(scene, hf) {
     g.matrixAutoUpdate = false; g.matrix.copy(_m); g.matrixWorldNeedsUpdate = true;
     return h;
   }
+  const _hp = new THREE.Vector3();
+  let hoseGround = 0, hoseCheck = 0;
+  /** The ground height under the hose's far end (a cheap check for sand thrown under it). */
+  function hoseSignature() {
+    if (!wall || !placed) return 0;
+    const L = Math.hypot(placed.x, placed.y), mid = Math.max(1.2, L * 0.55);
+    let sum = 0;
+    for (const t of [0.8, mid, Math.max(mid + 0.2, L - 0.1)]) sum += hf.baseGroundHeight(_hp.copy(base).addScaledVector(inward, t).normalize());
+    return sum;
+  }
   function buildHose() {
     if (!wall || !placed) return;
     const dropM = Math.max(0.35, groundH - (hoseLevel + 0)); // metres from the pump's foot level down to the water
@@ -101,6 +111,13 @@ export function createPumpStation(scene, hf) {
     inward.addScaledVector(up, -inward.dot(up)).normalize();
     const mid = Math.max(1.2, L * 0.55);
     const pts = [[0.07, 0.13], [0.3, 0.24], [0.52, 0.2], [0.64, -0.08 - dropM * 0.25], [0.78, -dropM * 0.7], [1.0, -dropM + 0.05], [mid, -dropM + 0.02], [Math.max(mid + 0.2, L - 0.1), -dropM - 0.03]];
+    // never through the sand: where the inside is filled (or the floor is higher than the water), the hose lies on top of it
+    for (let i = 3; i < pts.length; i++) {
+      const q = _hp.copy(base).addScaledVector(inward, pts[i][0]).normalize();
+      const surf = hf.baseGroundHeight(q) - groundH + 0.03; // the ground there, relative to the pump's foot
+      if (pts[i][1] < surf) pts[i][1] = surf;
+    }
+    hoseGround = hoseSignature();
     hose.geometry.dispose();
     hose.geometry = hoseGeometry(pts, inward, up);
     // the strainer on the end, lying along the last stretch of hose and half under the surface
@@ -163,6 +180,7 @@ export function createPumpStation(scene, hf) {
       // the hose follows the inner water level
       const lv = visualLevel(w);
       if (!(Math.abs(lv - hoseLevel) < 0.003)) { hoseLevel = lv; buildHose(); }
+      else if ((hoseCheck += dt) > 0.5) { hoseCheck = 0; if (Math.abs(hoseSignature() - hoseGround) > 0.01) buildHose(); } // sand thrown under it
     },
     /** For the first-person hand: is the handle being worked, and where in the stroke (-1 = top .. 1 = bottom). */
     stroke() { return { on: pumpingNow, lever: Math.sin(phase) }; },
