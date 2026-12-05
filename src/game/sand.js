@@ -6,7 +6,7 @@ import { inside, onBand, level, distanceToOutline, insideCells } from './wall.js
 export const PILE_START = 0;
 const POLE = new THREE.Vector3(0, 1, 0);
 
-export function newSandState() { return { pile: PILE_START, carried: 0 }; }
+export function newSandState() { return { pile: PILE_START, carried: 0, sack: 0 }; } // sack: the sand in the sack (only with the sand sack, see upgrades.hasSack); carried: hands / tool
 
 export function tickPile(sand, dt, rate = PILE_RATE) {
   sand.pile = Math.min(PILE_MAX, sand.pile + rate * dt);
@@ -18,10 +18,10 @@ export function distanceToHourglass(pos) {
   return POLE.angleTo(pos) * R;
 }
 
-export function scoop(sand, playerPos, carryMax = CARRY_MAX) {
+export function scoop(sand, playerPos, carryMax = CARRY_MAX, key = 'carried') {
   if (distanceToHourglass(playerPos) > SCOOP_RANGE) return sand;
-  const take = Math.min(sand.pile, carryMax - sand.carried);
-  if (take > 0) { sand.pile -= take; sand.carried += take; }
+  const take = Math.min(sand.pile, carryMax - (sand[key] || 0));
+  if (take > 0) { sand.pile -= take; sand[key] = (sand[key] || 0) + take; }
   return sand;
 }
 
@@ -43,14 +43,14 @@ export function throwTarget(eyePos, viewDir, heightfield) {
 }
 
 /** Throw up to `amount` at targetDir, spread over `radius`. Sand that can't land stays in hand. */
-export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, radius = THROW_RADIUS, wall = null) {
-  amount = Math.min(sand.carried, amount);
+export function throwSand(sand, targetDir, heightfield, amount = THROW_AMOUNT, radius = THROW_RADIUS, wall = null, key = 'carried') {
+  amount = Math.min(sand[key] || 0, amount);
   if (amount <= 0) return { sand, used: 0 };
   const used = Math.min(amount, wallThrow(heightfield, targetDir, wall)
     ? heightfield.addSandCells(insideCells(heightfield, wall), amount)
     : heightfield.addSand(targetDir, amount, radius));
-  sand.carried = Math.max(0, sand.carried - used);
-  if (sand.carried < 1e-4) sand.carried = 0; // float leftovers from Float32 heights
+  sand[key] = Math.max(0, sand[key] - used);
+  if (sand[key] < 1e-4) sand[key] = 0; // float leftovers from Float32 heights
 
   return { sand, used };
 }

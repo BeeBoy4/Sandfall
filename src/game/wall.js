@@ -66,6 +66,40 @@ export function columnOnLand(hf, w, x, y, ux, uy, len) {
   return h(x - ux * e, y - uy * e) >= LAND_MARGIN && h(x + ux * e, y + uy * e) >= LAND_MARGIN;
 }
 
+/** Length (m) of one bag column along a wall side: a side is cut into ceil(length / BAG_LEN) equal columns. */
+export const BAG_LEN = 0.55;
+/** The columns of side k: its start corner (ax, ay), unit direction (ux, uy), the overhang `ext` at each end (so the corners close),
+ *  the count n and the step. Shared by the bag drawing, the frozen layout and the ground lookup. */
+export function sideColumns(w, k) {
+  const cs = corners(w), [ax, ay] = cs[k], [bx, by] = cs[(k + 1) % 8];
+  const L = Math.hypot(bx - ax, by - ay), ext = HALF * Math.tan(Math.PI / 8), total = L + 2 * ext, n = Math.ceil(total / BAG_LEN);
+  return { ax, ay, ux: (bx - ax) / L, uy: (by - ay) / L, ext, n, step: total / n };
+}
+/** Freeze the wall's bag layout: w.cols = 8 strings (one per side) with a char per column, '1' = bagged, '0' = the island is the wall
+ *  there (columnOnLand, judged on the terrain as it is now: call it when the wall is placed or loaded, before the inside is filled).
+ *  The ground on the wall top then stays at WALL_TOP over the bags whatever sand is thrown under them later. */
+export function freezeCols(hf, w) {
+  w.cols = [];
+  for (let k = 0; k < 8; k++) {
+    const { ax, ay, ux, uy, ext, n, step } = sideColumns(w, k);
+    let s = '';
+    for (let i = 0; i < n; i++) { const t = -ext + (i + 0.5) * step; s += columnOnLand(hf, w, ax + ux * t, ay + uy * t, ux, uy, step) ? '0' : '1'; }
+    w.cols.push(s);
+  }
+  return w.cols;
+}
+/** Is the wall top here made of bags (a frozen bagged column)? For a point already known to be on the band. Without a frozen layout: true. */
+export function bagAt(w, x, y, z) {
+  if (!w.cols) return true;
+  const l = Math.hypot(x, y, z), k = R / l;
+  const ox = (x * w.t1.x + y * w.t1.y + z * w.t1.z) * k, oy = (x * w.t2.x + y * w.t2.y + z * w.t2.z) * k;
+  let m = -Infinity, side = 0;
+  for (let i = 0; i < 8; i++) { const v = ox * w.nx[i] + oy * w.ny[i]; if (v > m) { m = v; side = i; } }
+  const { ax, ay, ux, uy, ext, n, step } = sideColumns(w, side);
+  const i = Math.max(0, Math.min(n - 1, Math.floor(((ox - ax) * ux + (oy - ay) * uy + ext) / step)));
+  return w.cols[side][i] !== '0';
+}
+
 /** Local metres (x along t1, y along t2) → unit direction on the sphere. */
 export function localToDir(w, x, y, out = { x: 0, y: 0, z: 0 }) {
   const px = w.c.x * R + w.t1.x * x + w.t2.x * y, py = w.c.y * R + w.t1.y * x + w.t2.y * y, pz = w.c.z * R + w.t1.z * x + w.t2.z * y;
@@ -115,8 +149,11 @@ function interiorSamples(w, step = 0.6) {
 }
 const _d = { x: 0, y: 0, z: 0 };
 
+/** A wall may go over a bay as long as at least this share of its inside is water (the rest can be land: it just has no bags there). */
+export const WET_MIN = 0.3;
+
 /** Can a wall go here? Rules: the centre is deep water (not walkable), part of the outline touches your land (walkable
- *  ground, or dry land within WALL_TOUCH), and most of the inside is water. Returns { valid, reason, floor }.
+ *  ground, or dry land within WALL_TOUCH), and at least WET_MIN (30%) of the inside is water (a bay with land around it is fine). Returns { valid, reason, floor }.
  *  The heightfield must not have a wall set (the ground is read as it is without it). */
 export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
   const w = makeWall(dir, rot, { radius });
@@ -135,7 +172,7 @@ export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
   const pts = interiorSamples(w);
   let wet = 0, floor = 0;
   for (const [x, y] of pts) { const g = ground(x, y); if (g < 0) wet++; if (g < floor) floor = g; }
-  if (wet < 0.7 * pts.length) return { valid: false, reason: 'dry', wall: w };
+  if (wet < WET_MIN * pts.length) return { valid: false, reason: 'dry', wall: w };
   w.floor = Math.min(floor, -0.05);
   return { valid: true, reason: null, wall: w };
 }
@@ -186,7 +223,7 @@ export function aimedAtInnerWater(w, eye, view, reach = 4.5) {
 
 /** The part of a wall that goes in a save. */
 export function wallToSave(w) {
-  return { dir: [w.c.x, w.c.y, w.c.z], rot: w.rot, water: w.water, cap: w.cap, floor: w.floor, radius: w.radius };
+  return { dir: [w.c.x, w.c.y, w.c.z], rot: w.rot, water: w.water, cap: w.cap, floor: w.floor, radius: w.radius, cols: w.cols };
 }
 /** Rebuild from a save, or null when it isn't a sane wall. */
 export function wallFromSave(d) {
@@ -195,7 +232,10 @@ export function wallFromSave(d) {
   const radius = fin(d.radius) && d.radius > 0.5 && d.radius < 60 ? d.radius : WALL_RADIUS;
   const cap = fin(d.cap) && d.cap > 0 ? d.cap : WALL_WATER;
   const floor = fin(d.floor) && d.floor < 0 && d.floor > -200 ? d.floor : -1;
-  return makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor });
+  const w = makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor });
+  // the frozen bag columns (older saves have none: Heightfield.setWall works them out from the terrain)
+  if (Array.isArray(d.cols) && d.cols.length === 8 && d.cols.every((s, k) => typeof s === 'string' && /^[01]+$/.test(s) && s.length === sideColumns(w, k).n)) w.cols = d.cols.slice();
+  return w;
 }
 
 /** When the wall is picked up, the ring of ground under it keeps the shape of what was built inside: every grid cell under the

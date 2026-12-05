@@ -11,6 +11,10 @@ import { pourAmount, evapStats } from './evaporator.js';
 export function newPump() { return { sack: 0, placed: null }; }
 
 /** The world direction (unit {x,y,z}) of a placed pump, or null. */
+/** Height (m above sea level) of the pump's foot: the drawn wall top (WALL_TOP), or the land if that is higher. The heightfield's
+ *  ground under the wall's band can be lower than the bags once the inside is filled with sand (the band cells under it are raised
+ *  to the beach height, and groundHeight only says "wall top" over water), which would sink the pump into the sand. */
+export const pumpFootHeight = (ground) => Math.max(ground, WALL_TOP);
 export function pumpDir(w, placed, out = { x: 0, y: 0, z: 0 }) { return w && placed ? localToDir(w, placed.x, placed.y, out) : null; }
 
 /** Ground distance (metres) from a position to the placed pump, or Infinity when none is placed. */

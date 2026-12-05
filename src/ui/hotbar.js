@@ -104,7 +104,7 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       if (carry !== carryShown) { carryShown = carry; carryBox.querySelector('.icon').innerHTML = CARRY_ICONS[carry]; }
@@ -138,7 +138,12 @@ export function createHotbar() {
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);
       // the sand count shows on whatever is holding the sand (the selected hands or tool slot)
-      counts.forEach((el) => { el.textContent = carried > 0 && el.parentElement === slots[slot] ? String(Math.max(1, c)) : ''; });
+      // with the sand sack each store keeps its own badge: slot 1 shows the sack's sand (even with something else out), slot 3 the tool's load
+      const badge = (n) => (n > 1e-6 ? String(Math.max(1, Math.floor(n + 1e-6))) : '');
+      counts.forEach((el) => {
+        const i = slots.indexOf(el.parentElement);
+        el.textContent = sackOwned ? (i === 0 ? badge(sack) : i === 2 ? badge(toolLoad) : '') : (carried > 0 && i === slot ? String(Math.max(1, c)) : '');
+      });
       if (sips.length !== mugMax) {
         sipBox.innerHTML = '<b></b>'.repeat(mugMax); sips = [...sipBox.querySelectorAll('b')];
         sipBox.style.setProperty('--cols', String(cols(mugMax))); mugSlotEl.classList.toggle('rows2', mugMax > 5);

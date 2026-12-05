@@ -30,22 +30,24 @@ export const holdsSand = (id) => id === 'hands' || id === 'tool';
 
 /** Try to put slot i in your hand. Returns {ok:true} or {ok:false, reason:'handFull'|'locked'|'tooMuch'}.
  *  toolLimit: what your sand tool can carry (upgrades.carryLimit(stats, 'tool')); more sand than that in hand keeps the tool out. */
-export function selectSlot(inv, i, sand, toolLimit = Infinity) {
+export function selectSlot(inv, i, sand, toolLimit = Infinity, sackOwned = false) {
   if (i === inv.slot) return { ok: true };
   if (!unlocked(inv, i)) return { ok: false, reason: 'locked' };
-  if (SLOTS[i].id === 'tool' && sand.carried > toolLimit + 1e-9) return { ok: false, reason: 'tooMuch' };
-  if (holdsSand(held(inv)) && sand.carried > 0) return { ok: false, reason: 'handFull' };
+  // with the sand sack the hands' sand lives in the sack (sand.sack) and stays there: only the tool's own load (sand.carried) keeps you from switching
+  const loaded = sackOwned ? held(inv) === 'tool' && sand.carried > 0 : holdsSand(held(inv)) && sand.carried > 0;
+  if (!sackOwned && SLOTS[i].id === 'tool' && sand.carried > toolLimit + 1e-9) return { ok: false, reason: 'tooMuch' };
+  if (loaded) return { ok: false, reason: 'handFull' };
   inv.slot = i;
   return { ok: true };
 }
 
 /** Mouse wheel: next/previous usable slot (skips locked ones), wrapping around. */
-export function cycleSlot(inv, dir, sand, toolLimit = Infinity) {
+export function cycleSlot(inv, dir, sand, toolLimit = Infinity, sackOwned = false) {
   const n = SLOTS.length;
   let i = inv.slot;
   for (let k = 0; k < n; k++) {
     i = (i + (dir > 0 ? 1 : -1) + n) % n;
-    if (unlocked(inv, i)) return selectSlot(inv, i, sand, toolLimit);
+    if (unlocked(inv, i)) return selectSlot(inv, i, sand, toolLimit, sackOwned);
   }
   return { ok: true };
 }

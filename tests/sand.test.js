@@ -220,3 +220,10 @@ test('a throw at the wall top of a drained wall puts sand only inside', () => {
   wall.water = 2;
   expect(wallThrow(hf, band, wall)).toBe(false);
 });
+
+test('with the sand sack, scoop and throw work on the sack pool and leave the tool pool alone', () => {
+  const s = { pile: 100, carried: 3, sack: 0 };
+  scoop(s, atAngle(2 / R, 1), 20, 'sack');
+  expect(s.sack).toBe(20); expect(s.carried).toBe(3); expect(s.pile).toBe(80);
+  scoop(s, atAngle(2 / R, 1), 20, 'sack'); expect(s.sack).toBe(20); // full: takes no more
+});

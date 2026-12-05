@@ -104,6 +104,18 @@ test('the wheel passes through the pump slot once it is owned', () => {
   cycleSlot(inv, -1, sandOf(0)); expect(inv.slot).toBe(4);
   cycleSlot(inv, 1, sandOf(0)); expect(inv.slot).toBe(0);
 });
+test('with the sand sack the sack keeps its sand when you switch away; a loaded tool still blocks', () => {
+  const inv = newInventory(); inv.wall = 'sandbag'; inv.tool = 'shovel';
+  const sand = { pile: 0, carried: 0, sack: 15 };
+  expect(selectSlot(inv, 1, sand, 10, true)).toEqual({ ok: true }); // mug out, sack still full
+  expect(selectSlot(inv, 2, sand, 10, true)).toEqual({ ok: true }); // the tool has its own (empty) load
+  expect(sand.sack).toBe(15);
+  sand.carried = 4;
+  expect(selectSlot(inv, 0, sand, 10, true)).toEqual({ ok: false, reason: 'handFull' }); // sand on the shovel: you would spill it
+  sand.carried = 0; expect(selectSlot(inv, 0, sand, 10, true).ok).toBe(true);
+  // without the sack the single-pool rule is unchanged
+  expect(selectSlot(inv, 1, { carried: 3 }, 10, false).reason).toBe('handFull');
+});
 test('the sand tool is refused while you hold more sand than it can carry', () => {
   const inv = newInventory(); inv.tool = 'shovel';
   expect(selectSlot(inv, 2, sandOf(15), 10)).toEqual({ ok: false, reason: 'tooMuch' });

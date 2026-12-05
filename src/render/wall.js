@@ -2,11 +2,11 @@
 // octagon at its current level, and a patch for the ocean sphere so it is not drawn inside the drained part.
 import * as THREE from 'three';
 import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS } from '../config.js';
-import { corners, localToDir, visualLevel, columnOnLand } from '../game/wall.js';
+import { corners, localToDir, visualLevel, columnOnLand, sideColumns, BAG_LEN } from '../game/wall.js';
 import { oceanPoint } from './ocean.js';
 
 const HALF = WALL_THICKNESS / 2;
-const BAG_H = 0.2, BAG_LEN = 0.55, MAX_LAYERS = 40;
+const BAG_H = 0.2, MAX_LAYERS = 40;
 
 /** A low-poly pillow of burlap: a box (w × h × d) with its top and bottom edges pulled in and the middle puffed up. */
 export function makeBagGeometry(w = 1, h = 1, d = 1) {
@@ -41,14 +41,13 @@ function placeBox(out, w, x, y, elev, ang, sx, sy, sz, yawJitter = 0) {
 
 /** All the bags of a wall: [{ x, y, elev, ang, len }] in local metres, stacked from the sea floor to WALL_TOP. */
 export function bagLayout(w, hf) {
-  const out = [], cs = corners(w), ext = HALF * Math.tan(Math.PI / 8);
+  const out = [];
   for (let k = 0; k < 8; k++) {
-    const [ax, ay] = cs[k], [bx, by] = cs[(k + 1) % 8];
-    const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, ang = Math.atan2(uy, ux);
-    const total = L + 2 * ext, n = Math.ceil(total / BAG_LEN), step = total / n;
+    const { ax, ay, ux, uy, n, step, ext } = sideColumns(w, k), ang = Math.atan2(uy, ux);
     for (let i = 0; i < n; i++) {
       const s = -ext + (i + 0.5) * step, x = ax + ux * s, y = ay + uy * s;
-      if (columnOnLand(hf, w, x, y, ux, uy, step)) continue; // the island is the wall here
+      // the island is the wall here: judged once, when the wall was placed (w.cols), not on the sand that has been filled in since
+      if (w.cols ? w.cols[k][i] === '0' : columnOnLand(hf, w, x, y, ux, uy, step)) continue;
       const g = hf.baseGroundHeight(localToDir(w, x, y, _d));
       const layers = Math.max(1, Math.min(MAX_LAYERS, Math.ceil((WALL_TOP - g + 0.25) / BAG_H)));
       for (let j = 0; j < layers; j++) out.push({ x, y, elev: WALL_TOP - BAG_H / 2 - BAG_H * j, ang, len: step * 1.05, layer: j });
@@ -147,7 +146,8 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
       bags.setMatrixAt(i, mm);
       bags.setColorAt(i, col.setHSL(0.105 + 0.015 * rnd(), 0.4 + 0.1 * rnd(), 0.46 + 0.12 * rnd() - (b.layer > 6 ? 0.05 : 0)));
     });
-    bags.instanceMatrix.needsUpdate = true; bags.instanceColor.needsUpdate = true;
+    bags.instanceMatrix.needsUpdate = true;
+    if (bags.instanceColor) bags.instanceColor.needsUpdate = true; // (no colours when every bag column is on land: a wall in a bay of land)
     bags.frustumCulled = false;
     const disc = new THREE.Mesh(discGeometry(w), waterMat);
     disc.renderOrder = 1; disc.frustumCulled = false; disc.visible = false;

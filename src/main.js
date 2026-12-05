@@ -26,7 +26,7 @@ import { createEvaporator } from './render/evaporator.js';
 import { createEvapLabel } from './ui/evapLabel.js';
 import { newEvaporator, tickEvaporator, isBoiling, catchUp, evapStats } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
-import { newUpgrades, statsFor, buy, deposit, carryLimit } from './game/upgrades.js';
+import { newUpgrades, statsFor, buy, deposit, carryLimit, hasSack, poolKey } from './game/upgrades.js';
 import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, groundDistance } from './world/landmarks.js';
 import { createShop } from './render/shop.js';
 import { createShopScreen } from './ui/shop.js';
@@ -96,8 +96,22 @@ function applyStats() {
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.wall && inv.slot === 3) { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.pump && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
+  settlePools();
+}
+/** Keep the two sand pools legal: with the sack, sand loose in the hands (bought it mid-carry, older save) goes into the sack; each pool is capped. */
+function settlePools() {
+  if (hasSack(stats) && held(inv) !== 'tool' && sand.carried > 0) { sand.sack = (sand.sack || 0) + sand.carried; sand.carried = 0; }
+  if (hasSack(stats)) {
+    sand.sack = Math.min(sand.sack || 0, stats.carryMax);
+    sand.carried = Math.min(sand.carried, stats.toolCarry);
+  } else { sand.carried += sand.sack || 0; sand.sack = 0; sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); }
 }
 applyStats();
+/** The sand pool of what's in your hand (see upgrades.poolKey) and how much it holds. */
+const poolNow = () => poolKey(stats, held(inv));
+const poolAmount = () => sand[poolNow()] || 0;
+/** What is held in the hands for the sand-holding animations: the held pool, but only when something that holds sand is out. */
+const handSand = () => (holdsSand(held(inv)) ? poolAmount() : 0);
 /** [sand per throw, spread radius] for what's in your hand: the tool in slot 3, or your (gloved) hands. */
 const throwPower = () => (held(inv) === 'tool' ? [stats.toolAmount, stats.toolRadius] : [stats.handAmount, stats.handRadius]);
 const workbench = createWorkbench(scene, heightfield);
@@ -202,7 +216,7 @@ function applyLoaded(l) {
   if (!gameStarted) wallet.money += catchUp(evap, l.evapAt);
   wallView.sync(heightfield.wall); // deserialize already put the saved wall (or none) in the heightfield
   pumpStation.setPlaced(heightfield.wall, pump.placed);
-  sand.carried = Math.min(sand.carried, carryLimit(stats, held(inv))); // older saves allowed more
+  settlePools(); // older saves allowed more / had one pool
   surv.mugSips = Math.min(surv.mugSips, stats.mugSips);
 }
 const menu = createMenu({
@@ -352,7 +366,7 @@ function frame(now) {
     // switch what's in hand (1-5, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const toolMax = carryLimit(stats, 'tool'); // sand beyond what the tool holds keeps it out of your hand
-      const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand, toolMax) : cycleSlot(inv, inp.slotDelta, sand, toolMax);
+      const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand, toolMax, hasSack(stats)) : cycleSlot(inv, inp.slotDelta, sand, toolMax, hasSack(stats));
       if (!r.ok) refuse(r.reason);
       hands.setHeld(held(inv));
     }
@@ -418,7 +432,7 @@ function frame(now) {
       } else if (nearGlass) {
         const b = actionBlock(inv, 'scoop');
         if (b) refuse(b);
-        else { const before = sand.carried; scoop(sand, player.pos, carryLimit(stats, held(inv))); if (sand.carried > before) hands.scoopSand(); }
+        else { const k = poolNow(), before = sand[k]; scoop(sand, player.pos, carryLimit(stats, held(inv)), k); if (sand[k] > before) hands.scoopSand(); }
       } else if (atPond) {
         const b = actionBlock(inv, 'fillMug');
         if (b) refuse(b);
@@ -427,7 +441,7 @@ function frame(now) {
     }
     // F at the workbench: put the sand you're holding into it
     if (inp.deposit && nearBench && !swimming) {
-      const n = deposit(upgrades, sand);
+      const n = deposit(upgrades, sand, poolNow()); // the held pool: the sack (or the tool's own load when the tool is out)
       if (n > 0) {
         hands.throwFlick(); save();
       }
@@ -459,14 +473,14 @@ function frame(now) {
     const canBuild = fillWall || canBuildAt(heightfield, target, wall, throwPower()[1]);
     if (inp.throw && swimming) refuse();
     else if (inp.throw && holdsSand(held(inv))) {
-      if (sand.carried > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
-      else if (sand.carried > 0) {
+      if (poolAmount() > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
+      else if (poolAmount() > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
-        const { used } = throwSand(sand, target, heightfield, ...throwPower(), wall);
+        const { used } = throwSand(sand, target, heightfield, ...throwPower(), wall, poolNow());
         if (used > 0) { throwFx.launch(camera.position.clone().addScaledVector(_view, 0.6), land); hands.throwFlick(); }
       }
     }
-    const showMarker = !swimming && sand.carried > 0 && holdsSand(held(inv));
+    const showMarker = !swimming && handSand() > 0;
     marker.visible = showMarker && !fillWall;
     wallMarker.mesh.visible = showMarker && fillWall;
     if (wallMarker.mesh.visible) wallMarker.update(wall, heightfield);
@@ -481,14 +495,14 @@ function frame(now) {
     if (nearHopper && pailHeld && !pailPourBlock(evap, pail)) hintText = 'F — pour seawater in';
     else if (nearHopper && pumpHeld && !pumpPourBlock(evap, pump)) hintText = 'F — empty the sack';
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
-    else if (nearBench) hintText = sand.carried > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
+    else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
     else if (nearPumpNow) hintText = handHeld && !pumpBlock(pump, wall) ? 'Hold click — pump · E — pick up the pump' : 'E — pick up the pump';
     else if ((pailHeld || pumpHeld || handHeld || wallHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';
-    else if (nearGlass && sand.carried < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
+    else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
-    hotbar.update({ slot: inv.slot, carried: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool,
+    hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool,
       glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: carryLimit(stats, held(inv)) });
   }
   syncCamera(dt);
@@ -500,7 +514,7 @@ function frame(now) {
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });
   pumpStation.update(dt, { w: heightfield.wall, sackSips: pump.sack, pumping });
   { const st = pumpStation.stroke(); hands.setPumpStroke(st.on, st.lever); }
-  hands.update(dt, { carried: sand.carried, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, sackSips: pump.sack, sackMax: PUMP_TANK, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: handSand(), bagAmount: hasSack(stats) ? sand.sack : sand.carried, bagMax: stats.carryMax, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, sackSips: pump.sack, sackMax: PUMP_TANK, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;

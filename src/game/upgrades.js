@@ -119,10 +119,10 @@ export function buy(up, id) {
 }
 
 /** Put all the sand in your hand into the bench. Returns how much was deposited. */
-export function deposit(up, sand) {
-  const n = sand.carried;
+export function deposit(up, sand, key = 'carried') {
+  const n = sand[key] || 0;
   up.bank += n;
-  sand.carried = 0;
+  sand[key] = 0;
   return n;
 }
 
@@ -168,4 +168,13 @@ export function sanitizeUpgrades(d) {
  *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20 once you own it). */
 export function carryLimit(stats, holding) {
   return holding === 'tool' ? stats.toolCarry : stats.carryMax;
+}
+
+/** Do you own the sand sack (shop tool step 2+)? Then it is its own store: slot 1 scoops into and throws from the sack
+ *  (`sand.sack`, up to carryMax), the tool in slot 3 has its own load (`sand.carried`, up to toolCarry), and you can swap
+ *  to the mug, wall or pump with sand in the sack. Without it there is a single pool (`sand.carried`). */
+export const hasSack = (stats) => stats.carryLook === 'sack';
+/** Which pool of `sand` the held item uses: 'sack' (slot 1 and every non-tool slot, once you own the sack) or 'carried'. */
+export function poolKey(stats, holding) {
+  return hasSack(stats) && holding !== 'tool' ? 'sack' : 'carried';
 }

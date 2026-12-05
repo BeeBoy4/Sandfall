@@ -261,9 +261,9 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12), then wheelbarrow, cannon, truck, big machine. From the spoon on,
   the tool sits in hotbar slot 3 and is drawn in your hand with its own scoop and throw swing. **The carry limit follows what you hold** (`carryLimit(stats, held)`): with the sand tool out you carry only the tool's own
   capacity (`toolCarry`: spoon 6, toy shovel 8, shovel 10, sand sack's shovel 10, bucket 24, since the bucket is a container); with your hands
-  out it is `carryMax` (the sack's 20 once you own it). So a sack doesn't make the shovel carry more. Sand is one pool: if you hold more than the
+  out it is `carryMax` (the sack's 20 once you own it). So a sack doesn't make the shovel carry more. **Without the sand sack sand is one pool** (`sand.carried`): if you hold more than the
   tool's `toolCarry`, slot 3 is refused (hotbar shake); scooping fills only up to the held item's limit; the carry counter "x / max" shows
-  that limit. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
+  that limit. **With the sand sack (shop tool step 2+, `carryLook` 'sack') it is its own store:** two pools, the sack (`sand.sack`, up to `carryMax` 20; slot 1 scoops into it and throws from it) and the right-hand tool's load (`sand.carried`, up to `toolCarry`; slot 3). With sand in the sack you may switch to any other slot (mug, tool, wall, pump): the sack keeps its sand and keeps hanging in the left fist (hidden only while the two-handed shovel is out, since that uses the left hand; the sand stays in it). Sand on the tool still blocks switching away ('handFull'). Scoop at the hourglass with slot 1 fills the sack, with slot 3 the tool; a throw uses the held pool; F at the workbench banks the held pool (the sack when something else is out); passing out empties both; saves store both (`sand.sack`, old saves load it as 0; buying the sack mid-carry moves loose sand into it). The HUD counter shows the held pool ('x / max'; for slots other than 1 and 3 the sack's), slot 1's number badge the sack's sand, slot 3's the tool's load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45). Each level has a `bootsLook` ('bare' | 'sandals' | 'rubber' | 'waders'), drawn on your legs (`render/legs.js`):
   bare feet with toes, sandals (brown straps and sole), yellow rubber boots to mid-shin, tall dark-green waders up to the hip. When you look down
   past about 35-40 degrees you see your body: a broad blue shirt whose hem runs across the view when you look steeply down (the shirt fills the
@@ -290,7 +290,7 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   the water the slot is dimmed and holding it shows the empty hand.
 - **Placing:** with slot 4 out and no wall placed, a see-through octagon ghost shows on the water, a corner 0.6 m in front
   of you (centre `radius + 0.6` m ahead). It is green when **valid**: the centre is deep water (not walkable); part of the
-  outline touches your land (a sample is walkable, or dry land is within 1.5 m); and at least 70 % of the inside is sea
+  outline touches your land (a sample is walkable, or dry land is within 1.5 m); and at least 30 % (`WET_MIN`) of the inside is sea (a small bay with land around it is allowed; the wall view hides the sections over land, and with no bag column over water at all it just draws no bags)
   (checked every 0.1 s). Otherwise red. Click places it (invalid: the hotbar shakes). One wall exists for now.
 - **The wall:** eight straight sides of stacked low-poly sandbags (0.55 × 0.2 × 0.7 m burlap pillows, one InstancedMesh),
   from the sea floor up to **+0.6 m**. Its **top is ground** you can walk on (a 0.7 m wide band on the outline, ground
@@ -410,7 +410,7 @@ things, the shop cards, and small counters only.
     `PUMP_PLACE_REACH` = 5 m of you; `pumpSpot`, green = valid); click places it exactly there (too far, or no wall top: the hotbar shakes).
     The ghost is only valid where the pump's whole footprint (foot, lever grip `PUMP_BACK` = 0.9 m, spout and sack `PUMP_FWD` = 0.6 m along
     the wall) stands on the wall top: where the wall meets the land the ground is lower than the top, so the ghost slides (up to 1.5 m) to
-    the nearest spot that fits, else it is red (`why` = 'land'). (Bug fixed: it used to show green there and the pump sank into the bags.) State
+    the nearest spot that fits, else it is red (`why` = 'land'). (Bug fixed: it used to show green there and the pump sank into the bags.) The foot height is `pumpFootHeight(ground) = max(ground, WALL_TOP)`: once the inside is filled with sand the band cells under the wall are raised to the beach height (0.3), so `groundHeight` there is below the drawn bags; the pump is always drawn standing on the wall top. Better still, the wall's bag columns are **frozen when it is placed or loaded** (`w.cols`: one string per side, '1' bagged / '0' island, `freezeCols` in `game/wall.js`; saved with the wall, older saves compute it from the terrain on load): `groundHeight` over the band is `WALL_TOP` wherever the frozen column is bagged (or the sea floor is below 0) and the plain terrain on island columns, so sand filled in under the bags never lowers the wall top: you walk on it at 0.6 m and the pump can be re-placed on a filled wall. `render/wall.js` `bagLayout` uses the same frozen columns. State
     `pump = {sack, placed: {x, y, n} | null}`, with (x, y) in the wall's local metres and n the outline's outward-normal angle.
   - **Model** (`render/pumpStation.js`): a cast-iron pump with a red lever handle with a wood grip, a spout, and a canvas water sack
     under the spout that bulges and tints as it fills. A hose curves from it down to the middle of the enclosure and dips in at the

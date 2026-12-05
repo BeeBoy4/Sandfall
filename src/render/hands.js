@@ -545,7 +545,7 @@ export function createHands() {
     /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -861,7 +861,7 @@ export function createHands() {
         bag.bag.position.copy(_tipA.add(_tipB).multiplyScalar(0.5));
         if (sack) bag.bag.position.z += 0.025, bag.bag.position.y -= 0.015; // a touch toward the camera so the gathered top shows above the fist
         bag.bag.rotation.set((sack ? 0.2 : 0.25) + Math.sin(bobT + 0.6) * bobAmp * 5, sack ? 0.35 : 0, Math.cos(bobT + 1) * bobAmp * 6);
-        bag.setFill(Math.min(1, carried / Math.max(1, carryMax)));
+        bag.setFill(Math.min(1, bagAmount / Math.max(1, bagMax)));
       }
       if (shown === 'tool' && tool && tool.two) {
         // two-handed: the left hand grips the shaft partway up (the mirrored left rig); no bag in it

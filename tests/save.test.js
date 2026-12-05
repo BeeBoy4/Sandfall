@@ -9,7 +9,7 @@ import { CELL_COUNT } from '../src/world/cubeSphere.js';
 
 function makeGame() {
   const heightfield = new Heightfield();
-  return { heightfield, player: spawnState(heightfield), sand: { pile: 42.5, carried: 7 }, surv: { ...newSurvival(), water: 61, mugSips: 1 } };
+  return { heightfield, player: spawnState(heightfield), sand: { pile: 42.5, carried: 7, sack: 0 }, surv: { ...newSurvival(), water: 61, mugSips: 1 } };
 }
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 
@@ -173,4 +173,12 @@ test('old saves: pump tank becomes the sack, salty mug loads empty, no pail', ()
   old.pump = { tank: 9 }; old.surv.mugSalt = true; old.surv.mugSips = 2; delete old.pail;
   const back = deserialize(JSON.stringify(old), new Heightfield());
   expect(back.pump).toEqual({ sack: 9, placed: null }); expect(back.surv.mugSips).toBe(0); expect(back.pail).toEqual({ sips: 0 });
+});
+
+test('both sand pools are saved; older saves without a sack load with an empty one', () => {
+  const hf = new Heightfield();
+  const str = serialize({ heightfield: hf, player: spawnState(hf), sand: { pile: 1, carried: 4, sack: 13 }, surv: { water: 50, mugSips: 3 } });
+  expect(deserialize(str, new Heightfield()).sand).toEqual({ pile: 1, carried: 4, sack: 13 });
+  const old = JSON.parse(str); delete old.sand.sack;
+  expect(deserialize(JSON.stringify(old), new Heightfield()).sand.sack).toBe(0);
 });

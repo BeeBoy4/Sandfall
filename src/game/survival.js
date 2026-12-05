@@ -92,7 +92,7 @@ export function respawn(game) {
   game.player.pos.copy(fresh.pos); game.player.forward.copy(fresh.forward); game.player.pitch = 0;
   game.player.vy = 0; game.player.grounded = true; game.player.swimming = false; game.player.inWater = null;
   game.player.lastSafe?.copy(fresh.pos);
-  game.sand.carried = 0;
+  game.sand.carried = 0; game.sand.sack = 0;
   Object.assign(game.surv, newSurvival());
   return game;
 }

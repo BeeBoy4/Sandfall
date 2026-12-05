@@ -2,7 +2,7 @@
 import { CELL_COUNT, dirToCell, cellToDir, faceUVToDir, dirToFaceUV } from './cubeSphere.js';
 import { seabedHeight } from './seabed.js';
 import { BEACH_HEIGHT, PLANET_RADIUS, GRID_N, WADE_DEPTH, WADE_DIST } from '../config.js';
-import { onBand, inside, level, WALL_TOP } from '../game/wall.js';
+import { onBand, inside, level, bagAt, freezeCols, WALL_TOP } from '../game/wall.js';
 
 export const CELL_SIZE = (PLANET_RADIUS * Math.PI / 2) / GRID_N;
 
@@ -81,11 +81,13 @@ export class Heightfield {
     return { h, playerSand: ps && h >= 0 };
   }
   /** Put a wall in the world (or take it away with null). */
-  setWall(w) { this.wall = w || null; }
-  /** The ground you stand on: the terrain, except on top of the wall over water (base ground < 0), which is ground at WALL_TOP; on land the wall adds nothing. */
+  setWall(w) { this.wall = w || null; if (w && !w.cols) freezeCols(this, w); } // (the bag columns are frozen on the terrain as it is now)
+  /** The ground you stand on: the terrain, except on top of the wall, which is ground at WALL_TOP wherever a bag column stands (frozen when
+   *  the wall was placed, so sand filled in under it later doesn't lower it) or the sea floor is below sea level; on island columns the wall adds nothing. */
   groundHeight(dir) {
     const g = this.baseGroundHeight(dir), w = this.wall;
-    return w && g < 0 && onBand(w, dir.x, dir.y, dir.z) ? WALL_TOP : g;
+    if (!w || !onBand(w, dir.x, dir.y, dir.z)) return g;
+    return g < 0 || bagAt(w, dir.x, dir.y, dir.z) ? Math.max(g, WALL_TOP) : g;
   }
   /** Continuous terrain surface through the grid corners — exactly the surface the terrain mesh draws (no wall). */
   baseGroundHeight(dir) {

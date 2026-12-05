@@ -24,7 +24,7 @@ export function serialize({ heightfield, player, sand, surv, upgrades, evap, wal
     grid: GRID_N,
     cells,
     player: { pos: player.pos.toArray(), forward: player.forward.toArray(), pitch: player.pitch, lastSafe: (player.lastSafe || player.pos).toArray() },
-    sand: { pile: sand.pile, carried: sand.carried },
+    sand: { pile: sand.pile, carried: sand.carried, sack: sand.sack || 0 },
     surv: { water: surv.water, mugSips: surv.mugSips, health: surv.health },
     wall: heightfield.wall ? wallToSave(heightfield.wall) : null,
     money: Math.max(0, Math.floor(wallet?.money || 0)),
@@ -83,7 +83,7 @@ export function deserialize(str, heightfield) {
   const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
-    sand: { pile: s.pile, carried: s.carried },
+    sand: { pile: s.pile, carried: s.carried, sack: fin(s.sack) && s.sack > 0 ? s.sack : 0 }, // older saves: no sack pool
     // the mug only holds fresh water now: a mug that held seawater in an older save loads empty
     surv: { water: w.water, mugSips: w.mugSalt === true ? 0 : w.mugSips, health, passedOut: false, faintCause: null },
     upgrades: up,

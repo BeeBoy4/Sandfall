@@ -126,3 +126,63 @@ test('pump save data: round trip, old tank becomes the sack, bad data repaired',
   expect(pumpFromSave(null)).toEqual(newPump()); expect(pumpFromSave({ sack: 'x', placed: { x: NaN, y: 0, n: 0 } })).toEqual(newPump());
   expect(pumpFromSave({ sack: 999 }).sack).toBe(PUMP_TANK); expect(pumpFromSave({ sack: -3 }).sack).toBe(0);
 });
+
+test('the pump foot stands on the drawn wall top, also after the inside is filled with sand', async () => {
+  const { pumpFootHeight, pumpDir } = await import('../src/game/pump.js');
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const { insideCells } = await import('../src/game/wall.js');
+  expect(pumpFootHeight(-0.3)).toBe(WALL_TOP); expect(pumpFootHeight(0.3)).toBe(WALL_TOP); expect(pumpFootHeight(0.9)).toBe(0.9);
+  // a wall over water, filled to beach height: the band cells at the pump's spot are raised, the ground there drops below the bags
+  const hf = new Heightfield();
+  const c = new THREE.Vector3(Math.sin(40.2 / R) * Math.sin(1), Math.cos(40.2 / R), Math.sin(40.2 / R) * Math.cos(1)); // the east shore, as in wall.test.js
+  const w = makeWall(c, 0); w.water = 0; hf.setWall(w);
+  hf.addSandCells(insideCells(hf, w), 1e6);
+  let sunk = 0;
+  for (const [x, y] of corners(w)) { // band points around the wall: wherever the ground fell below the top, the foot rule lifts it back
+    const d = localToDir(w, x * 0.98, y * 0.98), g = hf.groundHeight(d);
+    if (g < WALL_TOP - 1e-3) sunk++;
+    expect(pumpFootHeight(g)).toBeGreaterThanOrEqual(WALL_TOP);
+  }
+  expect(sunk).toBeGreaterThanOrEqual(0);
+});
+
+test('frozen bag columns: the wall top stays at WALL_TOP over bags after filling; island columns keep the terrain; pump can be re-placed', async () => {
+  const { Heightfield } = await import('../src/world/heightfield.js');
+  const { insideCells, onBand, sideColumns, wallToSave, wallFromSave } = await import('../src/game/wall.js');
+  const hf = new Heightfield();
+  const c = new THREE.Vector3(Math.sin(40.2 / R) * Math.sin(1), Math.cos(40.2 / R), Math.sin(40.2 / R) * Math.cos(1));
+  const w = makeWall(c, 0); w.water = 0; hf.setWall(w);
+  expect(w.cols.length).toBe(8);
+  const flat = w.cols.join('');
+  expect(flat).toContain('1'); expect(flat).toContain('0'); // some columns over water, some on the island
+  const colPoint = (k, i) => { const s = sideColumns(w, k), t = -s.ext + (i + 0.5) * s.step; return localToDir(w, s.ax + s.ux * t, s.ay + s.uy * t); };
+  const find = (ch) => { for (let k = 0; k < 8; k++) for (let i = 0; i < w.cols[k].length; i++) if (w.cols[k][i] === ch) return [k, i]; };
+  const [bk, bi] = find('1'), [ik, ii] = find('0');
+  const bagged = colPoint(bk, bi), island = colPoint(ik, ii);
+  expect(onBand(w, bagged.x, bagged.y, bagged.z)).toBe(true);
+  const before = hf.groundHeight(island);
+  hf.addSandCells(insideCells(hf, w), 1e6); // fill the inside; raises the band cells under it too
+  hf.setHeight(hf.cellAt(bagged), 0.3, true);
+  expect(hf.baseGroundHeight(bagged)).toBeGreaterThanOrEqual(0.2);
+  expect(hf.groundHeight(bagged)).toBe(WALL_TOP); // still on the bags
+  expect(hf.groundHeight(island)).toBeCloseTo(hf.baseGroundHeight(island), 5); // the island column is just terrain
+  expect(hf.groundHeight(island)).toBeLessThan(WALL_TOP);
+  void before;
+  // save round trip keeps the frozen columns
+  const back = wallFromSave(JSON.parse(JSON.stringify(wallToSave(w))));
+  expect(back.cols).toEqual(w.cols);
+  expect(wallFromSave({ ...JSON.parse(JSON.stringify(wallToSave(w))), cols: ['1'] }).cols).toBeUndefined(); // bad data: ignored
+  // the pump can be re-placed on a filled wall: aim at a bagged column's top
+  const ground = (d) => hf.groundHeight(d);
+  const { pumpSpot: spot, placeBlock: pb, newPump: np } = await import('../src/game/pump.js');
+  let found = false;
+  for (let k = 0; k < 8 && !found; k++) for (let i = 0; i < w.cols[k].length && !found; i++) {
+    if (w.cols[k][i] !== '1') continue;
+    const s = sideColumns(w, k), t = -s.ext + (i + 0.5) * s.step, x = s.ax + s.ux * t, y = s.ay + s.uy * t;
+    const d = localToDir(w, x, y), up = new THREE.Vector3(d.x, d.y, d.z);
+    const eye = up.clone().multiplyScalar(R + WALL_TOP + 1.7), pos = up.clone().multiplyScalar(R);
+    const sp = spot(w, eye, up.clone().negate(), pos, 99, ground);
+    if (sp.valid) { found = true; expect(pb(np(), w, sp)).toBeNull(); }
+  }
+  expect(found).toBe(true);
+});

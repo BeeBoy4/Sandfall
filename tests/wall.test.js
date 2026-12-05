@@ -6,7 +6,7 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, insideCells, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
+  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
@@ -50,6 +50,18 @@ test('placement is invalid when most of the inside is not water', () => {
   const wet = { ...hf, baseGroundHeight: () => -0.5 };
   const ok = checkPlacement(wet, at(44), 0);
   expect(ok.valid).toBe(true); expect(ok.wall.floor).toBeCloseTo(-0.5);
+});
+test('a bay with land around it is fine: placement needs about a third of the inside to be water, not 70%', () => {
+  const hf = { walkable: () => false, nearLand: () => true };
+  const w0 = makeWall(at(44), 0), pts = [];
+  // ground: water in the middle (within 40% of the radius), land beyond; the centre stays water
+  const mk = (frac) => ({ ...hf, baseGroundHeight: (d) => {
+    const a = at(44), ang = Math.acos(Math.min(1, a.x * d.x + a.y * d.y + a.z * d.z)) * R;
+    return ang < frac * w0.radius ? -0.5 : 0.3;
+  } });
+  expect(checkPlacement(mk(0.7), at(44), 0)).toMatchObject({ valid: true }); // ~half the inside is water
+  expect(checkPlacement(mk(0.65), at(44), 0).valid).toBe(true);
+  expect(checkPlacement(mk(0.3), at(44), 0)).toMatchObject({ valid: false, reason: 'dry' }); // a puddle is still too little
 });
 test('walking: the ghost goes radius + 0.6 m in front, a corner facing you', () => {
   const pos = at(40).multiplyScalar(R), f = outward(40);
@@ -219,7 +231,7 @@ test('a damaged wall save is ignored, a sane one is rebuilt', () => {
   expect(wallFromSave(wallToSave(w)).rot).toBeCloseTo(0.3);
 });
 
-test('the band does not raise land: on land the ground is unchanged, over water it is the wall top', () => {
+test('the band does not raise island land (no bag column there): the ground is unchanged, over water it is the wall top', () => {
   const hf = new Heightfield(), w = placed(hf);
   const ref = new Heightfield();
   let land = 0, water = 0;
@@ -227,7 +239,7 @@ test('the band does not raise land: on land the ground is unchanged, over water 
   for (const [x, y] of Array.from({ length: 160 }, (_, i) => [Math.cos(w.rot + i * Math.PI / 80) * w.apothem, Math.sin(w.rot + i * Math.PI / 80) * w.apothem])) {
     localToDir(w, x, y, d);
     const base = ref.baseGroundHeight(d);
-    if (base >= 0) { land++; expect(hf.groundHeight(d)).toBe(base); }
+    if (base >= 0) { land++; expect(hf.groundHeight(d)).toBe(bagAt(w, d.x, d.y, d.z) ? Math.max(base, WALL_TOP) : base); } // shoreline columns have bags too (frozen layout)
     else { water++; expect(hf.groundHeight(d)).toBe(WALL_TOP); }
   }
   expect(land).toBeGreaterThan(0); expect(water).toBeGreaterThan(0);

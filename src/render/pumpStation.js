@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { PLANET_RADIUS as R, PUMP_TANK } from '../config.js';
 import { visualLevel } from '../game/wall.js';
-import { pumpDir } from '../game/pump.js';
+import { pumpDir, pumpFootHeight } from '../game/pump.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
 const REAL = { iron: lam('#5d6a73'), dark: lam('#343d43'), red: lam('#d0382c'), wood: lam('#b98349'), brass: lam('#d3a845') };
@@ -83,7 +83,7 @@ export function createPumpStation(scene, hf) {
   /** Put a group on the wall at the pump's spot: up = the planet's up there, +z out of the enclosure, +x along the wall. */
   function frame(g, w, p) {
     pumpDir(w, p, _d);
-    const h = hf.groundHeight(_d);
+    const h = pumpFootHeight(hf.groundHeight(_d)); // always on the drawn wall top, also once the inside is filled with sand
     up.set(_d.x, _d.y, _d.z);
     _z.set(w.t1.x * Math.cos(p.n) + w.t2.x * Math.sin(p.n), w.t1.y * Math.cos(p.n) + w.t2.y * Math.sin(p.n), w.t1.z * Math.cos(p.n) + w.t2.z * Math.sin(p.n));
     _z.addScaledVector(up, -_z.dot(up)).normalize();
