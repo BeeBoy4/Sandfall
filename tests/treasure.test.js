@@ -5,8 +5,9 @@ import { dirFromPole } from '../src/world/landmarks.js';
 import { makeWall, inside, localToDir } from '../src/game/wall.js';
 import { TREASURE, PLANET_RADIUS as R } from '../src/config.js';
 import { KINDS, KIND_IDS, newTreasure, treasureKey, rollTreasure, rollForWall, rollKinds, seeded, valueOf, findInReach, findPoint, pickUp, bagCounts, bagValue,
-  sellOne, sellAll, shelfNew, putOnShelf, treasureToSave, treasureFromSave } from '../src/game/treasure.js';
-import { sellFind, sellEverything } from '../src/game/shop.js';
+  sellOne, sellAll, depthFactor, bagCapacity, bagFull, shelfNew, putOnShelf, treasureToSave, treasureFromSave } from '../src/game/treasure.js';
+import { sellFind, sellEverything, shopItem, itemState, buyItem } from '../src/game/shop.js';
+import { newUpgrades, statsFor, sanitizeUpgrades } from '../src/game/upgrades.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { spawnState } from '../src/player/controller.js';
 import { newSurvival } from '../src/game/survival.js';
@@ -16,7 +17,10 @@ const wallAt = (m, phi = 1, floor = -1) => makeWall(dirFromPole(m, phi), 0.3, { 
 
 test('the seven kinds, with the designer\'s sell values', () => {
   expect(KINDS.map((k) => [k.id, k.value])).toEqual([['shell', 5], ['bottle', 8], ['coins', 20], ['compass', 35], ['anchor', 60], ['chest', 120], ['idol', 250]]);
-  expect(KINDS.map((k) => k.rarity)).toEqual(['common', 'common', 'uncommon', 'uncommon', 'rare', 'rare', 'very rare']);
+  expect(KINDS.map((k) => k.rarity)).toEqual(['common', 'common', 'uncommon', 'uncommon', 'rare', 'rare', 'epic']);
+  // one colour per tier, from the config
+  expect(TREASURE.tiers.common.color).toBe('#e8eef2'); expect(TREASURE.tiers.uncommon.color).toBe('#6ee07a'); expect(TREASURE.tiers.rare.color).toBe('#4aa8ff'); expect(TREASURE.tiers.epic.color).toBe('#d66bff');
+  for (const k of KINDS) expect(TREASURE.tiers[k.rarity].color).toMatch(/^#[0-9a-f]{6}$/);
 });
 
 test('the roll is stable: the same spot always gives the same finds', () => {
@@ -60,6 +64,72 @@ test('a deeper floor gives better finds on average (more of them, and more valua
   expect(mid.perWall).toBeGreaterThan(shallow.perWall);
   expect(deep.perWall).toBeGreaterThan(mid.perWall * 1.5);
   expect(deep.count).toBeGreaterThan(shallow.count);
+  expect(mid.count).toBeGreaterThan(shallow.count); expect(deep.count).toBeGreaterThan(mid.count);
+});
+
+// roll many seeded walls at one floor depth
+function stats(floor, N = 6000) {
+  const rnd = seeded('odds' + floor), kinds = {}, dist = [0, 0, 0, 0];
+  let n = 0, value = 0;
+  for (let i = 0; i < N; i++) { const ks = rollKinds(floor, rnd); dist[ks.length]++; for (const k of ks) { n++; value += valueOf(k); kinds[k] = (kinds[k] || 0) + 1; } }
+  return { count: n / N, value: value / N, dist: dist.map((x) => x / N), kinds };
+}
+test('shallow floors (under 1 m) usually give nothing, never more than 2, and only common finds at the island edge', () => {
+  const s = stats(-0.5);
+  expect(s.count).toBeLessThan(0.6); expect(s.dist[0]).toBeGreaterThan(0.55); expect(s.dist[3]).toBe(0);
+  expect(Object.keys(s.kinds).sort()).toEqual(['bottle', 'shell']);
+  const one = stats(-1);
+  expect(one.count).toBeLessThan(0.8);
+  expect((one.kinds.shell + one.kinds.bottle) / (one.count * 6000)).toBeGreaterThan(0.8); // almost always common
+  for (const k of ['anchor', 'chest', 'idol', 'compass']) expect(one.kinds[k]).toBeUndefined();
+});
+test('the idol (and the rare kinds) never turn up in shallow or middling water, but do on deep floors', () => {
+  for (const floor of [-0.4, -1, -1.5, -2]) { const s = stats(floor, 8000); expect(s.kinds.idol).toBeUndefined(); }
+  for (const floor of [-0.4, -1, -1.5]) { const s = stats(floor, 8000); expect(s.kinds.anchor).toBeUndefined(); expect(s.kinds.chest).toBeUndefined(); }
+  const deep = stats(-3.5, 8000);
+  expect(deep.kinds.idol).toBeGreaterThan(0); expect(deep.kinds.idol / (deep.count * 8000)).toBeLessThan(0.1); // a small chance
+  expect((deep.kinds.anchor + deep.kinds.chest) / (deep.count * 8000)).toBeGreaterThan(0.1); // a real chance of rare
+});
+test('middle depth gives 0 to 2 finds with some uncommon; deep gives 1 to 3', () => {
+  const mid = stats(-1.5);
+  expect(mid.dist[3]).toBe(0); expect(mid.kinds.coins + mid.kinds.compass).toBeGreaterThan(0.1 * mid.count * 6000);
+  const deep = stats(-3);
+  expect(deep.dist[0]).toBe(0); expect(deep.dist[1] + deep.dist[2] + deep.dist[3]).toBeCloseTo(1, 6); expect(deep.dist[3]).toBeGreaterThan(0.2);
+  expect(deep.count).toBeGreaterThan(1.8); expect(deep.value).toBeGreaterThan(stats(-1.5).value * 2);
+  expect(depthFactor(-0.5)).toBe(0); expect(depthFactor(-3)).toBe(1); expect(depthFactor(-40)).toBe(1);
+});
+
+test('the bag holds one find until you buy a net: the pickup is refused when it is full, selling or the shelf frees room', () => {
+  const t = newTreasure(), w = { money: 0 };
+  t.finds.push({ id: 'a', kind: 'shell', dir: [0, 1, 0] }, { id: 'b', kind: 'idol', dir: [0, 1, 0] }, { id: 'c', kind: 'shell', dir: [0, 1, 0] });
+  const up = newUpgrades();
+  expect(statsFor(up).bagMax).toBe(1); expect(bagCapacity(0)).toBe(1);
+  expect(pickUp(t, 'a', statsFor(up).bagMax)).toBe('shell');
+  expect(bagFull(t, 1)).toBe(true);
+  expect(pickUp(t, 'b', 1)).toBeNull(); expect(t.finds.map((f) => f.id)).toEqual(['b', 'c']); expect(t.bag).toEqual(['shell']);
+  sellOne(t, w, 'shell'); expect(bagFull(t, 1)).toBe(false);
+  expect(pickUp(t, 'b', 1)).toBe('idol');
+  expect(putOnShelf(t)).toEqual(['idol']); expect(pickUp(t, 'c', 1)).toBe('shell'); // the shelf freed a place
+});
+test('the net upgrade: three steps in order, 30 / 80 / 160 coins, carry 3 / 6 / 10, saved and loaded (old saves: none)', () => {
+  const up = newUpgrades(), w = { money: 1000 };
+  expect(up.shop.net).toBe(0);
+  const items = ['net1', 'net2', 'net3'].map(shopItem);
+  expect(items.map((i) => [i.name, i.price])).toEqual([['Small net', 30], ['Fishing net', 80], ['Big net', 160]]);
+  expect(itemState(up, 1000, items[1])).toBe('locked'); expect(itemState(up, 10, items[0])).toBe('poor'); expect(itemState(up, 30, items[0])).toBe('ready');
+  expect(buyItem(up, w, 'net2')).toEqual({ ok: false, reason: 'locked' });
+  const bag = [];
+  for (const [id, cap, left] of [['net1', 3, 970], ['net2', 6, 890], ['net3', 10, 730]]) {
+    expect(buyItem(up, w, id)).toEqual({ ok: true }); expect(w.money).toBe(left); bag.push(statsFor(up).bagMax); expect(statsFor(up).bagMax).toBe(cap);
+  }
+  expect(buyItem(up, w, 'net3')).toEqual({ ok: false, reason: 'owned' });
+  const heightfield = new Heightfield();
+  const g = { heightfield, player: spawnState(heightfield), sand: { pile: 1, carried: 0, sack: 0 }, surv: newSurvival(), upgrades: up };
+  const back = deserialize(serialize(g), new Heightfield());
+  expect(back.upgrades.shop.net).toBe(3); expect(statsFor(back.upgrades).bagMax).toBe(10);
+  const old = JSON.parse(serialize(g)); delete old.upgrades.shop.net;
+  expect(deserialize(JSON.stringify(old), new Heightfield()).upgrades.shop.net).toBe(0);
+  expect(sanitizeUpgrades({ shop: { net: 99 } }).shop.net).toBe(3); expect(sanitizeUpgrades({ shop: { net: -2 } }).shop.net).toBe(0); expect(sanitizeUpgrades({ shop: { net: 'x' } }).shop.net).toBe(0);
 });
 
 test('each wall spot rolls once: put back at the same spot it does not roll again', () => {
@@ -159,10 +229,10 @@ test('admin keys: 1 grid, 2 treasure; they never reach the hotbar while admin is
   const l = newAdminLayers();
   expect(l).toEqual({ grid: true, treasure: false });
   expect(ADMIN_LAYERS.map((x) => x.id)).toEqual(['grid', 'treasure']);
-  expect(adminLayerLine(l)).toBe('1 Grid ✓ · 2 Treasure ✗');
+  expect(adminLayerLine(l)).toBe('1 Grid ✓ · 2 Treasure glow ✗');
   expect(routeNumberKey(true, l, 1)).toEqual({ slot: -1, toggled: 'treasure' }); expect(l.treasure).toBe(true);
   expect(routeNumberKey(true, l, 0)).toEqual({ slot: -1, toggled: 'grid' }); expect(l.grid).toBe(false);
-  expect(adminLayerLine(l)).toBe('1 Grid ✗ · 2 Treasure ✓');
+  expect(adminLayerLine(l)).toBe('1 Grid ✗ · 2 Treasure glow ✓');
   expect(routeNumberKey(true, l, 6)).toEqual({ slot: -1, toggled: null }); // no layer on that key
   expect(routeNumberKey(true, l, -1)).toEqual({ slot: -1, toggled: null });
   expect(toggleAdminLayer(l, 8)).toBeNull();

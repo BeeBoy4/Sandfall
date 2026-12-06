@@ -4,7 +4,7 @@ import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, 
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, furnace: { size: 0, speed: 0, money: 0 } });
+    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, pump: false, netLevel: 0, bagMax: 1, furnace: { size: 0, speed: 0, money: 0 } });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {

@@ -66,7 +66,7 @@ export const EVAP_RANGE = 2.8; // metres from the evaporator's centre where F po
 export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still counts while the game was closed
 // Shop and hand pump (money loop, slice C)
 export const SHOP_RANGE = 3.2; // metres from the stall's centre where E opens the shop
-export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins
+export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
 export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
 export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand
 export const PUMP_RATE = 2.5; // sips pumped per second while you work the handle
@@ -86,24 +86,39 @@ export const FURNACE_MAX = 5;
 export const HOPPER_RANGE = 2.2; // metres from the hopper (the funnel beside the pot) where F pours
 // Treasure on the drained seabed, and the trophy shelf (§7.19)
 export const TREASURE = {
-  // the seven kinds: rarity label, sell value (coins), base roll weight, and how much deeper floors change that weight
-  // (weight = base * max(0.05, 1 + depthBoost * f), f = 0 at a shallow floor .. 1 at `depthFull` metres deep)
+  // rarity tiers: one colour each (the admin glow, the shop's card borders). Add 'legendary' (gold, #ffd24a) here when a kind needs it.
+  tiers: {
+    common: { name: 'Common', color: '#e8eef2' },
+    uncommon: { name: 'Uncommon', color: '#6ee07a' },
+    rare: { name: 'Rare', color: '#4aa8ff' },
+    epic: { name: 'Epic', color: '#d66bff' },
+    legendary: { name: 'Legendary', color: '#ffd24a' },
+  },
+  // the seven kinds: rarity tier, sell value (coins), base roll weight, how much deeper floors change that weight
+  // (weight = base * max(0.05, 1 + depthBoost * f), f = 0 at a shallow floor .. 1 at `depthFull` metres deep) and `minF`: the depth factor
+  // below which the kind never turns up at all
   kinds: [
-    { id: 'shell', name: 'Shell', rarity: 'common', value: 5, weight: 40, depthBoost: -0.8 },
-    { id: 'bottle', name: 'Bottle with a note', rarity: 'common', value: 8, weight: 30, depthBoost: -0.6 },
-    { id: 'coins', name: 'Old coins', rarity: 'uncommon', value: 20, weight: 15, depthBoost: 0.5 },
-    { id: 'compass', name: 'Compass', rarity: 'uncommon', value: 35, weight: 10, depthBoost: 1 },
-    { id: 'anchor', name: 'Anchor', rarity: 'rare', value: 60, weight: 5, depthBoost: 2 },
-    { id: 'chest', name: 'Treasure chest', rarity: 'rare', value: 120, weight: 3, depthBoost: 4 },
-    { id: 'idol', name: 'Golden idol', rarity: 'very rare', value: 250, weight: 1, depthBoost: 8 },
+    { id: 'shell', name: 'Shell', rarity: 'common', value: 5, weight: 40, depthBoost: -0.7, minF: 0 },
+    { id: 'bottle', name: 'Bottle with a note', rarity: 'common', value: 8, weight: 30, depthBoost: -0.5, minF: 0 },
+    { id: 'coins', name: 'Old coins', rarity: 'uncommon', value: 20, weight: 8, depthBoost: 2, minF: 0.2 },
+    { id: 'compass', name: 'Compass', rarity: 'uncommon', value: 35, weight: 5, depthBoost: 3, minF: 0.25 },
+    { id: 'anchor', name: 'Anchor', rarity: 'rare', value: 60, weight: 2, depthBoost: 6, minF: 0.45 },
+    { id: 'chest', name: 'Treasure chest', rarity: 'rare', value: 120, weight: 1.2, depthBoost: 8, minF: 0.5 },
+    { id: 'idol', name: 'Golden idol', rarity: 'epic', value: 250, weight: 0.4, depthBoost: 10, minF: 0.7 },
   ],
-  depthFull: 4, // metres of water (the wall's `floor`) at which the odds are at their best
-  countWeights: [0.30, 0.35, 0.25, 0.10], // chance of 0, 1, 2, 3 finds on a shallow floor...
-  countDeep: [0.10, 0.25, 0.30, 0.35], // ...and on a floor `depthFull` deep (blended in between)
+  // The seabed here runs 0.5 m deep at the island's edge, 3 m deep 700 m out and 10 m at 1500 m (src/world/seabed.js); walls reach the first
+  // few hundred metres, so a floor 3 m deep or more counts as "deep". f = (depth - depthMin) / (depthFull - depthMin).
+  depthMin: 0.6, // metres of water (the wall's `floor`) and shallower: f = 0
+  depthFull: 3, // metres and deeper: f = 1
+  // chance of 0, 1, 2, 3 finds at f = 0 (shallow), 0.5 (middle) and 1 (deep), blended between those three
+  countAt: [[0.62, 0.32, 0.06, 0], [0.25, 0.40, 0.35, 0], [0, 0.30, 0.40, 0.30]],
   keyStep: 1 / 300, // the wall's position is rounded to this (radians, about 3.3 m) so putting it back at the same spot doesn't re-roll
   spacing: 0.8, // finds are at least this far apart (metres)
   edgeMargin: 0.35, // and this far from the bags
   pickupRange: 2, // metres from your feet to the find
   pickupDot: 0.3, // and it must be within about 72 degrees of where you face (finds closer than 0.8 m always count)
+  // the treasure net (shop): how many finds the bag holds. Level 0 is what you start with; step n costs its `price` (coins)
+  bagStart: 1,
+  net: [{ name: 'Small net', capacity: 3, price: 30 }, { name: 'Fishing net', capacity: 6, price: 80 }, { name: 'Big net', capacity: 10, price: 160 }],
   shelfRange: 3.2, // E near the shelf puts your new finds on display
 };

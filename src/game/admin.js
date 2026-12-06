@@ -22,7 +22,7 @@ export function cellsAround(dir, radiusMetres) {
 /** In key order: key 1 is the first. More layers can be added at the end. */
 export const ADMIN_LAYERS = [
   { id: 'grid', name: 'Grid' },
-  { id: 'treasure', name: 'Treasure' },
+  { id: 'treasure', name: 'Treasure glow' },
 ];
 export const newAdminLayers = () => ({ grid: true, treasure: false });
 /** A number key (slot 0..8, i.e. keys 1..9) toggled in admin mode. Returns the layer id it switched, or null when no layer has that key. */
@@ -32,7 +32,7 @@ export function toggleAdminLayer(layers, slot) {
   layers[l.id] = !layers[l.id];
   return l.id;
 }
-/** "1 Grid ✓ · 2 Treasure ✗" */
+/** "1 Grid ✓ · 2 Treasure glow ✗" */
 export function adminLayerLine(layers) {
   return ADMIN_LAYERS.map((l, i) => `${i + 1} ${l.name} ${layers[l.id] ? '\u2713' : '\u2717'}`).join(' \u00b7 ');
 }

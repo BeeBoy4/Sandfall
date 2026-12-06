@@ -19,7 +19,7 @@ import { newInventory, selectSlot, cycleSlot, held, actionBlock, holdsSand } fro
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint, newAdminLayers, routeNumberKey } from './game/admin.js';
-import { newTreasure, rollForWall, findInReach, pickUp, putOnShelf, shelfNew, kindOf, placeFinds, seeded, treasureKey } from './game/treasure.js';
+import { newTreasure, rollForWall, findInReach, pickUp, bagFull, putOnShelf, shelfNew, kindOf, placeFinds, seeded, treasureKey } from './game/treasure.js';
 import { sellFind, sellEverything } from './game/shop.js';
 import { createTreasureView } from './render/treasure.js';
 import { createShelf } from './render/shelf.js';
@@ -77,11 +77,11 @@ let faintCharged = false, faintLoss = 0, faintTimer = 0, wallTimer = 0, ghostChe
 const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
 let adminOn = false;
-const adminLayers = newAdminLayers(); // admin mode: number keys 1.. toggle these (1 grid, 2 treasure beacons)
+const adminLayers = newAdminLayers(); // admin mode: number keys 1.. toggle these (1 grid, 2 treasure glow)
 const treasure = newTreasure(); // finds lying on the drained seabed, your treasure bag, the shelf (design §7.19)
 const treasureView = createTreasureView(scene, heightfield);
 const shelf = createShelf(scene, heightfield);
-function applyAdminLayers() { adminOverlay.setVisible(adminOn && adminLayers.grid); treasureView.setBeacons(adminOn && adminLayers.treasure); }
+function applyAdminLayers() { adminOverlay.setVisible(adminOn && adminLayers.grid); treasureView.setGlows(adminOn && adminLayers.treasure); }
 // Ring showing where thrown sand will land.
 const marker = new THREE.Mesh(new THREE.RingGeometry(THROW_RADIUS * 0.75, THROW_RADIUS, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
 marker.renderOrder = 2;
@@ -102,7 +102,7 @@ function applyStats() {
   inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall;
   if (furnaceReady) syncFurnace();
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
-  legs.setLook(stats.bootsLook);
+  legs.setLook(stats.bootsLook); legs.setNet(stats.netLevel);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.wall && inv.slot === 3) { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.pump && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
@@ -441,10 +441,10 @@ function frame(now) {
     if (inp.interact && !swimming) {
       if (nearBench) openBench();
       else if (nearShop) openShop();
-      else if (findNow) {
-        // into the treasure bag
-        const kind = pickUp(treasure, findNow.id);
-        if (kind) { treasureView.sync(treasure.finds); hud.toast(`+ ${kindOf(kind).name}`); hands.throwFlick(); save(); }
+      else if (findNow && !bagFull(treasure, stats.bagMax)) {
+        // into the treasure bag (a full bag leaves it lying there)
+        const kind = pickUp(treasure, findNow.id, stats.bagMax);
+        if (kind) { treasureView.sync(treasure.finds); hud.toast(`+ ${kindOf(kind).name} (${treasure.bag.length}/${stats.bagMax})`); hands.throwFlick(); save(); }
       } else if (shelfWants) {
         // one of each new kind goes on display; extra copies stay in the bag
         const added = putOnShelf(treasure);
@@ -532,8 +532,9 @@ function frame(now) {
     let hintText = '';
     if (nearHopper && pailHeld && !pailPourBlock(evap, pail)) hintText = 'F — pour seawater in';
     else if (nearHopper && pumpHeld && !pumpPourBlock(evap, pump)) hintText = 'F — empty the sack';
-    else if (findNow) hintText = `E — pick up ${kindOf(findNow.kind).name}`;
+    else if (findNow && !bagFull(treasure, stats.bagMax)) hintText = `E — pick up ${kindOf(findNow.kind).name}`;
     else if (shelfWants) hintText = 'E — put finds on the shelf';
+    else if (findNow) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';

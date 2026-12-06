@@ -19,6 +19,10 @@ const WADER = mat('#2f5d3a');
 const WADER_DARK = mat('#1f4228');
 const SHIRT = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true }); // shirt + hem + belt via vertex colours
 
+const NET = mat('#d8c28a');
+const NET_DARK = mat('#8f7a48');
+const NET_SCALE = [0, 0.8, 1, 1.3]; // the rolled treasure net on the belt, by net level
+
 export const LOOKS = ['bare', 'sandals', 'rubber', 'waders'];
 
 const HIP_Y = 0.86, THIGH = 0.42, SHIN = 0.42;
@@ -144,12 +148,23 @@ function buildTorso() {
   return g;
 }
 
+/** The treasure net, rolled up and hung from the belt at the left hip: a fat tan roll with dark rope turns and a loose cord. Origin = its middle. */
+function buildNet() {
+  const g = new THREE.Group();
+  const roll = cyl(0.062, 0.062, 0.22, NET, 8); roll.rotation.x = Math.PI / 2; g.add(roll); // lies front to back along the hip
+  for (const z of [-0.07, 0, 0.07]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.009, 4, 10), NET_DARK); t.position.z = z; g.add(t); }
+  const cord = cyl(0.008, 0.008, 0.12, NET_DARK, 4); cord.position.set(0, 0.09, 0); g.add(cord); // up to the belt
+  const tail = cyl(0.01, 0.006, 0.14, NET_DARK, 4); tail.position.set(-0.02, -0.12, -0.08); tail.rotation.z = -0.15; g.add(tail); // loose end
+  return g;
+}
+
 export function createLegs(scene) {
   const root = new THREE.Group(); root.matrixAutoUpdate = false; root.visible = false;
   const body = new THREE.Group(); body.position.z = BODY_Z; root.add(body); // the lean pivot is each hip
   const legs = [buildLeg(-1), buildLeg(1)];
   for (const l of legs) body.add(l.hip);
   const torso = buildTorso(); torso.position.set(0, HIP_Y + 0.04, 0.07); torso.rotation.x = TORSO_LEAN; body.add(torso);
+  const net = buildNet(); net.position.set(-0.3, HIP_Y - 0.02, 0.02); net.visible = false; body.add(net);
   scene.add(root);
 
   let look = 'bare', phase = 0, amp = 0;
@@ -163,6 +178,7 @@ export function createLegs(scene) {
   return {
     root,
     setLook(l) { if (LOOKS.includes(l) && l !== look) { look = l; applyLook(); } },
+    setNet(level) { const s = NET_SCALE[Math.max(0, Math.min(NET_SCALE.length - 1, level | 0))]; net.visible = s > 0; net.scale.setScalar(s || 1); },
     get look() { return look; },
     /** Per playing frame. `swimming` also covers fainting: hidden there. */
     update(dt, { player, moving, sprint, swimming }) {

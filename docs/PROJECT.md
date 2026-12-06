@@ -62,10 +62,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
 - **Treasure and the trophy shelf (§7.19):**
-  - The first time a placed wall is pumped completely dry it gives up 0 to 3 finds lying on the seabed floor (stable for that spot, deeper floors are better): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol. They bob and glint.
-  - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass"). The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
+  - The first time a placed wall is pumped completely dry it gives up 0 to 3 finds lying on the seabed floor (stable for that spot; shallow floors usually give nothing and only shells or bottles, deep floors 1 to 3 finds with a chance of rare ones and the idol): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol. They bob and glint.
+  - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass (1/3)"). You carry 1 find at first ("Bag full (1/1)"); the shop's Net column sells Small net (30 coins, carry 3), Fishing net (80, 6) and Big net (160, 10), and a rolled net hangs on your belt. The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
   - A wooden trophy shelf in the work yard has a spot for each of the seven kinds (a dark silhouette while empty). E at it puts one of each new kind on display; extra copies stay in the bag to sell.
-- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure beacons.
+- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure glow (a coloured halo on every find, by rarity, through the ground).
 
 - **Title menu and loading screen:**
   - The title menu has a painted island picture behind it (not the live game).
@@ -109,6 +109,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20, 8) → Bucket (24, 12) | 3, 6, 12, 25 sand; then 40, 90, 180 coins |
 | Boots | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
+| Net | bare hands (carry 1 find) → Small net (3) → Fishing net (6) → Big net (10) | 30, 80, 160 coins (shop) |
 | Pump | scoop pail (free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall); foot, motor, double and giant pumps come later | 50 coins (shop) |
 | Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
 | Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
@@ -123,7 +124,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf |
 | F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
-| F3 | admin view (then 1 = grid, 2 = treasure beacons) |
+| F3 | admin view (then 1 = grid, 2 = treasure glow) |
 | Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
 
 ## 6. How we work
@@ -182,7 +183,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
 | `render/pumpStation.js` | The placed hand pump: cast-iron pump, lever, spout, canvas water sack, hose into the water, gush, ghost |
 | `render/treasureModels.js` | The seven small low-poly treasure models (one merged mesh each) and their silhouettes |
-| `render/treasure.js` | Finds lying on the seabed: bobbing models, the blinking glint, the admin beacons and labels |
+| `render/treasure.js` | Finds lying on the seabed: bobbing models, the blinking glint, the admin rarity glows |
 | `render/shelf.js` | The trophy shelf: seven spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, pail, carried pump sack, left hand, sack, all hand animations |

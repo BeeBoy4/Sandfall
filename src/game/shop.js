@@ -2,8 +2,9 @@
 //   Sand tools continue the workbench ladder (Shovel → Sand sack → Bucket, in order, after the Toy shovel);
 //   the hand pump is step 1 of the pump ladder and needs the sandbag wall; the furnace has three ladders (size, speed, money) of 5 steps,
 //   each step bought in order on its own ladder and paid in coins AND sand (the workbench's bank, `up.bank`).
-// What you own is kept in `up.shop` ({ tool: 0..3, pump: 0|1, furnace: { size, speed, money } }, see upgrades.js); money is `wallet.money`.
-import { SHOP_PRICES, FURNACE, FURNACE_MAX } from '../config.js';
+//   the treasure net has 3 steps (Small net, Fishing net, Big net: how many finds the bag holds, TREASURE.net), each needing the one before.
+// What you own is kept in `up.shop` ({ tool: 0..3, pump: 0|1, net: 0..3, furnace: { size, speed, money } }, see upgrades.js); money is `wallet.money`.
+import { SHOP_PRICES, FURNACE, FURNACE_MAX, TREASURE } from '../config.js';
 import { SHOP_TOOLS, BRANCHES } from './upgrades.js';
 import { sellOne, sellAll, bagCounts, bagValue } from './treasure.js';
 
@@ -16,6 +17,7 @@ export const SHOP_ITEMS = [
   { id: 'bucket', group: 'tool', step: 3, name: 'Bucket', price: SHOP_PRICES.bucket, icon: 'bucket', info: SHOP_TOOLS[2] },
   { id: 'pump', group: 'pump', step: 1, name: 'Hand pump', price: SHOP_PRICES.pump, icon: 'pump', info: null },
 ];
+TREASURE.net.forEach((n, i) => SHOP_ITEMS.push({ id: 'net' + (i + 1), group: 'net', step: i + 1, name: n.name, price: n.price, icon: 'net', stat: `carry ${n.capacity} finds` }));
 // the furnace: ids size1..size5, speed1..speed5, money1..money5 (group 'furnace', `ladder` says which)
 const LADDER_NAME = { size: 'Pot size', speed: 'Fire speed', money: 'Coin rate' };
 const LADDER_STAT = { size: (v) => `tank ${v}`, speed: (v) => `${v} ${v === 1 ? 'sip' : 'sips'} / s`, money: (v) => `${v} ${v === 1 ? 'coin' : 'coins'} a sip` };
@@ -39,7 +41,7 @@ export function owns(up, item) { return ownedSteps(up, item) >= item.step; }
 /** Can this be bought yet? true when the step before it is owned. */
 export function unlocked(up, item) {
   if (item.group === 'tool') return item.step === 1 ? up.levels.tool >= LAST_BENCH_TOOL : (up.shop?.tool || 0) >= item.step - 1;
-  if (item.group === 'furnace') return ownedSteps(up, item) >= item.step - 1; // each step needs the one before on its own ladder
+  if (item.group === 'furnace' || item.group === 'net') return ownedSteps(up, item) >= item.step - 1; // each step needs the one before on its own ladder
   return up.levels.wall >= 1; // the pump needs the sandbag wall
 }
 

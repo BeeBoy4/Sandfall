@@ -34,11 +34,17 @@ export function seeded(str) {
   };
 }
 
-/** 0 (shallow floor) .. 1 (`depthFull` metres deep or more). `floor` is the wall's lowest sea-floor height (negative). */
-export const depthFactor = (floor) => Math.max(0, Math.min(1, (-floor - 0.3) / TREASURE.depthFull));
+/** 0 (`depthMin` metres deep or less) .. 1 (`depthFull` metres deep or more). `floor` is the wall's lowest sea-floor height (negative). */
+export const depthFactor = (floor) => Math.max(0, Math.min(1, (-floor - TREASURE.depthMin) / (TREASURE.depthFull - TREASURE.depthMin)));
 
-/** The roll weights of the seven kinds at a depth factor f. */
-export const kindWeights = (f) => KINDS.map((k) => k.weight * Math.max(0.05, 1 + k.depthBoost * f));
+/** The roll weights of the seven kinds at a depth factor f (a kind is 0 below its `minF`). */
+export const kindWeights = (f) => KINDS.map((k) => (f < k.minF ? 0 : k.weight * Math.max(0.05, 1 + k.depthBoost * f)));
+
+/** The chance of 0, 1, 2, 3 finds at a depth factor f: TREASURE.countAt (shallow, middle, deep), blended between neighbours. */
+export function countWeights(f) {
+  const rows = TREASURE.countAt, x = Math.max(0, Math.min(1, f)) * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(x)), t = x - i;
+  return rows[i].map((a, k) => a + (rows[i + 1][k] - a) * t);
+}
 
 function pick(weights, r) {
   let sum = 0; for (const x of weights) sum += x;
@@ -50,8 +56,7 @@ function pick(weights, r) {
 /** How many finds (0..3) and which kinds, for a wall with this floor, from the random function `rnd`. */
 export function rollKinds(floor, rnd) {
   const f = depthFactor(floor);
-  const cw = TREASURE.countWeights.map((a, i) => a + (TREASURE.countDeep[i] - a) * f);
-  const n = pick(cw, rnd()), kinds = [], kw = kindWeights(f);
+  const n = pick(countWeights(f), rnd()), kinds = [], kw = kindWeights(f);
   for (let i = 0; i < n; i++) kinds.push(KINDS[pick(kw, rnd())].id);
   return kinds;
 }
@@ -116,10 +121,14 @@ export function findInReach(t, hf, pos, forward) {
   return best;
 }
 
-/** Put a find in the bag. Returns its kind, or null when it isn't lying in the world. */
-export function pickUp(t, id) {
+/** How many finds the bag holds with this net level (0 = no net: TREASURE.bagStart). */
+export const bagCapacity = (netLevel = 0) => (netLevel > 0 ? TREASURE.net[Math.min(netLevel, TREASURE.net.length) - 1].capacity : TREASURE.bagStart);
+export const bagFull = (t, max) => t.bag.length >= max;
+
+/** Put a find in the bag (at most `max` finds). Returns its kind, or null when it isn't lying in the world or the bag is full. */
+export function pickUp(t, id, max = Infinity) {
   const i = t.finds.findIndex((f) => f.id === id);
-  if (i < 0) return null;
+  if (i < 0 || t.bag.length >= max) return null;
   const [f] = t.finds.splice(i, 1);
   t.bag.push(f.kind);
   return f.kind;
