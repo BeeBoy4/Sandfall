@@ -8,11 +8,12 @@ import { wallToSave, wallFromSave } from './wall.js';
 import { evapToSave, evapFromSave } from './evaporator.js';
 import { pumpToSave, pumpFromSave } from './pump.js';
 import { pailToSave, pailFromSave } from './pail.js';
+import { treasureToSave, treasureFromSave, treasureKey } from './treasure.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail }) {
+export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -31,11 +32,12 @@ export function serialize({ heightfield, player, sand, surv, upgrades, evap, wal
     evap: evap ? evapToSave(evap) : null,
     pump: pump ? pumpToSave(pump) : null,
     pail: pail ? pailToSave(pail) : null,
+    treasure: treasure ? treasureToSave(treasure) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels }, shop: { ...upgrades.shop } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail, treasure} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -80,6 +82,8 @@ export function deserialize(str, heightfield) {
   const pumpL = pumpFromSave(d.pump);
   if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
   const up = sanitizeUpgrades(d.upgrades); // older saves have none: start without upgrades
+  const treasure = treasureFromSave(d.treasure); // older saves: none; a wall they already have counts as rolled, so loading never makes treasure appear
+  if (!d.treasure && wall) treasure.rolled.push(treasureKey(wall));
   const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
@@ -91,6 +95,7 @@ export function deserialize(str, heightfield) {
     evap: ev.evap, evapAt: ev.at, // evapAt: when it was saved, to boil for the time you were away
     pump: pumpL, // older saves: { tank } becomes the sack's contents, not placed; none: empty
     pail: pailFromSave(d.pail), // older saves: empty pail
+    treasure,
     wall, // also already set on the heightfield; null when none was saved
   };
 }

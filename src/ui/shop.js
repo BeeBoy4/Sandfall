@@ -1,7 +1,9 @@
 // The shop screen (design §7.18), styled like the workbench skill tree: wooden board, one column per ladder, cards with
 // drawn icons, a coin price and a Buy button. A card is greyed with a padlock when the step before it (or the wall) is missing,
 // shows "Owned" once bought. No instructions: the cards say it all.
-import { SHOP_ITEMS, itemState, furnaceText } from '../game/shop.js';
+import { SHOP_ITEMS, itemState, furnaceText, bagCounts, bagValue } from '../game/shop.js';
+import { kindOf } from '../game/treasure.js';
+import { TREASURE_ICONS } from './treasureIcons.js';
 import { BRANCHES } from '../game/upgrades.js';
 import { TOOL_ICONS, CARRY_ICONS, PUMP_ICON } from './hotbar.js';
 import { PUMP_RATE, PUMP_TANK } from '../config.js';
@@ -20,7 +22,7 @@ const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-
 const stat = (item) => (item.group === 'furnace' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · sack ${PUMP_TANK}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
-export function createShopScreen({ onBuy, onClose }) {
+export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   const el = document.createElement('div');
   el.id = 'shopscreen';
   el.innerHTML = `<style>
@@ -67,6 +69,22 @@ export function createShopScreen({ onBuy, onClose }) {
     #shopscreen .ladders h4 { margin: 0 0 6px; font-size: 14px; text-align: center; opacity: .9; }
     #shopscreen .sandp { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; }
     #shopscreen .sand { width: 14px; height: 14px; }
+    #shopscreen .treasure .head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; margin-bottom: 8px; }
+    #shopscreen .treasure h3 { margin: 0; }
+    #shopscreen .trows { display: grid; grid-template-columns: repeat(2, minmax(210px, 1fr)); gap: 6px; width: 100%; }
+    #shopscreen .trow { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; column-gap: 8px; background: rgba(255,255,255,.08); border-radius: 9px; padding: 5px 8px; font-size: 13px; }
+    #shopscreen .trow svg.ic { width: 36px; height: 36px; grid-row: 1 / span 2; }
+    #shopscreen .trow b { font-size: 14px; grid-column: 2; }
+    #shopscreen .trow .st { grid-column: 2; }
+    #shopscreen button.sell { grid-column: 3; }
+    #shopscreen .trow .st { font-size: 12px; opacity: .85; display: flex; align-items: center; gap: 4px; }
+    #shopscreen .trow .st .coin { width: 13px; height: 13px; }
+    #shopscreen .trow.very { box-shadow: inset 0 0 0 2px #ff8fe0; } #shopscreen .trow.rare { box-shadow: inset 0 0 0 2px #ffd24a; } #shopscreen .trow.uncommon { box-shadow: inset 0 0 0 2px #7dff9a; }
+    #shopscreen button.sell { grid-row: 1 / span 2; font-family: inherit; font-weight: 700; font-size: 13px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+    #shopscreen button.sell:hover { background: #ffd052; }
+    #shopscreen button.sellall { font-family: inherit; font-weight: 700; font-size: 14px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+    #shopscreen button.sellall .coin { width: 15px; height: 15px; }
+    @media (max-width: 760px) { #shopscreen .trows { grid-template-columns: 1fr; } }
     @media (max-width: 760px) { #shopscreen .ladders { grid-template-columns: 1fr; } }
     @media (max-width: 520px) { #shopscreen .cols { grid-template-columns: 1fr; } }
   </style>
@@ -79,7 +97,7 @@ export function createShopScreen({ onBuy, onClose }) {
   document.body.append(el);
   const cols = el.querySelector('.cols'), purse = el.querySelector('.purse .n'), sandN = el.querySelector('.purse .sn');
   el.querySelector('.close').onclick = () => onClose();
-  let up = null, wallet = null, bought = null;
+  let up = null, wallet = null, bought = null, treasure = null;
 
   const card = (item) => {
     const st = itemState(up, wallet.money, item), body = `${`<svg class="ic" viewBox="0 0 32 32">${ICONS[item.icon].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`}<b>${item.name}</b><span class="st">${stat(item)}</span>`;
@@ -95,12 +113,22 @@ export function createShopScreen({ onBuy, onClose }) {
     cols.innerHTML = `<div class="col"><h3>Sand tools</h3><div class="nodes">${base(last.name, 'toy', ICONS.toyShovel, 'from the workbench')}${SHOP_ITEMS.filter((i) => i.group === 'tool').map(card).join('')}</div></div>
       <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>
       <div class="col wide"><h3>Furnace</h3><div class="ladders">${['size', 'speed', 'money'].map((l) => `<div><h4>${{ size: 'Pot size', speed: 'Fire speed', money: 'Coins per sip' }[l]}</h4><div class="nodes">${base('Start', l, ICONS[l], furnaceText(l, 0))}${SHOP_ITEMS.filter((i) => i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>`;
+    // the treasure you carry: one row per kind (with how many), a Sell button each and Sell all
+    const counts = treasure ? bagCounts(treasure) : [];
+    if (counts.length) {
+      const rows = counts.map(({ kind, count }) => { const k = kindOf(kind); return `<div class="trow ${k.rarity.split(' ')[0]}"><svg class="ic" viewBox="0 0 32 32">${TREASURE_ICONS[kind].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><b>${k.name}${count > 1 ? ` \u00d7${count}` : ''}</b><span class="st">${COIN}${k.value}${count > 1 ? ' each' : ''}</span><button class="sell" data-kind="${kind}">Sell</button></div>`; }).join('');
+      cols.insertAdjacentHTML('afterbegin', `<div class="col wide treasure"><div class="head"><h3>Treasure</h3><button class="sellall">Sell all ${COIN}${bagValue(treasure)}</button></div><div class="trows">${rows}</div></div>`);
+      cols.querySelectorAll('button.sell').forEach((b) => { b.onclick = () => onSell(b.dataset.kind); });
+      cols.querySelector('button.sellall').onclick = () => onSellAll();
+    }
     cols.querySelectorAll('button.card').forEach((b) => { b.onclick = () => onBuy(b.dataset.id); });
     bought = null;
   }
   return {
     get open() { return el.style.display !== 'none' && el.style.display !== ''; },
-    show(upgrades, w) { up = upgrades; wallet = w; el.style.display = 'grid'; render(); },
+    show(upgrades, w, t = null) { up = upgrades; wallet = w; treasure = t; el.style.display = 'grid'; render(); },
+    /** Redraw (after selling). */
+    refresh() { render(); },
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw (the new card pops), or shake the purse when you can't pay. */
     result(r, id) {

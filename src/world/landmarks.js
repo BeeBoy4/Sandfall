@@ -20,6 +20,9 @@ export const SHOP_SPOT = [21.15, 0.5547];
 export const SHOP_DIR = dirFromPole(...SHOP_SPOT);
 export const EVAPORATOR_SPOT = [24.95, 0.3181];
 export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
+/** The trophy shelf (§7.19): left of the workbench, 6 m from it, its front facing the hourglass. */
+export const SHELF_SPOT = [18.61, -0.1077];
+export const SHELF_DIR = dirFromPole(...SHELF_SPOT);
 
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {

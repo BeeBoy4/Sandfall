@@ -84,3 +84,26 @@ export const FURNACE = {
 };
 export const FURNACE_MAX = 5;
 export const HOPPER_RANGE = 2.2; // metres from the hopper (the funnel beside the pot) where F pours
+// Treasure on the drained seabed, and the trophy shelf (§7.19)
+export const TREASURE = {
+  // the seven kinds: rarity label, sell value (coins), base roll weight, and how much deeper floors change that weight
+  // (weight = base * max(0.05, 1 + depthBoost * f), f = 0 at a shallow floor .. 1 at `depthFull` metres deep)
+  kinds: [
+    { id: 'shell', name: 'Shell', rarity: 'common', value: 5, weight: 40, depthBoost: -0.8 },
+    { id: 'bottle', name: 'Bottle with a note', rarity: 'common', value: 8, weight: 30, depthBoost: -0.6 },
+    { id: 'coins', name: 'Old coins', rarity: 'uncommon', value: 20, weight: 15, depthBoost: 0.5 },
+    { id: 'compass', name: 'Compass', rarity: 'uncommon', value: 35, weight: 10, depthBoost: 1 },
+    { id: 'anchor', name: 'Anchor', rarity: 'rare', value: 60, weight: 5, depthBoost: 2 },
+    { id: 'chest', name: 'Treasure chest', rarity: 'rare', value: 120, weight: 3, depthBoost: 4 },
+    { id: 'idol', name: 'Golden idol', rarity: 'very rare', value: 250, weight: 1, depthBoost: 8 },
+  ],
+  depthFull: 4, // metres of water (the wall's `floor`) at which the odds are at their best
+  countWeights: [0.30, 0.35, 0.25, 0.10], // chance of 0, 1, 2, 3 finds on a shallow floor...
+  countDeep: [0.10, 0.25, 0.30, 0.35], // ...and on a floor `depthFull` deep (blended in between)
+  keyStep: 1 / 300, // the wall's position is rounded to this (radians, about 3.3 m) so putting it back at the same spot doesn't re-roll
+  spacing: 0.8, // finds are at least this far apart (metres)
+  edgeMargin: 0.35, // and this far from the bags
+  pickupRange: 2, // metres from your feet to the find
+  pickupDot: 0.3, // and it must be within about 72 degrees of where you face (finds closer than 0.8 m always count)
+  shelfRange: 3.2, // E near the shelf puts your new finds on display
+};

@@ -61,7 +61,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
-- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers.
+- **Treasure and the trophy shelf (§7.19):**
+  - The first time a placed wall is pumped completely dry it gives up 0 to 3 finds lying on the seabed floor (stable for that spot, deeper floors are better): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol. They bob and glint.
+  - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass"). The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
+  - A wooden trophy shelf in the work yard has a spot for each of the seven kinds (a dark silhouette while empty). E at it puts one of each new kind on display; extra copies stay in the bag to sell.
+- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure beacons.
 
 - **Title menu and loading screen:**
   - The title menu has a painted island picture behind it (not the live game).
@@ -116,10 +120,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail; with the hand pump: the pump, then your free hand) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf |
 | F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
-| F3 | admin view |
+| F3 | admin view (then 1 = grid, 2 = treasure beacons) |
 | Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
 
 ## 6. How we work
@@ -127,7 +131,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (197 tests)
+  - `npx vitest run` (246 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -154,15 +158,16 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
 | `game/pail.js` | The scoop pail: scoop seawater (4 sips), pour into the evaporator, save data |
-| `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money |
+| `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
+| `game/treasure.js` | Treasure rules: the seeded roll (0-3 finds, deeper = better), pickup reach, the bag, selling value, the shelf, save data |
 | `game/pump.js` | The placed hand pump's rules: placement spot, pumping into the sack, pick-up, pouring the sack, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, `fillBand` (the ring turns to sand on pick-up), save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
-| `game/admin.js` | F3 classification of the ground (walk / wade / almost / water) |
+| `game/admin.js` | F3 classification of the ground (walk / wade / almost / water), the admin layers and number-key routing |
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
 | `world/seabed.js` | The natural sea floor: the island and the deepening rings |
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules, the wall hook (`setWall`: wall top is ground, drained inside is dry) |
-| `world/landmarks.js` | Where things are: hourglass, pond, workbench, evaporator, shop stall, palms, pillars |
+| `world/landmarks.js` | Where things are: hourglass, pond, workbench, evaporator, shop stall, trophy shelf, palms, pillars |
 | `world/collision.js` | Solid things and pushing the player around them |
 | `player/controller.js` | Walking on the sphere, jumping, wading in shallow water, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
@@ -176,6 +181,9 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
 | `render/pumpStation.js` | The placed hand pump: cast-iron pump, lever, spout, canvas water sack, hose into the water, gush, ghost |
+| `render/treasureModels.js` | The seven small low-poly treasure models (one merged mesh each) and their silhouettes |
+| `render/treasure.js` | Finds lying on the seabed: bobbing models, the blinking glint, the admin beacons and labels |
+| `render/shelf.js` | The trophy shelf: seven spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, pail, carried pump sack, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
@@ -190,10 +198,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/hotbar.js` | Hotbar slots (four), icons, sip dots (grey-green for seawater), carry counter |
 | `ui/skillTree.js` | The workbench upgrade screen (only what the bench sells; finished branches show "Fully upgraded") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
-| `ui/adminPanel.js` | The F3 numbers panel |
+| `ui/adminPanel.js` | The F3 numbers panel and the layer list |
+| `ui/treasureIcons.js` | Drawn icons of the seven finds for the shop's Treasure section |
 
-**`tests/`** (20 files, 197 tests):
-- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
+**`tests/`** (21 files, 246 tests):
+- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `treasure`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
 
 **`scripts/`:**
 - `screenshot.mjs`: a headless screenshot of the built game.

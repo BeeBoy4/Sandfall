@@ -40,3 +40,7 @@
 @keyframes thirst-pulse { 50% { filter: brightness(.55) saturate(.8); } }
 #hud .bar.low > i { background: #ff6b4a; }
 #hud .bar.crit > i { background: #e8352b; }
+
+#hud .toast { position: absolute; left: 50%; top: 38%; transform: translate(-50%, 0); font-size: 20px; font-weight: 700; color: #ffe37a; padding: 4px 12px; border-radius: 999px; background: rgba(20,60,80,.35); opacity: 0; pointer-events: none; white-space: nowrap; }
+#hud .toast.go { animation: toast-up 1.6s ease-out; }
+@keyframes toast-up { 0% { opacity: 0; transform: translate(-50%, 24px); } 15% { opacity: 1; transform: translate(-50%, 0); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -30px); } }

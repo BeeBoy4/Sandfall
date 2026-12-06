@@ -1,4 +1,6 @@
 // F3 info panel: the numbers behind the world.
+import { adminLayerLine } from '../game/admin.js';
+
 export function createAdminPanel() {
   const el = document.createElement('pre');
   el.id = 'admin';
@@ -24,8 +26,10 @@ export function createAdminPanel() {
         `health   ${f(i.health, 1)}   ${i.swimming ? 'swimming' : ''}`,
         `wall     ${i.wall ? `water left ${f(i.wall.water, 1)} / ${i.wall.cap}  (level ${f(i.wallLevel, 2)} m)` : 'none placed'}`,
         `evap     tank ${f(i.evapTank, 1)} / ${i.evapCap}   money ${i.money}`,
+        `treasure ${i.treasure ? `${i.treasure.finds.length} in the world \u00b7 bag ${i.treasure.bag.length} \u00b7 shelf ${i.treasure.shelf.length}/7` : '-'}`,
         `fps      ${i.fps}`,
         '',
+        `layers   ${i.layers ? adminLayerLine(i.layers) : ''}`,
         'green = walk   blue = wade   yellow = almost   red = water',
       ].join('\n');
     },

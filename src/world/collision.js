@@ -1,7 +1,7 @@
 // Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator and the shop stall. Obstacles with a finite `top` (kind 'ring')
 // can be jumped over; none are in use right now.
 import * as THREE from 'three';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, dirFromPole, groundDistance } from './landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, dirFromPole, groundDistance } from './landmarks.js';
 
 export const PLAYER_RADIUS = 0.35;
 const POLE = { x: 0, y: 1, z: 0 };
@@ -12,6 +12,7 @@ export const OBSTACLES = [
   { kind: 'circle', dir: WORKBENCH_DIR, radius: 0.75, top: Infinity },
   { kind: 'circle', dir: EVAPORATOR_DIR, radius: 0.95, top: Infinity },
   { kind: 'circle', dir: SHOP_DIR, radius: 1.5, top: Infinity }, // the counter and awning posts
+  { kind: 'circle', dir: SHELF_DIR, radius: 1.2, top: Infinity }, // the trophy shelf
 ];
 
 /** Is a player standing at dir (feet this high above the ground) inside an obstacle? */

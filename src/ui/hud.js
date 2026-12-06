@@ -10,6 +10,7 @@ export function createHud() {
   root.innerHTML = `
     <div class="cross"></div>
     <div class="hint"></div>
+    <div class="toast"></div>
     <div class="vig vig-swim"></div>
     <div class="vig vig-hurt"></div>
     <div class="vig vig-thirst"></div>
@@ -32,7 +33,7 @@ export function createHud() {
   const bar = $('.panel:not(.hp) .bar'), fill = $('.panel:not(.hp) .bar > i');
   const hpPanel = $('.panel.hp'), hpFill = $('.panel.hp .bar > i');
   const vigHurt = $('.vig-hurt'), vigThirst = $('.vig-thirst'), vigSwim = $('.vig-swim');
-  const hint = $('.hint');
+  const hint = $('.hint'), toastEl = $('.toast');
   const moneyEl = $('.money'), moneyN = $('.money .n'), moneyPlus = $('.money .plus');
   let moneyShown = 0, popT = 0, fainted = false;
   return {
@@ -64,6 +65,8 @@ export function createHud() {
       if (hint.textContent !== hintText) hint.textContent = hintText;
     },
     setFaint(on, cause = 'heat', coinsLost = 0) { fainted = on; if (on) vigThirst.style.opacity = '0'; if (on) { faintMsg.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faintLoss.textContent = coinsLost > 0 ? `\u2212${coinsLost} coins` : ''; } faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
+    /** A short floating line above the hint, e.g. "+ Shell" (it fades by itself). */
+    toast(text) { toastEl.textContent = text; toastEl.classList.remove('go'); void toastEl.offsetWidth; toastEl.classList.add('go'); },
     setVisible(on) { root.style.display = on ? '' : 'none'; },
   };
 }

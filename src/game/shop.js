@@ -5,6 +5,7 @@
 // What you own is kept in `up.shop` ({ tool: 0..3, pump: 0|1, furnace: { size, speed, money } }, see upgrades.js); money is `wallet.money`.
 import { SHOP_PRICES, FURNACE, FURNACE_MAX } from '../config.js';
 import { SHOP_TOOLS, BRANCHES } from './upgrades.js';
+import { sellOne, sellAll, bagCounts, bagValue } from './treasure.js';
 
 const LAST_BENCH_TOOL = BRANCHES.find((b) => b.id === 'tool').levels.length - 1;
 
@@ -61,3 +62,10 @@ export function buyItem(up, wallet, id) {
   if (item.group === 'furnace') up.shop.furnace[item.ladder] = item.step; else up.shop[item.group] = item.step;
   return { ok: true };
 }
+
+// ---- selling treasure (design §7.19): finds in the bag turn into coins at their value ----
+export { bagCounts, bagValue };
+/** Sell one find of a kind from the bag. Returns {ok:true, coins} or {ok:false}. */
+export function sellFind(treasure, wallet, kind) { const coins = sellOne(treasure, wallet, kind); return coins > 0 ? { ok: true, coins } : { ok: false }; }
+/** Sell everything in the bag. Returns {ok:true, coins} or {ok:false} when the bag is empty. */
+export function sellEverything(treasure, wallet) { const coins = sellAll(treasure, wallet); return coins > 0 ? { ok: true, coins } : { ok: false }; }

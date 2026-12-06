@@ -148,7 +148,7 @@ Shows % of the planet turned into land. Filling it unlocks rings and reveals
 new things (islands, wrecks, ruins to explore/loot).
 
 ### 7.5 The money loop: wall → pump → evaporator
-(Slice A — wall, placing, scooping with the mug, walking on the drained seabed — is built: see §7.16. Slice B — evaporator and money — is built: see §7.17.)
+(Slice A — wall, placing, scooping with the mug, walking on the drained seabed — is built: see §7.16. Slice B — evaporator and money — is built: see §7.17. Treasure and the trophy shelf (point 4) are built: see §7.19.)
 1. **Wall**: an **octagonal (8-sided)** wall placed in the water touching your
    land. It traps the water inside.
    Stages: sandbags → stone → metal → giant octagon. Better walls can be placed
@@ -461,3 +461,28 @@ culling for performance.
   tuned so the full game takes several hours.
 - Exact occlusion approach, as long as performance targets hold.
 - Art, sound, UI layout (keep it bright and calm).
+
+### 7.19 Treasure and the trophy shelf (money loop, slice D)
+Point 4 of §7.5: the drained seabed holds treasure you can sell or keep. No tutorial text: key prompts, a floating "+ name", the shop list and the shelf only.
+- **Rolling:** the first time a placed wall's `water` reaches 0 (pumped or scooped dry) `rollForWall` (`game/treasure.js`) rolls its treasure: 0 to 3 finds, seeded from the wall's position
+  (`treasureKey`: the centre direction rounded to `TREASURE.keyStep` = 1/300 rad, about 3.3 m), so the roll is stable. Each spot rolls once: the keys of spots that rolled are saved (`rolled`), so picking the wall up and putting it back
+  at the same place does not roll again (a wall a few metres away is a new spot). Old saves have no treasure; a wall they already hold counts as rolled so loading never makes treasure appear.
+- **Odds** (`TREASURE` in `config.js`): `f` = how deep the floor is (`wall.floor`, the lowest sea-floor height inside) from 0 at 0.3 m to 1 at `depthFull` = 4 m. The count of finds blends `countWeights` (shallow: 30 / 35 / 25 / 10 % for 0..3) toward
+  `countDeep` (10 / 25 / 30 / 35 %). Each find's kind is drawn by weight x `max(0.05, 1 + depthBoost x f)`, so deep floors give far more of the rare kinds (idol weight 1 with boost 8, chest 3 with 4, anchor 5 with 2; shells and bottles shrink).
+- **Kinds** (rarity, sell value in coins): shell (common, 5), glass bottle with a note (common, 8), old coins (uncommon, 20), compass (uncommon, 35), anchor (rare, 60), small treasure chest (rare, 120), golden idol (very rare, 250).
+- **Placing:** random spots on the dry floor inside the bags (inside the inscribed circle, `edgeMargin` 0.35 m from the bags), at least `spacing` 0.8 m apart. A find rests on top of the ground at its spot (`findPoint` uses the live `groundHeight`).
+  **Decision: sand never buries a find.** Thrown sand lifts it with the ground, so nothing is ever lost (a find that stayed under the sand would silently vanish when you fill the wall, which is the next step of the loop).
+- **Drawing** (`render/treasureModels.js`, `render/treasure.js`): each kind is one small flat-shaded vertex-coloured mesh (shell: pink conch; bottle: green glass with a rolled note and red ribbon; coins: a stack of gold discs with a leaning coin;
+  compass: open brass case with a red and white needle; anchor: dark iron with ring, stock and flukes; chest: wooden with gold bands and lock; idol: gold figure on a stone base with a crown and teal necklace). On the seabed a find turns slowly, bobs 1 cm and has a soft
+  star glint (one additive sprite that swells and fades about a third of the time, bigger from far away so it can be spotted). No per-item lights; finds more than 90 m away are not drawn.
+- **Picking up:** E with a find within `pickupRange` 2 m of your feet and within about 72 degrees of where you face (`pickupDot` 0.3; under 0.8 m always counts), nearest first. Hint `E — pick up <name>`; a short floating `+ <name>` shows (`hud.toast`).
+  It goes into the **bag** (`treasure.bag`, one entry per item). Swimming: no pick-up. A find ranks above the shop, shelf and wall hints.
+- **Selling:** the shop screen (E at the stall) gets a **Treasure** section on top (only while the bag is not empty): one row per kind with an icon, `x count`, the value and a Sell button (sells one), plus **Sell all** with the total. Coins go to the wallet
+  (`sellFind`, `sellEverything` in `game/shop.js`).
+- **Trophy shelf:** `SHELF_SPOT` = 18.61 m from the pole at compass -0.1077 (work yard, 6.5 m left of the workbench, clear of everything; front toward the hourglass). Solid (circle obstacle, radius 1.2 m). `render/shelf.js`: a wooden two-shelf unit
+  2.5 m wide, 1.5 m tall with a pale backboard; the idol, anchor and chest stand on the lower shelf, shell, bottle, coins and compass on the upper one, one spot per kind with a small brass plate. An empty spot shows the kind as a dark see-through silhouette,
+  a displayed one its model. E within `shelfRange` 3.2 m puts **one of each kind you hold and have not displayed** on the shelf (`putOnShelf`); extra copies stay in the bag to sell; the shelf's items are never sold. Hint `E — put finds on the shelf`, only when there is something new.
+- **Saving:** `treasure: { finds: [{id, kind, dir}], bag: [kinds], shelf: [kinds], rolled: [keys] }`; unknown kinds and bad entries are dropped on load.
+- **Admin (F3), number keys:** while admin mode is on the number keys toggle layers and never switch the hotbar (`routeNumberKey` in `game/admin.js`): **1** the square grid overlay (on by default), **2** treasure markers: a tall bright beam, a diamond and a label
+  with the kind's name above every find in the world, drawn with the depth test off so they show through terrain (labels are staggered by kind). Keys with no layer do nothing. The panel lists the layers ("1 Grid ✓ · 2 Treasure ✗") and the counts of finds, bag and shelf.
+  Outside admin mode only keys 1 to 5 reach the hotbar.
