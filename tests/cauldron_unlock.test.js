@@ -1,9 +1,9 @@
-// The cauldron appears only with the motor pump (§7.21), and slot 5 becomes the fuel can once a motor pump stands (§7.20).
+// The cauldron appears only with the motor pump (§7.21), and the fuel can has its own slot 6 once you own the motor pump (§7.20).
 import { test, expect } from 'vitest';
 import { PUMP_FUEL, FUEL } from '../src/config.js';
 import { newUpgrades, statsFor } from '../src/game/upgrades.js';
 import { buyItem, itemState, shopItem } from '../src/game/shop.js';
-import { newInventory, held, slot5, selectSlot, actionBlock } from '../src/game/inventory.js';
+import { newInventory, held, slot5, selectSlot, cycleSlot, unlocked, actionBlock } from '../src/game/inventory.js';
 import { newCauldron, takeFuel, takeBlock, cauldronStats } from '../src/game/cauldron.js';
 import { newPump, setPumpStep, addFuel, fuelBlock, isMotor, pickUpPump } from '../src/game/pump.js';
 import { blocked, setObstacleEnabled } from '../src/world/collision.js';
@@ -29,19 +29,34 @@ test('the cauldron circle is solid only while it is switched on', () => {
 });
 
 const inv5 = (step, placed) => { const inv = newInventory(); inv.wall = 'sandbag'; inv.pump = true; inv.wallPlaced = true; inv.pumpPlaced = placed; inv.motor = step >= 3; inv.slot = 4; return inv; };
-test('slot 5: carried pump, free hand for placed hand/foot pumps, fuel can for a placed motor', () => {
+const sd = { carried: 0 };
+test('slot 5: carried pump, then your free hand once placed (motor too); the fuel can is slot 6', () => {
   expect(slot5(inv5(1, false))).toBe('pump'); expect(slot5(inv5(3, false))).toBe('pump');
   expect(held(inv5(1, true))).toBe('hand'); expect(held(inv5(2, true))).toBe('hand');
-  expect(held(inv5(3, true))).toBe('can');
-  const inv = inv5(3, true);
-  expect(actionBlock(inv, 'pickUpWall')).toBeNull(); expect(actionBlock(inv, 'throw')).toBe('needHands');
-  expect(selectSlot(newInventory(), 4, { carried: 0 }).ok).toBe(false);
+  expect(held(inv5(3, true))).toBe('hand'); // a placed motor needs no hand: the hand is free
+  expect(actionBlock(inv5(3, true), 'pickUpWall')).toBeNull(); expect(actionBlock(inv5(3, true), 'throw')).toBe('needHands');
 });
-test('picking the motor up gives slot 5 back to the pump; the can fuel stays in the inventory', () => {
-  const inv = inv5(3, true), c = newCauldron(), p = newPump(3); p.placed = { x: 0, y: 0, n: 0 }; c.can = 6;
+test('slot 6 (the fuel can): locked before the motor, available with it carried or placed', () => {
+  expect(unlocked(inv5(2, true), 5)).toBe(false); expect(selectSlot(inv5(2, true), 5, sd)).toEqual({ ok: false, reason: 'locked' });
+  expect(selectSlot(newInventory(), 5, sd).ok).toBe(false);
+  for (const placed of [false, true]) {
+    const inv = inv5(3, placed);
+    expect(selectSlot(inv, 5, sd)).toEqual({ ok: true }); expect(inv.slot).toBe(5); expect(held(inv)).toBe('can');
+    expect(actionBlock(inv, 'pickUpWall')).toBeNull(); expect(actionBlock(inv, 'throw')).toBe('needHands');
+  }
+});
+test('the wheel reaches slot 6 only with the motor and wraps over six slots; sand on the tool keeps the can away', () => {
+  const inv = inv5(2, false); inv.slot = 4; cycleSlot(inv, 1, sd); expect(inv.slot).toBe(0);
+  const m = inv5(3, false); m.slot = 4; cycleSlot(m, 1, sd); expect(m.slot).toBe(5); cycleSlot(m, 1, sd); expect(m.slot).toBe(0);
+  cycleSlot(m, -1, sd); expect(m.slot).toBe(5);
+  const t = inv5(3, false); t.tool = 'shovel'; t.slot = 2;
+  expect(selectSlot(t, 5, { carried: 3 }, 10)).toEqual({ ok: false, reason: 'handFull' }); expect(t.slot).toBe(2);
+});
+test('picking the motor up keeps the can in slot 6 and gives slot 5 back to the pump; the can fuel stays', () => {
+  const inv = inv5(3, true), c = newCauldron(), p = newPump(3); p.placed = { x: 0, y: 0, n: 0 }; c.can = 6; inv.slot = 5;
   expect(held(inv)).toBe('can');
   pickUpPump(p); inv.pumpPlaced = !!p.placed;
-  expect(held(inv)).toBe('pump'); expect(c.can).toBe(6);
+  expect(held(inv)).toBe('can'); expect(slot5(inv)).toBe('pump'); expect(c.can).toBe(6);
 });
 test('filling the can at the cauldron and pouring into the motor respect the can max and the tank of 10', () => {
   const cs = cauldronStats({ can: 0 }), c = newCauldron(), p = newPump(3); p.placed = { x: 0, y: 0, n: 0 };

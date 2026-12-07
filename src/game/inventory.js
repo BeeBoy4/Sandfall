@@ -7,20 +7,24 @@ export const SLOTS = [
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
   { id: 'wall', key: '4' }, // locked until you buy the wall upgrade: always the sandbag wall (place it, pick it up with E)
   { id: 'pump', key: '5' }, // unlocked with the wall: the bailing scoop until you own the hand pump; then the pump while you carry it, your free hand (works the handle) once it stands on the wall
+  { id: 'can', key: '6' }, // locked until you own the motor pump (pump step 3, same as the cauldron): the fuel can, whether the pump is carried or placed
 ];
 
 /** wallPlaced: the wall stands in the water; pump: you own the hand pump; pumpPlaced: it stands on the wall (not in your hand). */
 export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false, motor: false }; }
+// motor: you own the motor pump (pump step >= 3, stats.cauldronOn); it unlocks slot 6, the fuel can.
 /** Slot 4: always the sandbag wall. */
 export function slot4() { return 'wall'; }
 /** Slot 5: the bailing scoop ('pail') from the moment you own the wall, until you own the hand pump; then 'pump' while you carry it and,
- *  once it stands on the wall, 'hand' (your free hand, which works a hand or foot pump) or, for a motor pump (`inv.motor`), 'can' (the fuel can). */
-export function slot5(inv) { return inv.pump ? (inv.pumpPlaced ? (inv.motor ? 'can' : 'hand') : 'pump') : 'pail'; }
+ *  once it stands on the wall, 'hand' (your free hand: it works a hand or foot pump; a placed motor needs none, so it is free too). */
+export function slot5(inv) { return inv.pump ? (inv.pumpPlaced ? 'hand' : 'pump') : 'pail'; }
+/** Slot 6: always the fuel can. */
+export function slot6() { return 'can'; }
 export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id === 'pump' ? slot5(inv) : id; }
 /** Is slot i usable yet? */
 export function unlocked(inv, i) {
   const id = SLOTS[i].id;
-  return id === 'tool' ? !!inv.tool : id === 'wall' ? !!inv.wall : id === 'pump' ? !!inv.pump || !!inv.wall : true;
+  return id === 'tool' ? !!inv.tool : id === 'wall' ? !!inv.wall : id === 'pump' ? !!inv.pump || !!inv.wall : id === 'can' ? !!inv.motor : true;
 }
 /** Hands and tools hold sand; the mug doesn't. */
 export const holdsSand = (id) => id === 'hands' || id === 'tool';

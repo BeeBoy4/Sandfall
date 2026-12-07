@@ -37,9 +37,9 @@ export function adminLayerLine(layers) {
   return ADMIN_LAYERS.map((l, i) => `${i + 1} ${l.name} ${layers[l.id] ? '\u2713' : '\u2717'}`).join(' \u00b7 ');
 }
 /** Where a number key goes (slot 0..8 = keys 1..9, -1 = none): in admin mode it toggles a layer and never reaches the hotbar; otherwise only
- *  keys 1..5 reach it. Returns { slot, toggled } (the hotbar slot to use or -1, and the layer id that was switched or null). */
+ *  keys 1..6 reach it. Returns { slot, toggled } (the hotbar slot to use or -1, and the layer id that was switched or null). */
 export function routeNumberKey(adminOn, layers, slot) {
   if (slot < 0) return { slot: -1, toggled: null };
   if (adminOn) return { slot: -1, toggled: toggleAdminLayer(layers, slot) };
-  return { slot: slot <= 4 ? slot : -1, toggled: null };
+  return { slot: slot <= 5 ? slot : -1, toggled: null };
 }

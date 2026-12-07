@@ -425,7 +425,7 @@ function buildCarriedPump(kind) {
   } };
 }
 
-/** The fuel can (slot 5 once a motor pump stands on the wall): a small red jerrycan held by the handle on its top, the X pressing on its side,
+/** The fuel can (slot 6, once you own the motor pump): a small red jerrycan held by the handle on its top, the X pressing on its side,
  *  a spout with a black cap, and a little amber gauge strip on the front showing how much fuel is in it. The grip (handle middle) is the origin. */
 function buildFuelCan() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.62); // designer: a bit bigger than 0.44
@@ -542,7 +542,7 @@ export function createHands() {
   const pumpsHeld = { hand: buildCarriedPump('hand'), foot: buildCarriedPump('foot'), motor: buildCarriedPump('motor') }; // slot 5 while you carry a pump (of the kind you own)
   for (const k in pumpsHeld) { pumpsHeld[k].group.visible = false; scene.add(pumpsHeld[k].group); }
   let sackHeld = pumpsHeld.hand, pumpKind = 'hand';
-  const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 5 once a motor pump stands on the wall
+  const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 6, once you own the motor pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   // the treasure find you carry (the one picked up last): drawn in the right hand while slot 1 (the hands) is out and no sand is in them

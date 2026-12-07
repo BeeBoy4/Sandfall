@@ -356,5 +356,5 @@ test('admin keys: 1 grid, 2 treasure; they never reach the hotbar while admin is
   // not in admin mode: slots 1..5 reach the hotbar, nothing toggles
   const before = { ...l };
   expect(routeNumberKey(false, l, 1)).toEqual({ slot: 1, toggled: null }); expect(routeNumberKey(false, l, 4)).toEqual({ slot: 4, toggled: null });
-  expect(routeNumberKey(false, l, 7)).toEqual({ slot: -1, toggled: null }); expect(l).toEqual(before);
+  expect(routeNumberKey(false, l, 5)).toEqual({ slot: 5, toggled: null }); expect(routeNumberKey(false, l, 7)).toEqual({ slot: -1, toggled: null }); expect(l).toEqual(before);
 });

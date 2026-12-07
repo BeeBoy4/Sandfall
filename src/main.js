@@ -102,7 +102,7 @@ let furnaceReady = false; // the evaporator is created further down; applyStats(
 /** The pump you own: its step (a new one replaces the old where it stands, the sack's water kept), its model and the look in your hand. */
 function syncPump() {
   if (stats.pumpStep >= 1) setPumpStep(pump, stats.pumpStep);
-  inv.motor = isMotor(pump); pumpStation.setStep(pump.step); hands.setPumpKind(pumpSpec(pump).kind);
+  inv.motor = !!stats.cauldronOn; pumpStation.setStep(pump.step); hands.setPumpKind(pumpSpec(pump).kind);
 }
 /** The cauldron's upgrades: its size (model and solid circle) and a pot that now asks for more forgets its stirring progress. */
 function syncCauldronView() {
@@ -113,13 +113,14 @@ function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist; player.speedMult = stats.speedMult ?? 1;
   inv.tool = stats.tool; hands.setTool(stats.tool);
-  inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall;
+  inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall; inv.motor = !!stats.cauldronOn; // slot 6 (the fuel can) opens with the motor pump
   if (furnaceReady) { syncFurnace(); syncPump(); syncCauldronView(); }
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   legs.setLook(stats.bootsLook); legs.setNet(stats.netLevel);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.wall && inv.slot === 3) { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.pump && !inv.wall && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
+  if (!inv.motor && inv.slot === 5) { inv.slot = 0; hands.setHeld('hands'); }
   settlePools();
 }
 /** Keep the two sand pools legal: with the sack, sand loose in the hands (bought it mid-carry, older save) goes into the sack; each pool is capped. */
@@ -369,7 +370,7 @@ function updatePumpView(dt, pumping) {
 }
 /** The hotbar from the current state: slots, counts, icons. Also runs while the shop or workbench is open, so what you buy shows at once. */
 function updateHotbar() {
-  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).kind, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: PUMP_FUEL.tank, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
+  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).kind, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: PUMP_FUEL.tank, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
     glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
 }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
@@ -455,7 +456,7 @@ function frame(now) {
     const shelfTakeKind = aimSpot && treasure.shelf.includes(aimSpot) ? aimSpot : null;
     const shelfPutNow = nearShelf && !shelfTakeKind ? shelfPutKind(treasure, aimSpot) : null;
     const shelfWants = !!shelfTakeKind || !!shelfPutNow;
-    // switch what's in hand (1-5, mouse wheel)
+    // switch what's in hand (1-6, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const toolMax = carryLimit(stats, 'tool'); // sand beyond what the tool holds keeps it out of your hand
       const r = inp.slot >= 0 ? selectSlot(inv, inp.slot, sand, toolMax, hasSack(stats)) : cycleSlot(inv, inp.slotDelta, sand, toolMax, hasSack(stats));
@@ -464,9 +465,9 @@ function frame(now) {
     }
     const wall = heightfield.wall;
     if (!wall) pump.placed = null; // the pump stands on the wall
-    inv.wallPlaced = !!wall; inv.pumpPlaced = !!pump.placed; inv.motor = isMotor(pump);
+    inv.wallPlaced = !!wall; inv.pumpPlaced = !!pump.placed; inv.motor = !!stats.cauldronOn;
     if (inv.pump && pail.sips > 0) pail.sips = 0; // owning the pump retires the pail for good (old saves: what was left in it is gone)
-    hands.setHeld(held(inv)); // slot 4: the wall; slot 5: the bailing scoop until you own the pump, then the pump while you carry it, your free hand once it stands
+    hands.setHeld(held(inv)); // slot 4: the wall; slot 5: the bailing scoop until you own the pump, then the pump while you carry it, your free hand once it stands; slot 6: the fuel can
     const wallHeld = held(inv) === 'wall', pumpHeld = held(inv) === 'pump', pailHeld = held(inv) === 'pail', handHeld = held(inv) === 'hand', canHeld = held(inv) === 'can';
     const mugHeld = held(inv) === 'mug';
     const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
@@ -565,7 +566,7 @@ function frame(now) {
     if (inp.deposit && nearCauldron && !nearBench && !nearHopper) {
       if (pourIn(cauldron, cauldronSources(), stats.cauldron).ok) { hands.throwFlick(); save(); } else refuse();
     }
-    // F (or a click with the fuel can out) next to a placed motor pump: pour fuel from your can into its tank
+    // F (or a click with the fuel can out, slot 6) next to a placed motor pump: pour fuel from your can into its tank
     if ((inp.deposit || (inp.throw && canHeld)) && nearPumpNow && isMotor(pump) && !nearBench && !nearHopper && !nearCauldron && !swimming) {
       const r = addFuel(pump, cauldron);
       if (r.ok) { hands.throwFlick(); save(); } else refuse();

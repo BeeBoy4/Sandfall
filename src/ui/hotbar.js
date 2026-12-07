@@ -1,4 +1,4 @@
-// Hotbar: what's in your hand. Five slots with our own drawn icons (no emoji), the selected one highlighted.
+// Hotbar: what's in your hand. Six slots with our own drawn icons (no emoji), the selected one highlighted.
 import { SLOTS } from '../game/inventory.js';
 import { MUG_SIPS, PUMP_TANK, SCOOP_SIPS } from '../config.js';
 
@@ -11,6 +11,7 @@ const ICONS = {
   wall: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`, // padlock until you own the wall
   pump: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`, // padlock until you own the hand pump
   tool: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`,
+  can: `<svg viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2"/><rect x="8.5" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.6" fill="#4a5a60"/></svg>`,
 };
 
 // bare hand (before the work glove) and the bigger things to drink from
@@ -40,7 +41,7 @@ export const PUMP_ICONS = { hand: PUMP_ICON, foot: FOOT_PUMP_ICON, motor: MOTOR_
 // the bailing scoop for slot 5 (until you own the pump): a big grey tin jug with a pouring lip and a side handle (the clay mug in slot 2 is small, brown and round)
 export const PAIL_ICON = `<svg viewBox="0 0 32 32"><path d="M23 9.500c5-1 7.500 1.500 7.500 6s-3 7.500-8 7.500" fill="none" stroke="#4a5258" stroke-width="3" stroke-linecap="round"/><path d="M23 9.500c5-1 7.500 1.500 7.500 6s-3 7.500-8 7.500" fill="none" stroke="#b4bcc2" stroke-width="1.300" stroke-linecap="round"/><path d="M2 6.500l4.200 2.500L6 9.500h16l.7 17.200a2 2 0 0 1-2 2.100H8.300a2 2 0 0 1-2-2.100z" fill="#b4bcc2" stroke="#4a5258" stroke-width="1.400" stroke-linejoin="round"/><path d="M6.300 14.500h16.400M6.600 22h15.800" stroke="#7e888f" stroke-width="1.200"/><path d="M8.500 11v14" stroke="#e9eef1" stroke-width="1.600" stroke-linecap="round" opacity=".7"/><ellipse cx="14" cy="9.500" rx="8" ry="2" fill="#76927f" stroke="#4a5258" stroke-width="1.300"/></svg>`;
 
-// slot 5 once a motor pump stands on the wall: the fuel can, a red jerrycan with the X pressing, a handle on top and a spout cap (its fuel shows as the amber bar)
+// slot 6, once you own the motor pump: the fuel can, a red jerrycan with the X pressing, a handle on top and a spout cap (its fuel shows as the amber bar)
 export const CAN_ICON = `<svg viewBox="0 0 32 32"><path d="M9 9.500V6.500a1.500 1.500 0 0 1 1.500-1.500h7a1.500 1.500 0 0 1 1.500 1.500V9.500" fill="none" stroke="#7d2116" stroke-width="2.200"/><path d="M19.500 9l5-3.500" stroke="#7d2116" stroke-width="3" stroke-linecap="round"/><rect x="22.500" y="3" width="4.500" height="3.200" rx=".8" fill="#e6b23a" stroke="#7d2116" stroke-width="1" transform="rotate(35 24 4.500)"/><rect x="5" y="9" width="21" height="19" rx="2.200" fill="#cf3b2a" stroke="#7d2116" stroke-width="1.400"/><path d="M8.500 12.500l14 12M22.500 12.500l-14 12" stroke="#8e2a1e" stroke-width="1.500" stroke-linecap="round"/><rect x="7" y="11" width="17" height="15" rx="1.200" fill="none" stroke="#e8705e" stroke-width=".9"/></svg>`;
 
 // slot 5 once the pump stands on the wall: your free hand (no pail), a red pump lever above it; the pump's sack shows as the bar
@@ -90,28 +91,26 @@ export function createHotbar() {
     #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #3f9fc9; }
     #hotbar .fuelbar { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
     #hotbar .fuelbar i { display: block; height: 100%; width: 0; background: #f0a020; }
-    /* the fuel can: a small red pill on the corner of slot 5 with the fuel in it, only while the can holds some */
-    #hotbar .can { position: absolute; top: -9px; right: -8px; display: none; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; border-radius: 9px; background: #b8321f; border: 1px solid rgba(255,255,255,.55); box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font-size: 12px; font-weight: 700; line-height: 14px; }
-    #hotbar .can svg { width: 12px; height: 13px; }
-    #hotbar .slot.hascan .can { display: flex; }
+    /* the fuel can (slot 6): its fuel as the amber bar and the number */
     #hotbar .canfuel { position: absolute; top: 2px; right: 4px; display: none; color: #ffd27a; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
     #hotbar .slot.canout .canfuel { display: block; }
+    #hotbar .slot.canout .fuelbar { bottom: 5px; height: 6px; }
     #hotbar .slot.haspump .pumpbar { display: block; }
     #hotbar .slot.hasfuel .fuelbar { display: block; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
-  </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' || s.id === 'pump' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
-    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span><span class="canfuel"></span><span class="can" title="Fuel can"><svg viewBox="0 0 12 13"><path d="M2 3h6l2 2v7H2z" fill="#f4d9d3"/><path d="M3 3V1.5h3V3" fill="none" stroke="#f4d9d3" stroke-width="1.2"/><rect x="4" y="6" width="4" height="2" fill="#b8321f"/></svg><b></b></span>` : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
+  </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' || s.id === 'pump' || s.id === 'can' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
+    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span>` : s.id === 'can' ? '<span class="fuelbar"><i></i></span><span class="canfuel"></span>' : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.mugsips'), pailBox = el.querySelector('.pailsips');
-  const toolSlot = el.querySelector('[data-id="tool"]'), wallSlot = el.querySelector('[data-id="wall"]'), pumpSlot = el.querySelector('[data-id="pump"]');
+  const toolSlot = el.querySelector('[data-id="tool"]'), wallSlot = el.querySelector('[data-id="wall"]'), pumpSlot = el.querySelector('[data-id="pump"]'), canSlot = el.querySelector('[data-id="can"]');
   const handSlot = el.querySelector('[data-id="hands"] .icon'), mugSlot = el.querySelector('[data-id="mug"] .icon'), mugSlotEl = el.querySelector('[data-id="mug"]');
   // carry counter, left of the slots: what you carry sand in, and how full it is
   const carryBox = document.createElement('div');
   carryBox.className = 'carry'; carryBox.innerHTML = '<span class="icon"></span><span class="n"></span>';
   el.prepend(carryBox);
-  let toolShown = null, wallShown = null, pumpShown = null, gloveShown = null, mugShown = null, carryShown = null;
+  let canShown = null, toolShown = null, wallShown = null, pumpShown = null, gloveShown = null, mugShown = null, carryShown = null;
   let sips = [...sipBox.querySelectorAll('b')];
   const pailDots = [...pailBox.querySelectorAll('b')];
   /** Rows of dots: one row up to 5 sips, two rows beyond (never wider than 4 dots, so there is a clear margin to the slot border). */
@@ -125,7 +124,7 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, motor = false, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       // the counter only ever shows the SACK once you own it (sack sand / sack max, whatever is in your hand); the tool's load is the badge on slot 3.
@@ -148,24 +147,31 @@ export function createHotbar() {
         wallSlot.classList.toggle('locked', !wall);
         wallSlot.classList.toggle('placed', wallLook === 'placed');
       }
-      const pumpLook = pump ? (pumpPlaced ? (pumpKind === 'motor' ? 'can' : 'hand') : 'pump') : wall ? 'pail' : 'lock', pumpKey = pumpLook + (pumpLook === 'pump' || pumpLook === 'hand' ? pumpKind : '');
+      const pumpLook = pump ? (pumpPlaced ? 'hand' : 'pump') : wall ? 'pail' : 'lock', pumpKey = pumpLook + (pumpLook === 'pump' || pumpLook === 'hand' ? pumpKind : '');
       if (pumpKey !== pumpShown) {
         pumpShown = pumpKey;
-        pumpSlot.querySelector('.icon').innerHTML = pumpLook === 'lock' ? ICONS.pump : pumpLook === 'can' ? CAN_ICON : pumpLook === 'hand' ? FREE_HAND_ICONS[pumpKind] || FREE_HAND_ICON : pumpLook === 'pail' ? PAIL_ICON : PUMP_ICONS[pumpKind] || PUMP_ICON;
+        pumpSlot.querySelector('.icon').innerHTML = pumpLook === 'lock' ? ICONS.pump : pumpLook === 'hand' ? FREE_HAND_ICONS[pumpKind] || FREE_HAND_ICON : pumpLook === 'pail' ? PAIL_ICON : PUMP_ICONS[pumpKind] || PUMP_ICON;
         pumpSlot.classList.toggle('locked', pumpLook === 'lock');
         pumpSlot.classList.toggle('haspump', !!pump);
         pailBox.style.display = pumpLook === 'pail' ? '' : 'none';
       }
       if (pumpLook === 'pail') fillDots(pailDots, pailSips);
       if (pump) pumpSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / sackMax)) * 100}%`;
-      // a motor pump carried shows its own fuel as a thin amber bar over the sack bar; with the fuel can out (slot 5, motor placed) the amber bar is the CAN's fuel
-      const canOut = pumpLook === 'can';
-      pumpSlot.classList.toggle('hasfuel', pump && (canOut || fuel >= 0));
-      if (pump && (canOut || fuel >= 0)) pumpSlot.querySelector('.fuelbar i').style.width = `${Math.max(0, Math.min(1, canOut ? can / canMax : fuel / fuelMax)) * 100}%`;
-      pumpSlot.classList.toggle('canout', canOut);
-      if (canOut) pumpSlot.querySelector('.canfuel').textContent = String(Math.round(can * 10) / 10);
-      pumpSlot.classList.toggle('hascan', !canOut && can > 1e-6); // otherwise the fuel can's counter is a red pill on the corner
-      if (can > 1e-6) pumpSlot.querySelector('.can b').textContent = String(Math.round(can * 10) / 10);
+      // a motor pump carried shows its own fuel as a thin amber bar over the sack bar
+      pumpSlot.classList.toggle('hasfuel', pump && fuel >= 0);
+      if (pump && fuel >= 0) pumpSlot.querySelector('.fuelbar i').style.width = `${Math.max(0, Math.min(1, fuel / fuelMax)) * 100}%`;
+      // slot 6: padlock until you own the motor pump, then the fuel can with its fuel as the amber bar and the number
+      const canLook = motor ? 'can' : 'lock';
+      if (canLook !== canShown) {
+        canShown = canLook;
+        canSlot.querySelector('.icon').innerHTML = motor ? CAN_ICON : ICONS.can;
+        canSlot.classList.toggle('locked', !motor);
+        canSlot.classList.toggle('hasfuel', motor); canSlot.classList.toggle('canout', motor);
+      }
+      if (motor) {
+        canSlot.querySelector('.fuelbar i').style.width = `${Math.max(0, Math.min(1, can / canMax)) * 100}%`;
+        canSlot.querySelector('.canfuel').textContent = String(Math.round(can * 10) / 10);
+      }
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);
       // the sand count shows on whatever is holding the sand (the selected hands or tool slot)
