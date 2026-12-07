@@ -19,11 +19,11 @@ const CPF = GRID_N / TREASURE.world.cellCells;
 const FACE_AREA = 4 * Math.PI * R * R / 6;
 const faceCells = (face) => Array.from({ length: CPF * CPF }, (_, i) => face * CPF * CPF + i);
 
-test('the seven kinds, with the designer\'s sell values', () => {
-  expect(KINDS.map((k) => [k.id, k.value])).toEqual([['shell', 5], ['bottle', 8], ['coins', 20], ['compass', 35], ['anchor', 60], ['chest', 120], ['idol', 250]]);
-  expect(KINDS.map((k) => k.rarity)).toEqual(['common', 'common', 'uncommon', 'uncommon', 'rare', 'rare', 'epic']);
+test('the eight kinds, with the designer\'s sell values', () => {
+  expect(KINDS.map((k) => [k.id, k.value])).toEqual([['shell', 5], ['bottle', 8], ['coins', 20], ['compass', 35], ['anchor', 60], ['chest', 120], ['idol', 250], ['crown', 600]]);
+  expect(KINDS.map((k) => k.rarity)).toEqual(['common', 'common', 'uncommon', 'uncommon', 'rare', 'rare', 'epic', 'legendary']);
   // one colour per tier, from the config
-  expect(TREASURE.tiers.common.color).toBe('#e8eef2'); expect(TREASURE.tiers.uncommon.color).toBe('#6ee07a'); expect(TREASURE.tiers.rare.color).toBe('#4aa8ff'); expect(TREASURE.tiers.epic.color).toBe('#d66bff');
+  expect(TREASURE.tiers.common.color).toBe('#e8eef2'); expect(TREASURE.tiers.uncommon.color).toBe('#6ee07a'); expect(TREASURE.tiers.rare.color).toBe('#4aa8ff'); expect(TREASURE.tiers.epic.color).toBe('#d66bff'); expect(TREASURE.tiers.legendary.color).toBe('#ffd24a');
   for (const k of KINDS) expect(TREASURE.tiers[k.rarity].color).toMatch(/^#[0-9a-f]{6}$/);
 });
 
@@ -70,15 +70,14 @@ function perWall(depth) {
   for (const k of faceCells(0)) for (const f of generateCell(k, () => -depth)) { n++; value += valueOf(f.kind); }
   return { count: n / FACE_AREA * WALL_INSIDE_AREA, value: value / FACE_AREA * WALL_INSIDE_AREA, kinds: null };
 }
-test('the density per m2 reproduces the old per-wall table: about 0.4 finds at 0.5 m, 1.1 at 1.8 m, 2 at 3 m and deeper', () => {
+test('the density per m2 reproduces the old per-wall table: about 0.4 finds at 0.5 m, 1.1 at 1.8 m and 2 at 3 m (more deeper: see the deep band test)', () => {
   expect(WALL_INSIDE_AREA).toBeGreaterThan(20); expect(WALL_INSIDE_AREA).toBeLessThan(25);
   expect(expectedCount(0)).toBeCloseTo(0.44, 2); expect(expectedCount(0.5)).toBeCloseTo(1.1, 2); expect(expectedCount(1)).toBeCloseTo(2.0, 2);
   expect(densityAt(1)).toBeCloseTo(2 / WALL_INSIDE_AREA, 6);
-  const shallow = perWall(0.5), mid = perWall(1.8), deep = perWall(3), deeper = perWall(8);
+  const shallow = perWall(0.5), mid = perWall(1.8), deep = perWall(3);
   expect(shallow.count).toBeGreaterThan(0.44 * 0.9); expect(shallow.count).toBeLessThan(0.44 * 1.1);
   expect(mid.count).toBeGreaterThan(1.1 * 0.9); expect(mid.count).toBeLessThan(1.1 * 1.1);
   expect(deep.count).toBeGreaterThan(2 * 0.9); expect(deep.count).toBeLessThan(2 * 1.1);
-  expect(deeper.count).toBeGreaterThan(2 * 0.9); expect(deeper.count).toBeLessThan(2 * 1.1);
   // and the same tier / depth weights: about 92 coins' worth at 3 m and deeper, almost nothing but shells at the island's edge
   expect(deep.value).toBeGreaterThan(75); expect(deep.value).toBeLessThan(115);
   expect(shallow.value).toBeLessThan(4);
@@ -87,13 +86,36 @@ test('deeper seabed gives more finds and more valuable ones', () => {
   const s = perWall(0.5), m = perWall(1.8), d = perWall(4);
   expect(m.count).toBeGreaterThan(s.count); expect(d.count).toBeGreaterThan(m.count);
   expect(m.value).toBeGreaterThan(s.value); expect(d.value).toBeGreaterThan(m.value * 1.5);
-  expect(depthFactor(-0.5)).toBe(0); expect(depthFactor(-3)).toBe(1); expect(depthFactor(-40)).toBe(1);
+  expect(depthFactor(-0.5)).toBe(0); expect(depthFactor(-3)).toBe(1); expect(depthFactor(-5.5)).toBeCloseTo(1.5, 6); expect(depthFactor(-8)).toBe(2); expect(depthFactor(-40)).toBe(2);
   // the idol (and the rare kinds) never turn up in shallow water but do in deep
   const kindsAt = (depth) => { const out = {}; for (const k of faceCells(1)) for (const f of generateCell(k, () => -depth)) out[f.kind] = (out[f.kind] || 0) + 1; return out; };
   const sh = kindsAt(1.1), dp = kindsAt(5);
   expect(Object.keys(sh).sort()).toEqual(['bottle', 'coins', 'shell']);
   expect(dp.idol).toBeGreaterThan(0); expect(dp.chest).toBeGreaterThan(0); expect(dp.anchor).toBeGreaterThan(0);
   expect(Object.keys(kindsAt(0.5)).sort()).toEqual(['bottle', 'shell']);
+  expect(Object.keys(kindsAt(5.9)).includes('crown')).toBe(false);
+});
+
+test('deeper than 3 m keeps getting a little better: more finds, a bigger rare share, the legendary crown only from 6 m', () => {
+  expect(expectedCount(2)).toBeGreaterThan(2.5); expect(expectedCount(2)).toBeLessThan(3);
+  expect(expectedCount(1.5)).toBeGreaterThan(expectedCount(1)); expect(expectedCount(2)).toBeGreaterThan(expectedCount(1.5));
+  const p3 = perWall(3), p5 = perWall(5), p8 = perWall(8), p10 = perWall(10);
+  expect(p5.count).toBeGreaterThan(p3.count * 1.05); expect(p8.count).toBeGreaterThan(p5.count);
+  expect(p8.count).toBeGreaterThan(2.65 * 0.9); expect(p8.count).toBeLessThan(2.65 * 1.1);
+  expect(p10.count).toBeGreaterThan(2.65 * 0.9); expect(p10.count).toBeLessThan(2.65 * 1.1); // 8 m and deeper is the same
+  expect(p8.value).toBeGreaterThan(p3.value * 1.4);
+  const share = (depth) => { let rare = 0, all = 0; for (const k of faceCells(1)) for (const f of generateCell(k, () => -depth)) { all++; if (['anchor', 'chest', 'idol', 'crown'].includes(f.kind)) rare++; } return rare / all; };
+  expect(share(8)).toBeGreaterThan(share(3) * 1.1);
+  // the crown never lies shallower than 6 m, in any generated cell on any face
+  for (const d of [0.5, 3, 5, 5.9]) for (const face of [0, 1, 2]) for (const k of faceCells(face)) for (const f of generateCell(k, () => -d)) expect(f.kind).not.toBe('crown');
+  // ... and in deep water it is about one per 15 to 25 walls (6 m up to 10 m)
+  for (const d of [6.5, 8, 10]) {
+    let crowns = 0; for (const face of [0, 1, 2]) for (const k of faceCells(face)) for (const f of generateCell(k, () => -d)) if (f.kind === 'crown') crowns++;
+    const walls = 3 * FACE_AREA / WALL_INSIDE_AREA, perCrown = walls / crowns;
+    expect(perCrown).toBeGreaterThan(15); expect(perCrown).toBeLessThan(25);
+  }
+  // the real seabed: shallow stretches of the real seabed never roll a crown
+  expect(depthFactor(-6)).toBeCloseTo(1.6, 6); expect(KINDS.find((k) => k.id === 'crown').minF).toBeGreaterThanOrEqual(1.6);
 });
 
 test('the field generates lazily around you, a few cells a frame, and forgets what is far away', () => {

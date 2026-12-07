@@ -86,7 +86,7 @@ export const FURNACE_MAX = 5;
 export const HOPPER_RANGE = 2.2; // metres from the hopper (the funnel beside the pot) where F pours
 // Treasure on the drained seabed, and the trophy shelf (§7.19)
 export const TREASURE = {
-  // rarity tiers: one colour each (the admin glow, the shop's card borders). Add 'legendary' (gold, #ffd24a) here when a kind needs it.
+  // rarity tiers: one colour each (the admin glow, the shop's card borders). legendary is the sunken crown.
   tiers: {
     common: { name: 'Common', color: '#e8eef2' },
     uncommon: { name: 'Uncommon', color: '#6ee07a' },
@@ -94,9 +94,9 @@ export const TREASURE = {
     epic: { name: 'Epic', color: '#d66bff' },
     legendary: { name: 'Legendary', color: '#ffd24a' },
   },
-  // the seven kinds: rarity tier, sell value (coins), base roll weight, how much deeper floors change that weight
+  // the eight kinds: rarity tier, sell value (coins), base roll weight, how much deeper floors change that weight
   // (weight = base * max(0.05, 1 + depthBoost * f), f = 0 at a shallow floor .. 1 at `depthFull` metres deep) and `minF`: the depth factor
-  // below which the kind never turns up at all
+  // below which the kind never turns up at all. Past f = 1 (3 m) the weights keep rising at `deep.kindScale` of the usual pace (see `weightF`).
   kinds: [
     { id: 'shell', name: 'Shell', rarity: 'common', value: 5, weight: 40, depthBoost: -0.7, minF: 0 },
     { id: 'bottle', name: 'Bottle with a note', rarity: 'common', value: 8, weight: 30, depthBoost: -0.5, minF: 0 },
@@ -105,13 +105,19 @@ export const TREASURE = {
     { id: 'anchor', name: 'Anchor', rarity: 'rare', value: 60, weight: 2, depthBoost: 6, minF: 0.45 },
     { id: 'chest', name: 'Treasure chest', rarity: 'rare', value: 120, weight: 1.2, depthBoost: 8, minF: 0.5 },
     { id: 'idol', name: 'Golden idol', rarity: 'epic', value: 250, weight: 0.4, depthBoost: 10, minF: 0.7 },
+    // legendary, deep water only: minF 1.6 = 6 m of water (never shallower); about 1 crown per 20 drained walls from 6 m down
+    { id: 'crown', name: 'Sunken crown', rarity: 'legendary', value: 600, weight: 2.2, depthBoost: 0, minF: 1.6 },
   ],
   // The seabed here runs 0.5 m deep at the island's edge, 3 m deep 700 m out and 10 m at 1500 m (src/world/seabed.js); walls reach the first
   // few hundred metres, so a floor 3 m deep or more counts as "deep". f = (depth - depthMin) / (depthFull - depthMin).
   depthMin: 0.6, // metres of water (the wall's `floor`) and shallower: f = 0
-  depthFull: 3, // metres and deeper: f = 1
-  // chance of 0, 1, 2, 3 finds at f = 0 (shallow), 0.5 (middle) and 1 (deep), blended between those three
-  countAt: [[0.62, 0.32, 0.06, 0], [0.25, 0.40, 0.35, 0], [0, 0.30, 0.40, 0.30]],
+  depthFull: 3, // metres: f = 1 (the middle band ends here: everything at or above 3 m is tuned as before)
+  // the deep band: f goes on past 1, reaching `fMax` = 2 at `depthMax` 8 m (and stays there deeper): f = 1 + (depth - 3) / (8 - 3)
+  deep: { depthMax: 8, fMax: 2, kindScale: 0.6 }, // kindScale: past f = 1 the kinds' depthBoost works at this share of its pace
+  // chance of 0, 1, 2, 3, 4 finds at f = countF (0 shallow, 0.5 middle, 1 = 3 m deep, 2 = 8 m deep and more), blended between neighbours
+  // (averages 0.44, 1.1, 2.0 and 2.65 finds per wall-sized area)
+  countF: [0, 0.5, 1, 2],
+  countAt: [[0.62, 0.32, 0.06, 0, 0], [0.25, 0.40, 0.35, 0, 0], [0, 0.30, 0.40, 0.30, 0], [0, 0.10, 0.35, 0.35, 0.20]],
   // The treasure lies on the whole seabed from the start (generated lazily, the same every time): the world is cut into coarse cells of
   // `cellCells` x `cellCells` grid cells (20 cells = about 25 m) and each cell scatters its finds from `seed` + its id, keeping only seabed
   // spots (never natural land). Density per m2 = the per-wall expectation of `countAt` for that seabed depth / the wall's inside area.

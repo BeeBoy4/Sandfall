@@ -1,4 +1,4 @@
-// The trophy shelf (design §7.19): a wooden three-tier shelf in the work yard with one spot for each of the seven finds. An
+// The trophy shelf (design §7.19): a wooden three-tier shelf in the work yard with one spot for each of the eight finds (the sunken crown has the place of honour on top). An
 // empty spot shows the kind as a dark see-through silhouette on a pale backboard; a displayed find shows its model.
 import * as THREE from 'three';
 import { placeOnPlanet } from './place.js';
@@ -11,12 +11,13 @@ const DARK = new THREE.MeshLambertMaterial({ color: '#6b4524' });
 const BOARD = new THREE.MeshLambertMaterial({ color: '#efe0b8', emissive: '#8c7b52' });
 const PLAQUE = new THREE.MeshLambertMaterial({ color: '#f2c14e' });
 
-// the seven spots (x along the shelf, tier): the tall things (idol, anchor, chest) on the lower shelf, the small ones above
-const W = 2.5, TIERS = [0.22, 0.92], TOP = 1.46;
+// the eight spots (x along the shelf, tier): the tall things (idol, anchor, chest) on the lower shelf, the small ones above, the crown on top
+const W = 2.5, TOP = 1.46, TIERS = [0.22, 0.92, TOP + 0.06]; // the third 'tier' is the top of the unit
 const AIM_RADIUS = 0.32; // metres: how close a spot's middle must be to where you look to aim at it (the spots are 0.6 m apart or more)
 export const SHELF_SPOTS = {
   idol: [-0.8, 0], anchor: [0, 0], chest: [0.8, 0],
   shell: [-0.92, 1], bottle: [-0.3, 1], coins: [0.32, 1], compass: [0.92, 1],
+  crown: [0, 2],
 };
 
 export function createShelf(scene, heightfield) {
@@ -35,7 +36,8 @@ export function createShelf(scene, heightfield) {
     const model = buildModel(id), ghost = buildSilhouette(id);
     for (const m of [model, ghost]) { m.position.set(x, y, 0.02); m.rotation.y = -0.25; g.add(m); }
     model.visible = false;
-    box(0.2, 0.012, 0.02, PLAQUE, x, y - 0.045, D / 2 - 0.0); // a little brass plate on the shelf edge
+    if (tier === 2) box(0.2, 0.03, 0.012, PLAQUE, x, TOP + 0.02, D / 2 + 0.036); // the crown's brass plate on the front of the top cap
+    else box(0.2, 0.012, 0.02, PLAQUE, x, y - 0.045, D / 2 - 0.0); // a little brass plate on the shelf edge
     spots[id] = { model, ghost };
   }
   placeOnPlanet(g, SHELF_DIR, heightfield.groundHeight(SHELF_DIR), Math.PI + SHELF_SPOT[1]);

@@ -33,15 +33,23 @@ export function seeded(str) {
   };
 }
 
-/** 0 (`depthMin` metres deep or less) .. 1 (`depthFull` metres deep or more). `floor` is the sea-floor height (negative). */
-export const depthFactor = (floor) => Math.max(0, Math.min(1, (-floor - TREASURE.depthMin) / (TREASURE.depthFull - TREASURE.depthMin)));
+/** 0 (`depthMin` metres deep or less) .. 1 (`depthFull` 3 m) .. `deep.fMax` 2 (`deep.depthMax` 8 m or more). `floor` is the sea-floor height (negative). */
+export function depthFactor(floor) {
+  const d = -floor, D = TREASURE.deep;
+  if (d <= TREASURE.depthFull) return Math.max(0, (d - TREASURE.depthMin) / (TREASURE.depthFull - TREASURE.depthMin));
+  return Math.min(D.fMax, 1 + (d - TREASURE.depthFull) / (D.depthMax - TREASURE.depthFull) * (D.fMax - 1));
+}
+/** The f the kinds' depthBoost works with: f itself up to 1, then only `deep.kindScale` of the pace beyond. */
+export const weightF = (f) => (f <= 1 ? f : 1 + (f - 1) * TREASURE.deep.kindScale);
 
-/** The roll weights of the seven kinds at a depth factor f (a kind is 0 below its `minF`). */
-export const kindWeights = (f) => KINDS.map((k) => (f < k.minF ? 0 : k.weight * Math.max(0.05, 1 + k.depthBoost * f)));
+/** The roll weights of the eight kinds at a depth factor f (a kind is 0 below its `minF`). */
+export const kindWeights = (f) => KINDS.map((k) => (f < k.minF ? 0 : k.weight * Math.max(0.05, 1 + k.depthBoost * weightF(f))));
 
-/** The chance of 0, 1, 2, 3 finds at a depth factor f: TREASURE.countAt (shallow, middle, deep), blended between neighbours. */
+/** The chance of 0, 1, 2, 3, 4 finds at a depth factor f: TREASURE.countAt at the depths TREASURE.countF, blended between neighbours. */
 export function countWeights(f) {
-  const rows = TREASURE.countAt, x = Math.max(0, Math.min(1, f)) * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(x)), t = x - i;
+  const rows = TREASURE.countAt, fs = TREASURE.countF, x = Math.max(fs[0], Math.min(fs[fs.length - 1], f));
+  let i = 0; while (i < fs.length - 2 && x > fs[i + 1]) i++;
+  const t = (x - fs[i]) / (fs[i + 1] - fs[i]);
   return rows[i].map((a, k) => a + (rows[i + 1][k] - a) * t);
 }
 /** The average number of finds a wall holds at depth factor f (the old per-wall table: 0.44 shallow, 1.1 middle, 2.0 deep). */
@@ -68,7 +76,7 @@ const W = TREASURE.world, CPF = GRID_N / W.cellCells; // coarse cells per face e
 const SPACE_AREA = Math.PI * TREASURE.spacing * TREASURE.spacing; // the keep-out disc of a find
 // Finds closer than `spacing` to an earlier one are dropped, which thins the crowd a little; the candidates are drawn denser by this to make up for it.
 const candidateDensity = (rho) => -Math.log(1 - Math.min(0.9, rho * SPACE_AREA)) / SPACE_AREA;
-const MAX_DENSITY = candidateDensity(densityAt(1));
+const MAX_DENSITY = candidateDensity(densityAt(TREASURE.deep.fMax));
 /** The share of the densest candidates kept at depth factor f. */
 const keepShare = (f) => candidateDensity(densityAt(f)) / MAX_DENSITY;
 

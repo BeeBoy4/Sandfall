@@ -62,9 +62,9 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
 - **Treasure and the trophy shelf (§7.19):**
-  - Treasure lies on the whole seabed from the start (never on natural land): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol, more and better the deeper the water (a wall-sized patch averages about 0.4 finds at 0.5 m, 2 at 3 m+). It is generated around you as you walk, the same every time. You only see a find once it is uncovered: inside your wall it fades in over the last half metre of water as you pump and can be picked up once the water is below it; in the open sea it stays hidden. Finds glint with a white star on their middle; picked-up ones never come back.
+  - Treasure lies on the whole seabed from the start (never on natural land): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol and, only in water 6 m deep or more, the legendary sunken crown (600 coins, about one per 20 drained walls); more and better the deeper the water (a wall-sized patch averages about 0.4 finds at 0.5 m, 2 at 3 m, 2.65 at 8 m+). It is generated around you as you walk, the same every time. You only see a find once it is uncovered: inside your wall it fades in over the last half metre of water as you pump and can be picked up once the water is below it; in the open sea it stays hidden. Finds glint with a white star on their middle; picked-up ones never come back.
   - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass (1/3)"). You carry 1 find at first ("Bag full (1/1)"); the shop's Net column sells Small net (30 coins, carry 3), Fishing net (80, 6) and Big net (160, 10), and a rolled net hangs on your belt. The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
-  - A wooden trophy shelf in the work yard has a spot for each of the seven kinds (a dark silhouette while empty). Aim at a filled spot: E takes it back into your bag and hand; aim at an empty spot: E puts the find you carry (a kind not yet on display) on the shelf. With slot 1 out your right hand holds the find you picked up last.
+  - A wooden trophy shelf in the work yard has a spot for each of the eight kinds (the crown has the place of honour on top) (a dark silhouette while empty). Aim at a filled spot: E takes it back into your bag and hand; aim at an empty spot: E puts the find you carry (a kind not yet on display) on the shelf. With slot 1 out your right hand holds the find you picked up last.
 - **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure glow (a coloured halo on every nearby find, by rarity, through the ground and water; admin only).
 
 - **Title menu and loading screen:**
@@ -182,9 +182,9 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
 | `render/pumpStation.js` | The placed hand pump: cast-iron pump, lever, spout, canvas water sack, hose into the water, gush, ghost |
-| `render/treasureModels.js` | The seven small low-poly treasure models (one merged mesh each) and their silhouettes |
+| `render/treasureModels.js` | The eight small low-poly treasure models (one merged mesh each) and their silhouettes |
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
-| `render/shelf.js` | The trophy shelf: seven spots, models or silhouettes |
+| `render/shelf.js` | The trophy shelf: eight spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, bailing scoop, carried pump sack, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
@@ -200,7 +200,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/skillTree.js` | The workbench upgrade screen (only what the bench sells; finished branches show "Fully upgraded") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |
-| `ui/treasureIcons.js` | Drawn icons of the seven finds for the shop's Treasure section |
+| `ui/treasureIcons.js` | Drawn icons of the eight finds for the shop's Treasure section |
 
 **`tests/`** (21 files, 246 tests):
 - `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `treasure`, `terrainChunks`, `upgrades`, `visibility`, `wall`.

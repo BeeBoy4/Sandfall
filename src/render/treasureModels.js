@@ -1,4 +1,4 @@
-// Small low-poly models for the seven treasure kinds. Each is ONE merged, vertex-coloured, flat-shaded mesh (one draw call), about
+// Small low-poly models for the eight treasure kinds. Each is ONE merged, vertex-coloured, flat-shaded mesh (one draw call), about
 // 0.1 to 0.4 m big, standing on y = 0 and facing +z. Used for finds lying on the seabed and for the trophy shelf (and, dark and
 // see-through, for the shelf's empty spots). Built once per kind and shared.
 import * as THREE from 'three';
@@ -130,6 +130,29 @@ const BUILD = {
     for (const s of [-1, 1]) b.box(0.018, 0.018, 0.012, '#e0342a', { x: s * 0.028, y: 0.32, z: 0.06 });
     b.cone(0.07, 0.15, 6, GOLD2, { y: 0.42 });
     b.ball(0.014, 5, 4, '#e0342a', { y: 0.5 });
+    return b.bake();
+  },
+  // a sunken royal crown: gold band with eight points (a ball on each tip), red/blue/green gems on the band, a red velvet dome inside
+  crown() {
+    const b = builder();
+    const GOLD = '#f6c935', GOLD2 = '#d9a21f', RIM = '#b9861a', RAD = 0.125, BAND = 0.085;
+    b.cyl(RAD + 0.006, RAD + 0.006, 0.02, 8, RIM, { y: 0.01 }); // the bottom rim, a little wider
+    b.cyl(RAD, RAD, BAND, 8, GOLD, { y: 0.02 + BAND / 2 });
+    b.cyl(RAD + 0.006, RAD + 0.006, 0.014, 8, GOLD2, { y: 0.02 + BAND }); // the top rim
+    b.add(new THREE.SphereGeometry(RAD * 0.92, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#b3202c', { y: 0.02 + BAND, sy: 1.05 }); // velvet cap, seen between the points
+    b.ball(0.012, 5, 4, GOLD, { y: 0.02 + BAND + RAD * 0.92 * 1.05 + 0.006 });
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4, x = Math.sin(a) * (RAD - 0.004), z = Math.cos(a) * (RAD - 0.004), tall = i % 2 === 0;
+      const h = tall ? 0.115 : 0.075; // tall points at the front, back and sides, short ones between
+      b.cone(0.026, h, 4, GOLD, { x, y: 0.02 + BAND + h / 2, z, ry: Math.PI / 4 });
+      b.ball(tall ? 0.013 : 0.01, 5, 4, i % 4 === 0 ? '#fff0b0' : GOLD2, { x, y: 0.02 + BAND + h + 0.004, z });
+    }
+    // the gems, set into the flat faces of the band (the faces lie between the points): big red and blue at the front, green, then small ones round the back
+    const AP = RAD * Math.cos(Math.PI / 8); // the apothem: where a face is
+    const gem = (a, col, sz) => b.box(sz, sz * 1.15, 0.016, col, { x: Math.sin(a) * (AP + 0.003), y: 0.02 + BAND / 2, z: Math.cos(a) * (AP + 0.003), ry: a, rz: Math.PI / 4 });
+    const Q = Math.PI / 8;
+    gem(Q, '#e0242e', 0.04); gem(-Q, '#2f6fe0', 0.04); gem(3 * Q, '#2fb866', 0.032); gem(-3 * Q, '#2fb866', 0.032);
+    gem(5 * Q, '#2f6fe0', 0.03); gem(-5 * Q, '#e0242e', 0.03); gem(7 * Q, '#e0242e', 0.03); gem(-7 * Q, '#2f6fe0', 0.03);
     return b.bake();
   },
 };
