@@ -1,25 +1,34 @@
-// The placed hand pump (design §7.18): a classic cast-iron hand pump standing on the wall top with a long lever handle, a curved
-// spout, and a canvas water sack under the spout that bulges as it fills. A static dark intake hose runs from the pump's foot over
-// the inner edge of the wall and down to the middle of the enclosure, dipping in at the current inner water level (its end follows the
-// level when it drops). While you pump, the handle goes up and down and water gushes from the spout into the sack in pulses.
-// Also draws the placement ghost. The pump's frame: +y up, +x along the wall (the spout side), +z out of the enclosure.
+// The placed pumps of the ladder (design §7.18, §7.20), standing on the wall top, each looking different:
+//  - hand pump: a classic cast-iron pump with a long red lever handle, a curved spout and a canvas water sack;
+//  - foot pump: a wooden base with a big hinged foot pedal on a round accordion bellows (dark rubber), a spout and a bigger sack;
+//  - motor pump: a small orange engine on a frame with a pull-cord starter, a spinning flywheel, an exhaust pipe that puffs grey smoke
+//    while it runs, a little glass fuel hopper whose sand level shows the fuel, a pump head and the big sack.
+// A static dark intake hose runs from the pump's foot over the inner edge of the wall and down to the middle of the enclosure, dipping in
+// at the current inner water level (its end follows the level when it drops). While it pumps, the handle / pedal goes up and down (a motor
+// shakes and spins) and water gushes from the spout into the sack. Also draws the placement ghost of the pump you own.
+// The pump's frame: +y up, +x along the wall (the spout side), +z out of the enclosure. Nothing is allocated per frame.
 import * as THREE from 'three';
-import { PLANET_RADIUS as R, PUMP_TANK } from '../config.js';
+import { PLANET_RADIUS as R, PUMPS } from '../config.js';
 import { visualLevel } from '../game/wall.js';
 import { pumpDir, pumpFootHeight } from '../game/pump.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-const REAL = { iron: lam('#5d6a73'), dark: lam('#343d43'), red: lam('#d0382c'), wood: lam('#b98349'), brass: lam('#d3a845') };
+const REAL = { iron: lam('#5d6a73'), dark: lam('#343d43'), red: lam('#d0382c'), wood: lam('#b98349'), brass: lam('#d3a845'),
+  rubber: lam('#2a2c2e'), orange: lam('#e8742a'), orangeD: lam('#b4511a'), steel: lam('#aab4ba'), cordRed: lam('#c23a30'),
+  glass: new THREE.MeshLambertMaterial({ color: '#b9d6de', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }), sandFuel: lam('#e2c47d') };
 const SEA = '#9cc9bd';
 const CANVAS_DRY = new THREE.Color('#d6c99f'), CANVAS_WET = new THREE.Color('#9fb3a2');
 const HANDLE_REST = -0.42, HANDLE_MID = -0.08, HANDLE_AMP = 0.34, STROKE_HZ = 1.7; // radians about the pivot; strokes per second
-const SPOUT = { x: 0.36, y: 0.33 }; // where the water leaves the spout
-const SACK_X = SPOUT.x;
+const PEDAL = { up: 0.62, mid: 0.38, amp: 0.24, hz: 2.1, pivotX: -0.52, pivotY: 0.11, len: 0.6, bellowsX: -0.2, h0: 0.24, base: 0.07 }; // the foot pump's pedal (radians about its hinge) and bellows
+const SPOUTS = { hand: { x: 0.36, y: 0.33 }, foot: { x: 0.36, y: 0.4 }, motor: { x: 0.4, y: 0.365 } }; // where the water leaves the spout
+const SACK_K = { hand: 1, foot: 1.15, motor: 1.3 }; // the sack drawn bigger for the bigger pumps
+const SMOKE = { n: 5, life: 1.5, tip: { x: -0.14, y: 0.52, z: 0.1 } };
+const bell = (t) => Math.sin(Math.max(0, Math.min(1, t)) * Math.PI);
+const adder = (g) => (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); parent.add(o); return o; };
 
-/** The pump itself (no sack, no hose) with its parts given by `m` (real materials, or one see-through ghost material). */
-function buildPump(m) {
-  const g = new THREE.Group();
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); parent.add(o); return o; };
+/** The hand pump itself (no sack, no hose) with its parts given by `m` (real materials, or one see-through ghost material). */
+function buildHand(m) {
+  const g = new THREE.Group(), add = adder(g);
   add(new THREE.CylinderGeometry(0.17, 0.2, 0.06, 10), m.dark, 0, 0.03, 0); // foot plate
   add(new THREE.CylinderGeometry(0.066, 0.082, 0.5, 10), m.iron, 0, 0.31, 0); // the barrel
   for (const y of [0.15, 0.5]) add(new THREE.CylinderGeometry(0.095, 0.095, 0.035, 10), m.dark, 0, y, 0); // collars
@@ -27,6 +36,7 @@ function buildPump(m) {
   add(new THREE.SphereGeometry(0.075, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), m.iron, 0, 0.66, 0); // domed top
   for (const sz of [-1, 1]) add(new THREE.BoxGeometry(0.07, 0.09, 0.025), m.dark, 0, 0.67, sz * 0.055); // the pivot lugs
   // the spout: out of the barrel, curving over and down
+  const SPOUT = SPOUTS.hand;
   add(new THREE.CylinderGeometry(0.032, 0.036, 0.3, 8), m.iron, 0.2, 0.42, 0, 0, 0, Math.PI / 2);
   add(new THREE.SphereGeometry(0.04, 8, 6), m.iron, SPOUT.x - 0.01, 0.4, 0);
   add(new THREE.CylinderGeometry(0.03, 0.022, 0.085, 8), m.iron, SPOUT.x, 0.36, 0);
@@ -37,8 +47,141 @@ function buildPump(m) {
   add(new THREE.BoxGeometry(0.14, 0.04, 0.034), m.red, 0.07, 0, 0, 0, 0, 0, handle);
   add(new THREE.CylinderGeometry(0.024, 0.024, 0.15, 8), m.wood, -0.79, 0, 0, Math.PI / 2, 0, 0, handle); // the grip, across the arm
   add(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 6), m.brass, 0, 0, 0, Math.PI / 2, 0, 0, handle); // the pivot pin
-  return { group: g, handle };
+  handle.rotation.z = HANDLE_REST;
+  let phase = 0, angle = HANDLE_REST;
+  return {
+    group: g,
+    /** Advance; `on` = the handle is being worked. Returns the water push 0..1 (the down stroke). */
+    tick(dt, on) {
+      if (on) phase += dt * Math.PI * 2 * STROKE_HZ;
+      const target = on ? HANDLE_MID + HANDLE_AMP * Math.sin(phase) : HANDLE_REST;
+      angle += (target - angle) * Math.min(1, dt * (on ? 30 : 8));
+      handle.rotation.z = angle;
+      return on ? Math.max(0, Math.cos(phase)) : 0; // the arm end goes down while cos(phase) > 0
+    },
+    stroke(on) { return { on, lever: Math.sin(phase), stomp: 0 }; },
+  };
 }
+
+/** The foot pump: a wooden sledge, a round accordion bellows of dark rubber under a big hinged pedal, a riser pipe over to the spout. */
+function buildFoot(m) {
+  const g = new THREE.Group(), add = adder(g);
+  add(new THREE.BoxGeometry(0.84, 0.05, 0.42), m.wood, -0.2, 0.025, 0); // the base
+  for (const x of [-0.5, 0.05]) add(new THREE.BoxGeometry(0.05, 0.058, 0.44), m.dark, x, 0.027, 0); // iron cross straps
+  for (const sz of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.12, 0.03), m.dark, PEDAL.pivotX, 0.1, sz * 0.14); // hinge brackets
+  add(new THREE.CylinderGeometry(0.17, 0.17, 0.02, 12), m.dark, PEDAL.bellowsX, 0.06, 0); // the bellows' flange
+  // the bellows: a stack of rings (wide, narrow, ...) scaled in height as the pedal presses it
+  const bellows = new THREE.Group(); bellows.position.set(PEDAL.bellowsX, PEDAL.base, 0); g.add(bellows);
+  const rings = 6, rh = PEDAL.h0 / rings;
+  for (let i = 0; i < rings; i++) add(new THREE.CylinderGeometry(i % 2 ? 0.115 : 0.15, i % 2 ? 0.15 : 0.115, rh, 12), m.rubber, 0, rh * (i + 0.5), 0, 0, 0, 0, bellows);
+  const cap = add(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 10), m.steel, PEDAL.bellowsX, PEDAL.base + PEDAL.h0, 0); // the bellows' top plate (follows the pedal)
+  // the pedal: a big board hinged at the back, a rubber tread on top, its toe reaching the riser
+  const pedal = new THREE.Group(); pedal.position.set(PEDAL.pivotX, PEDAL.pivotY, 0); g.add(pedal);
+  add(new THREE.BoxGeometry(PEDAL.len, 0.035, 0.32), m.wood, PEDAL.len / 2, 0, 0, 0, 0, 0, pedal);
+  add(new THREE.BoxGeometry(PEDAL.len - 0.2, 0.014, 0.26), m.rubber, PEDAL.len / 2 + 0.04, 0.024, 0, 0, 0, 0, pedal); // the tread
+  for (const x of [0.2, 0.31, 0.42]) add(new THREE.BoxGeometry(0.02, 0.012, 0.26), m.steel, x + 0.04, 0.032, 0, 0, 0, 0, pedal); // grip ribs
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 8), m.brass, 0, 0, 0, Math.PI / 2, 0, 0, pedal); // the hinge pin
+  // the pipe: out of the bellows' foot, up a riser, over to the spout
+  const S = SPOUTS.foot, RX = 0.1;
+  add(new THREE.CylinderGeometry(0.03, 0.03, RX - PEDAL.bellowsX, 8), m.iron, (RX + PEDAL.bellowsX) / 2, 0.11, 0, 0, 0, Math.PI / 2);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8), m.iron, RX, 0.29, 0);
+  add(new THREE.SphereGeometry(0.04, 8, 6), m.iron, RX, 0.47, 0);
+  add(new THREE.CylinderGeometry(0.028, 0.028, S.x - RX, 8), m.iron, (S.x + RX) / 2, 0.47, 0, 0, 0, Math.PI / 2);
+  add(new THREE.SphereGeometry(0.036, 8, 6), m.iron, S.x, 0.47, 0);
+  add(new THREE.CylinderGeometry(0.03, 0.022, 0.07, 8), m.iron, S.x, 0.43, 0);
+  add(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 8), m.brass, S.x, S.y - 0.002, 0);
+  let phase = 0, theta = PEDAL.up, depth = 0;
+  const pose = () => {
+    pedal.rotation.z = theta;
+    const plateY = PEDAL.pivotY + (PEDAL.bellowsX - PEDAL.pivotX) * Math.tan(theta) - 0.02 / Math.cos(theta); // under the pedal at the bellows
+    const h = Math.max(0.03, plateY - 0.015 - PEDAL.base);
+    bellows.scale.y = h / PEDAL.h0; cap.position.y = PEDAL.base + h + 0.012;
+    depth = Math.max(0, Math.min(1, (PEDAL.up - theta) / (PEDAL.up - (PEDAL.mid - PEDAL.amp))));
+  };
+  pose();
+  return {
+    group: g,
+    tick(dt, on) {
+      if (on) phase += dt * Math.PI * 2 * PEDAL.hz;
+      const target = on ? PEDAL.mid + PEDAL.amp * Math.sin(phase) : PEDAL.up;
+      theta += (target - theta) * Math.min(1, dt * (on ? 30 : 8));
+      pose();
+      return on ? Math.max(0, -Math.cos(phase)) : 0; // the pedal goes down while cos(phase) < 0: the bellows squash and push
+    },
+    stroke(on) { return { on: false, lever: 0, stomp: on ? depth : 0 }; },
+  };
+}
+
+/** The motor pump: an orange engine on a frame, a pull-cord starter, a spinning flywheel, an exhaust pipe (grey puffs while it runs),
+ *  a glass fuel hopper whose sand shows the fuel, a pump head with a spout. `setFuel(0..1)`; the puffs live in createPumpStation (reused meshes). */
+function buildMotor(m, real) {
+  const g = new THREE.Group(), add = adder(g);
+  add(new THREE.BoxGeometry(0.96, 0.04, 0.44), m.dark, -0.2, 0.02, 0); // the frame
+  for (const x of [-0.6, -0.4, -0.04]) add(new THREE.BoxGeometry(0.05, 0.06, 0.46), m.iron, x, 0.03, 0); // cross bars
+  const engine = new THREE.Group(); g.add(engine);
+  add(new THREE.BoxGeometry(0.38, 0.1, 0.3), m.orangeD, -0.3, 0.09, 0, 0, 0, 0, engine); // crankcase
+  add(new THREE.BoxGeometry(0.34, 0.2, 0.28), m.orange, -0.3, 0.24, 0, 0, 0, 0, engine); // the engine block
+  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.2, 0.012, 0.24), m.orangeD, -0.2, 0.355 + i * 0.026, 0, 0, 0, 0, engine); // cooling fins on the head
+  add(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 10), m.dark, -0.2, 0.455, 0, 0, 0, 0, engine); // air filter
+  // the starter: a recoil housing at the back with a cord and a red T-handle that gets pulled
+  add(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 10), m.red, -0.5, 0.24, 0, 0, 0, Math.PI / 2, engine);
+  add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 6), m.steel, -0.535, 0.24, 0, 0, 0, Math.PI / 2, engine);
+  const cord = new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.012), m.cordRed); engine.add(cord);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.09), m.cordRed); engine.add(grip);
+  // the exhaust: a pipe up from the head with a muffler can
+  add(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 6), m.dark, SMOKE.tip.x, 0.42, SMOKE.tip.z, 0, 0, 0, engine);
+  add(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 8), m.iron, SMOKE.tip.x, 0.4, SMOKE.tip.z, 0, 0, 0, engine);
+  add(new THREE.CylinderGeometry(0.024, 0.018, 0.03, 6), m.dark, SMOKE.tip.x, SMOKE.tip.y - 0.02, SMOKE.tip.z, 0, 0, 0, engine);
+  // the fuel hopper on top: a see-through funnel with a steel rim, the sand inside shows how much fuel is left
+  const HX = -0.38, HY0 = 0.34, HH = 0.15;
+  add(new THREE.CylinderGeometry(0.085, 0.05, HH, 10, 1, true), m.glass, HX, HY0 + HH / 2, 0, 0, 0, 0, engine);
+  add(new THREE.TorusGeometry(0.085, 0.009, 4, 12), m.steel, HX, HY0 + HH, 0, Math.PI / 2, 0, 0, engine);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), m.steel, HX, HY0 - 0.005, 0, 0, 0, 0, engine);
+  const sandFuel = real ? add(new THREE.CylinderGeometry(0.0825, 0.05, HH - 0.01, 10), m.sandFuel, HX, HY0 + HH / 2, 0, 0, 0, 0, engine) : null;
+  // the flywheel on the side: spokes and a bright mark, spinning while it runs; a small pulley on the pump head turns with it
+  const fly = new THREE.Group(); fly.position.set(-0.3, 0.2, 0.18); engine.add(fly);
+  add(new THREE.CylinderGeometry(0.115, 0.115, 0.035, 14), m.dark, 0, 0, 0, Math.PI / 2, 0, 0, fly);
+  for (const a of [0, Math.PI / 2]) add(new THREE.BoxGeometry(0.2, 0.05, 0.045), m.steel, 0, 0, 0, 0, 0, a + 0.3, fly);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 8), m.brass, 0, 0, 0.012, Math.PI / 2, 0, 0, fly);
+  add(new THREE.BoxGeometry(0.03, 0.03, 0.05), m.red, 0.085, 0, 0.002, 0, 0, 0, fly);
+  // the pump head and its spout
+  const S = SPOUTS.motor, PX = 0.03;
+  add(new THREE.BoxGeometry(0.18, 0.14, 0.16), m.iron, PX, 0.11, 0);
+  add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), m.steel, -0.07, 0.17, 0.09, Math.PI / 2, 0, 0); // the drive shaft stub
+  const pulley = new THREE.Group(); pulley.position.set(PX, 0.17, 0.1); g.add(pulley);
+  add(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 10), m.dark, 0, 0, 0, Math.PI / 2, 0, 0, pulley);
+  add(new THREE.BoxGeometry(0.09, 0.012, 0.034), m.steel, 0, 0, 0.002, 0, 0, 0, pulley);
+  add(new THREE.CylinderGeometry(0.03, 0.03, S.y - 0.18, 8), m.iron, PX, 0.18 + (S.y - 0.18) / 2 + 0.02, 0);
+  add(new THREE.SphereGeometry(0.04, 8, 6), m.iron, PX, S.y + 0.045, 0);
+  add(new THREE.CylinderGeometry(0.028, 0.028, S.x - PX, 8), m.iron, (S.x + PX) / 2, S.y + 0.045, 0, 0, 0, Math.PI / 2);
+  add(new THREE.SphereGeometry(0.036, 8, 6), m.iron, S.x, S.y + 0.045, 0);
+  add(new THREE.CylinderGeometry(0.03, 0.022, 0.05, 8), m.iron, S.x, S.y + 0.02, 0);
+  add(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 8), m.brass, S.x, S.y - 0.008, 0);
+  let spin = 0, w = 0, pullT = 9, wasOn = false;
+  const poseCord = (ext) => { cord.scale.x = 0.07 + ext; cord.position.set(-0.535 - cord.scale.x / 2, 0.24, 0); grip.position.set(-0.535 - cord.scale.x, 0.24, 0); };
+  poseCord(0);
+  const setFuel = (f) => {
+    if (!sandFuel) return;
+    sandFuel.visible = f > 0.005;
+    sandFuel.scale.set(0.8 + 0.2 * f, Math.max(0.02, f), 0.8 + 0.2 * f); sandFuel.position.y = HY0 + 0.005 + (HH - 0.01) * f / 2;
+  };
+  return {
+    group: g, setFuel,
+    tick(dt, on, clock) {
+      if (on && !wasOn) pullT = 0; // starting: the cord gets pulled
+      wasOn = on; pullT += dt;
+      w += ((on ? 30 : 0) - w) * Math.min(1, dt * (on ? 4 : 1.5)); // the flywheel spins up and coasts down
+      spin += w * dt; fly.rotation.z = spin; pulley.rotation.z = spin * 2.4;
+      poseCord(pullT < 0.5 ? 0.16 * bell(pullT / 0.5) : 0);
+      const shake = on ? 1 : w / 30;
+      engine.position.set(0, Math.sin(clock * 83) * 0.0018 * shake, Math.sin(clock * 71) * 0.0014 * shake);
+      engine.rotation.z = Math.sin(clock * 67) * 0.004 * shake;
+      return on ? 0.85 + 0.15 * Math.sin(clock * 17) : 0; // a steady flow
+    },
+    stroke() { return { on: false, lever: 0, stomp: 0 }; },
+  };
+}
+const BUILD = { hand: buildHand, foot: buildFoot, motor: buildMotor };
 
 /** A tube from a list of [s, h] points (s metres along `inward`, h along `up`), rebuilt whenever the water level moves. */
 function hoseGeometry(pts, inward, up) {
@@ -49,10 +192,13 @@ function hoseGeometry(pts, inward, up) {
 export function createPumpStation(scene, hf) {
   // --- the real pump + sack + hose ---
   const root = new THREE.Group(); root.visible = false; scene.add(root);
-  const pump = buildPump(REAL); root.add(pump.group);
+  // the three models (only the one of the pump you own is shown): hand, foot and motor
+  const models = { hand: BUILD.hand(REAL), foot: BUILD.foot(REAL), motor: BUILD.motor(REAL, true) };
+  let kind = 'hand', spout = SPOUTS.hand, sackK = 1;
+  for (const k in models) models[k].group.visible = k === kind;
   // the sack: a canvas bladder lying on the wall top under the spout; its size and colour show how full it is
   const sackMat = new THREE.MeshLambertMaterial({ color: CANVAS_DRY.clone(), flatShading: true });
-  const sack = new THREE.Group(); sack.position.set(SACK_X, 0, 0); root.add(sack);
+  const sack = new THREE.Group(); sack.position.set(spout.x, 0, 0); root.add(sack);
   const bag = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), sackMat); sack.add(bag);
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.05, 8), sackMat); sack.add(neck);
   const tie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.008, 4, 8), REAL.dark); tie.rotation.x = Math.PI / 2; sack.add(tie);
@@ -68,16 +214,17 @@ export function createPumpStation(scene, hf) {
 
   // --- the ghost ---
   const ghostMat = new THREE.MeshBasicMaterial({ color: '#7ee08a', transparent: true, opacity: 0.45, depthWrite: false });
-  const ghostMats = { iron: ghostMat, dark: ghostMat, red: ghostMat, wood: ghostMat, brass: ghostMat };
+  const ghostMats = new Proxy({}, { get: () => ghostMat }); // every part of the ghost is the one see-through material
   const ghost = new THREE.Group(); ghost.visible = false; scene.add(ghost);
-  const gp = buildPump(ghostMats); ghost.add(gp.group); gp.handle.rotation.z = HANDLE_REST;
-  const ghostSack = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), ghostMat); ghostSack.position.set(SACK_X, 0.06, 0); ghostSack.scale.set(0.9, 0.35, 0.9); ghost.add(ghostSack);
+  const ghosts = { hand: BUILD.hand(ghostMats), foot: BUILD.foot(ghostMats), motor: BUILD.motor(ghostMats, false) };
+  for (const k in ghosts) { ghosts[k].group.visible = k === kind; ghost.add(ghosts[k].group); }
+  const ghostSack = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), ghostMat); ghostSack.position.set(spout.x, 0.06, 0); ghostSack.scale.set(0.9, 0.35, 0.9); ghost.add(ghostSack);
   ghost.traverse((o) => { if (o.isMesh) o.renderOrder = 4; });
   const GOOD = new THREE.Color('#7ee08a'), BAD = new THREE.Color('#ff6a5a');
 
   // --- state ---
   let wall = null, placed = null, base = new THREE.Vector3(), up = new THREE.Vector3(), inward = new THREE.Vector3(), reach = 3, groundH = 0.6;
-  let hoseLevel = NaN, phase = 0, handleAngle = HANDLE_REST, pumpingNow = false, clock = 0, gush = 0;
+  let hoseLevel = NaN, pumpingNow = false, clock = 0, gush = 0;
   const _x = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4(), _d = { x: 0, y: 0, z: 0 }, _t = new THREE.Vector3();
 
   /** Put a group on the wall at the pump's spot: up = the planet's up there, +z out of the enclosure, +x along the wall. */
@@ -137,10 +284,38 @@ export function createPumpStation(scene, hf) {
   }
   // the pump, sack, stream and drops live in `frameHolder` (the pump frame); the hose and strainer live in the world
   const frameHolder = new THREE.Group(); root.add(frameHolder);
-  frameHolder.add(pump.group, sack, stream, drops[0], drops[1], drops[2], drops[3], drops[4], drops[5]);
+  frameHolder.add(models.hand.group, models.foot.group, models.motor.group, sack, stream, drops[0], drops[1], drops[2], drops[3], drops[4], drops[5]);
+
+  // --- smoke: a few grey puffs that rise from the exhaust while the engine runs (reused, nothing allocated per frame) ---
+  const puffGeo = new THREE.IcosahedronGeometry(0.05, 0), puffs = [];
+  for (let i = 0; i < SMOKE.n; i++) {
+    const mat = new THREE.MeshLambertMaterial({ color: '#6c7276', transparent: true, opacity: 0, depthWrite: false, flatShading: true });
+    const mesh = new THREE.Mesh(puffGeo, mat); mesh.visible = false; frameHolder.add(mesh); puffs.push({ mesh, age: SMOKE.life, seed: i * 1.7 });
+  }
+  let smokeTimer = 0;
+  function updateSmoke(dt, running) {
+    smokeTimer -= dt;
+    for (const p of puffs) {
+      if (p.age < SMOKE.life) p.age += dt;
+      else if (running && smokeTimer <= 0) { p.age = 0; smokeTimer = SMOKE.life / SMOKE.n; } // a free puff starts (one every life / n seconds)
+      const t = p.age / SMOKE.life, live = t < 1;
+      p.mesh.visible = live;
+      if (!live) continue;
+      p.mesh.position.set(SMOKE.tip.x + 0.16 * t + Math.sin(p.seed + t * 5) * 0.02, SMOKE.tip.y + 0.55 * t, SMOKE.tip.z + 0.05 * t + Math.cos(p.seed + t * 4) * 0.02);
+      p.mesh.scale.setScalar(0.5 + 2 * t);
+      p.mesh.material.opacity = 0.8 * (1 - t) * Math.min(1, t * 8);
+    }
+  }
 
   return {
     setPlaced,
+    /** Which pump of the ladder you own (1..5): the model, the sack's size and the ghost follow it. */
+    setStep(n) {
+      kind = (PUMPS[Math.max(1, Math.min(PUMPS.length, n)) - 1] || PUMPS[0]).kind;
+      spout = SPOUTS[kind]; sackK = SACK_K[kind];
+      for (const k in models) { models[k].group.visible = k === kind; ghosts[k].group.visible = k === kind; }
+      sack.position.x = spout.x; sack.scale.setScalar(sackK); ghostSack.position.x = spout.x; ghostSack.scale.set(0.9 * sackK, 0.35 * sackK, 0.9 * sackK);
+    },
     /** Show the placement ghost at `spot` (from pumpSpot; green when spot.valid), or hide it with null. */
     setGhost(w, spot) {
       ghost.visible = !!(w && spot);
@@ -148,42 +323,41 @@ export function createPumpStation(scene, hf) {
       ghostMat.color.copy(spot.valid ? GOOD : BAD);
       frame(ghost, w, spot);
     },
-    /** Every frame: wall (for the water level), how full the sack is (sips), whether the handle is being worked. */
-    update(dt, { w, sackSips = 0, pumping = false }) {
+    /** Every frame: wall (for the water level), how full the sack is (sips) and its size, whether the handle / pedal is being worked
+     *  (`pumping`), whether a motor runs, and a motor's fuel (0..1 of its hopper). */
+    update(dt, { w, sackSips = 0, sackMax = 20, pumping = false, running = false, fuel = 0 }) {
       if (!placed || !w) { pumpingNow = false; return; }
       clock += dt;
-      if (pumping) phase += dt * Math.PI * 2 * STROKE_HZ;
+      const model = models[kind], on = kind === 'motor' ? running : pumping;
       pumpingNow = pumping;
-      const target = pumping ? HANDLE_MID + HANDLE_AMP * Math.sin(phase) : HANDLE_REST;
-      handleAngle += (target - handleAngle) * Math.min(1, dt * (pumping ? 30 : 8));
-      pump.handle.rotation.z = handleAngle;
-      // water gushes on the down stroke (the arm end goes down while cos(phase) > 0)
-      const push = pumping ? Math.max(0, Math.cos(phase)) : 0;
+      if (kind === 'motor') { model.setFuel(fuel); }
+      const push = model.tick(dt, on, clock);
       gush += (push - gush) * Math.min(1, dt * 30);
-      const f = Math.max(0, Math.min(1, sackSips / PUMP_TANK));
-      const pulse = pumping ? 0.03 * Math.sin(phase * 2) : 0;
+      if (kind === 'motor') updateSmoke(dt, running);
+      const f = Math.max(0, Math.min(1, sackSips / sackMax));
+      const pulse = on ? 0.03 * Math.sin(clock * Math.PI * 2 * 3.4) : 0;
       const sx = 0.55 + 0.5 * f + pulse, sy = 0.16 + 0.86 * f + pulse * 0.5;
       bag.scale.set(sx, sy, sx); bag.position.y = 0.2 * sy - 0.012;
       neck.position.y = 0.4 * sy - 0.02; tie.position.y = neck.position.y + 0.02;
       sackMat.color.copy(CANVAS_DRY).lerp(CANVAS_WET, f * 0.9);
-      const top = 0.4 * sy + 0.04;
+      const top = 0.4 * sy * sackK + 0.04;
       stream.visible = gush > 0.08 && f < 1 - 1e-6;
       if (stream.visible) {
-        const hgt = Math.max(0.02, SPOUT.y - top - 0.02);
-        stream.scale.set(0.6 + 0.8 * gush, hgt, 0.6 + 0.8 * gush); stream.position.set(SPOUT.x, SPOUT.y - 0.02 - hgt / 2, 0);
+        const hgt = Math.max(0.02, spout.y - top - 0.02);
+        stream.scale.set(0.6 + 0.8 * gush, hgt, 0.6 + 0.8 * gush); stream.position.set(spout.x, spout.y - 0.02 - hgt / 2, 0);
       }
       for (let i = 0; i < DROPS; i++) {
         const d = drops[i], k = (clock * 2.6 + i / DROPS) % 1;
         d.visible = stream.visible && gush > 0.3;
-        if (d.visible) d.position.set(SPOUT.x + Math.sin(i * 2.1 + clock * 9) * 0.03 * k, top + 0.01 + Math.sin(k * Math.PI) * 0.07, Math.cos(i * 2.1) * 0.05 * k);
+        if (d.visible) d.position.set(spout.x + Math.sin(i * 2.1 + clock * 9) * 0.03 * k, top + 0.01 + Math.sin(k * Math.PI) * 0.07, Math.cos(i * 2.1) * 0.05 * k);
       }
       // the hose follows the inner water level
       const lv = visualLevel(w);
       if (!(Math.abs(lv - hoseLevel) < 0.003)) { hoseLevel = lv; buildHose(); }
       else if ((hoseCheck += dt) > 0.5) { hoseCheck = 0; if (Math.abs(hoseSignature() - hoseGround) > 0.01) buildHose(); } // sand thrown under it
     },
-    /** For the first-person hand: is the handle being worked, and where in the stroke (-1 = top .. 1 = bottom). */
-    stroke() { return { on: pumpingNow, lever: Math.sin(phase) }; },
+    /** For the first-person hand and camera: { on: the hand pump's lever is worked, lever: -1 (top) .. 1 (bottom), stomp: 0..1 how far the foot pedal is pressed }. */
+    stroke() { return models[kind].stroke(pumpingNow); },
     /** The pump's foot in world coordinates (null when not placed). */
     position(out) { return placed ? out.copy(base) : null; },
   };

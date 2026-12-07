@@ -5,8 +5,8 @@ import { SHOP_ITEMS, itemState, furnaceText, bagCounts, bagValue } from '../game
 import { kindOf } from '../game/treasure.js';
 import { TREASURE_ICONS } from './treasureIcons.js';
 import { BRANCHES } from '../game/upgrades.js';
-import { TOOL_ICONS, CARRY_ICONS, PUMP_ICON } from './hotbar.js';
-import { PUMP_RATE, PUMP_TANK, TREASURE } from '../config.js';
+import { TOOL_ICONS, CARRY_ICONS, PUMP_ICON, FOOT_PUMP_ICON, MOTOR_PUMP_ICON } from './hotbar.js';
+import { TREASURE } from '../config.js';
 
 export const COIN = `<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f7c948" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="6.6" fill="none" stroke="#c98f1a" stroke-width="1.4"/><path d="M12 8v8M9.8 10.2c0-1 1-1.6 2.2-1.6s2.2.6 2.2 1.5c0 1.9-4.4 1.2-4.4 3.2 0 .9 1 1.5 2.2 1.5s2.2-.6 2.2-1.5" fill="none" stroke="#c98f1a" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 const LOCK = `<svg class="lock" viewBox="0 0 32 32"><path d="M11 14v-3.5a5 5 0 0 1 10 0V14" fill="none" stroke="#e9e2d2" stroke-width="2.4"/><rect x="8.500" y="14" width="15" height="11" rx="2" fill="#e9e2d2"/><circle cx="16" cy="19" r="1.800" fill="#4a5a60"/></svg>`;
@@ -18,11 +18,11 @@ const COINI = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#f7
 const SAND = `<svg class="sand" viewBox="0 0 16 16"><path d="M1.500 14c1-4 3.500-8 6.500-8s5.500 4 6.500 8z" fill="#e9cf8f" stroke="#a8884a" stroke-width="1.200" stroke-linejoin="round"/></svg>`;
 // the treasure net: a round hoop with a woven bag hanging under it and a wooden handle
 const NETI = `<svg viewBox="0 0 32 32"><path d="M15 15L26 29" stroke="#8a5a30" stroke-width="3" stroke-linecap="round"/><path d="M6 10c0 11 4 17 8 17s8-6 8-17z" fill="#e6d3a0" fill-opacity=".35" stroke="#a8884a" stroke-width="1.200" stroke-linejoin="round"/><path d="M8 14h12M9 19h10M11 24h6M10 10l2 16M14 10v17M18 10l-2 16" fill="none" stroke="#a8884a" stroke-width="1"/><ellipse cx="14" cy="10" rx="9" ry="3.200" fill="none" stroke="#8a5a30" stroke-width="2.200"/></svg>`;
-const ICONS = { net: NETI, shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
+const ICONS = { net: NETI, shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, foot: FOOT_PUMP_ICON, motor: MOTOR_PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
 const HANDS_ICON = `<svg viewBox="0 0 32 32"><path d="M8 26V13a2 2 0 0 1 4 0v-3a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v10c0 4-3 6-7 6h-3c-3 0-6-2-6-6z" fill="#e2b088" stroke="#8a5a38" stroke-width="1.400" stroke-linejoin="round"/></svg>`;
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.group === 'furnace' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${PUMP_RATE} sips / s · sack ${PUMP_TANK}`);
+const stat = (item) => (item.group === 'furnace' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ' · burns sand' : ''}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
@@ -106,6 +106,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   const card = (item) => {
     const st = itemState(up, wallet.money, item), body = `${`<svg class="ic" viewBox="0 0 32 32">${ICONS[item.icon].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`}<b>${item.name}</b><span class="st">${stat(item)}</span>`;
     if (st === 'owned') return `<div class="card owned">${body}<span class="price">${TICK}</span></div>`;
+    if (st === 'soon') return `<div class="card locked soon">${body}<span class="price">soon</span>${LOCK}</div>`;
     if (st === 'locked') return `<div class="card locked">${body}${priceRow(item)}${LOCK}</div>`;
     return `<button class="card ${st === 'poor' ? 'poor' : ''} ${bought === item.id ? 'bought' : ''}" data-id="${item.id}">${body}${priceRow(item)}</button>`;
   };

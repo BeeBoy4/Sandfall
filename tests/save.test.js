@@ -6,6 +6,7 @@ import { newSurvival } from '../src/game/survival.js';
 import { dirFromPole } from '../src/world/landmarks.js';
 import { PLANET_RADIUS as R } from '../src/config.js';
 import { CELL_COUNT } from '../src/world/cubeSphere.js';
+import { newPump } from '../src/game/pump.js';
 
 function makeGame() {
   const heightfield = new Heightfield();
@@ -164,7 +165,7 @@ test('pail and pump (sack, placement) round trip; a pump without a wall is not p
   const g = makeGame();
   g.pail = { sips: 3 }; g.pump = { sack: 6.5, placed: null };
   const back = deserialize(serialize(g), new Heightfield());
-  expect(back.pail).toEqual({ sips: 3 }); expect(back.pump).toEqual({ sack: 6.5, placed: null });
+  expect(back.pail).toEqual({ sips: 3 }); expect(back.pump).toEqual({ ...newPump(), sack: 6.5 });
   g.pump = { sack: 2, placed: { x: 1, y: 2, n: 0.5 } }; // no wall in this game
   expect(deserialize(serialize(g), new Heightfield()).pump.placed).toBeNull();
 });
@@ -172,7 +173,7 @@ test('old saves: pump tank becomes the sack, salty mug loads empty, no pail', ()
   const old = JSON.parse(serialize(makeGame()));
   old.pump = { tank: 9 }; old.surv.mugSalt = true; old.surv.mugSips = 2; delete old.pail;
   const back = deserialize(JSON.stringify(old), new Heightfield());
-  expect(back.pump).toEqual({ sack: 9, placed: null }); expect(back.surv.mugSips).toBe(0); expect(back.pail).toEqual({ sips: 0 });
+  expect(back.pump).toEqual({ ...newPump(), sack: 9 }); expect(back.surv.mugSips).toBe(0); expect(back.pail).toEqual({ sips: 0 });
 });
 
 test('both sand pools are saved; older saves without a sack load with an empty one', () => {

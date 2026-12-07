@@ -32,11 +32,20 @@ function ICONS_HAND() { return `<svg viewBox="0 0 32 32">${ICONS_HAND_PATH()}</s
 
 // the hand pump for slot 5 while you carry it: a cast-iron pump (barrel, head, curved spout) with a red lever handle and a canvas sack under the spout
 export const PUMP_ICON = `<svg viewBox="0 0 32 32"><path d="M6 6.500L21 11" stroke="#8e2a22" stroke-width="3" stroke-linecap="round"/><path d="M6 6.500L21 11" stroke="#d1473b" stroke-width="1.600" stroke-linecap="round"/><rect x="4" y="4.500" width="4" height="4" rx="1.500" fill="#a8743f" stroke="#5c3a1c" stroke-width="1" transform="rotate(16 6 6.500)"/><path d="M19 9.500h5.600v3H19z" fill="#4a5258" stroke="#1d2226" stroke-width="1.200" stroke-linejoin="round"/><path d="M19.800 12.500h3.800l1 11.500h-5.800z" fill="#4c555c" stroke="#1d2226" stroke-width="1.300" stroke-linejoin="round"/><path d="M14.400 15.500h5.800v3h-5.800zM13 15.500c-1 0-1.600.6-1.600 1.600v1.800" fill="none" stroke="#1d2226" stroke-width="1.200"/><path d="M20 15.800h-6.400c-1.600 0-2.400.9-2.400 2.200v2.200" fill="none" stroke="#4c555c" stroke-width="3" stroke-linecap="round"/><path d="M20 15.800h-6.400c-1.600 0-2.400.9-2.400 2.200v2.200" fill="none" stroke="#1d2226" stroke-width=".8" stroke-linecap="round" opacity=".6"/><rect x="17.500" y="23.500" width="9.500" height="3" rx="1.200" fill="#2a3035" stroke="#1d2226" stroke-width="1"/><path d="M5 30c0-4 2.200-6.600 6.400-6.600S18 26 18 30c0 .5-.6.800-1.400.800H6.400C5.600 30.800 5 30.500 5 30z" fill="#d6c99f" stroke="#7a6a3e" stroke-width="1.200" stroke-linejoin="round"/><path d="M9.800 23.400h3.200" stroke="#7a6a3e" stroke-width="1.800" stroke-linecap="round"/></svg>`;
+// the foot pump (slot 5 while you carry it): a wooden base, a dark accordion bellows under a big tilted pedal, a brass spout over the sack
+export const FOOT_PUMP_ICON = `<svg viewBox="0 0 32 32"><rect x="19" y="27.500" width="12.500" height="2.800" rx=".8" fill="#b98349" stroke="#5c3a1c" stroke-width="1"/><rect x="21" y="25.200" width="8.500" height="2.400" rx="1" fill="#2a2c2e" stroke="#0e0f10" stroke-width=".8"/><rect x="22.200" y="22.800" width="6.200" height="2.400" rx="1" fill="#3a3d40" stroke="#0e0f10" stroke-width=".8"/><rect x="21" y="20.400" width="8.500" height="2.400" rx="1" fill="#2a2c2e" stroke="#0e0f10" stroke-width=".8"/><path d="M11 15.500L29 9.500l2 3.600-18.200 6.400z" fill="#b98349" stroke="#5c3a1c" stroke-width="1.200" stroke-linejoin="round"/><path d="M17 16.200l9.500-3.200 1 1.800-9.500 3.200z" fill="#2a2c2e"/><circle cx="11.800" cy="17.500" r="1.600" fill="#d3a845" stroke="#7a5a1a" stroke-width=".8"/><path d="M12 19.500v2.800" stroke="#4c555c" stroke-width="2.600" stroke-linecap="round"/><path d="M5 30c0-4 2.200-6.600 6.400-6.600S18 26 18 30c0 .5-.6.800-1.400.800H6.400C5.600 30.800 5 30.500 5 30z" fill="#d6c99f" stroke="#7a6a3e" stroke-width="1.200" stroke-linejoin="round"/><path d="M9.800 23.400h3.200" stroke="#7a6a3e" stroke-width="1.800" stroke-linecap="round"/></svg>`;
+// the motor pump: an orange engine on a frame with a flywheel, a sand hopper on top, an exhaust pipe with a puff of smoke, the sack beside it
+export const MOTOR_PUMP_ICON = `<svg viewBox="0 0 32 32"><rect x="17" y="27.200" width="14.500" height="2.800" rx=".8" fill="#343d43" stroke="#14171a" stroke-width="1"/><rect x="19" y="14.500" width="11.500" height="12.700" rx="1.800" fill="#e8742a" stroke="#8c3a10" stroke-width="1.300"/><rect x="21" y="11.600" width="7.500" height="3" rx=".8" fill="#b4511a" stroke="#6a2a0a" stroke-width=".9"/><path d="M17.600 4.200h6.800l-1.400 6.200h-4z" fill="#d8e8ee" fill-opacity=".85" stroke="#4a5258" stroke-width="1.100" stroke-linejoin="round"/><path d="M18.800 6.600h4.400l-.9 3.600h-2.600z" fill="#e2c47d"/><rect x="27.200" y="4.800" width="2.200" height="7.200" rx=".8" fill="#4a5258" stroke="#14171a" stroke-width=".8"/><circle cx="28.600" cy="3" r="2" fill="#b9bec2" fill-opacity=".85"/><circle cx="25" cy="3" r="1.300" fill="#b9bec2" fill-opacity=".55"/><circle cx="24.800" cy="21" r="4.600" fill="#343d43" stroke="#14171a" stroke-width="1"/><path d="M20.800 19l8 4M20.800 23l8-4" stroke="#aab4ba" stroke-width="1.500" stroke-linecap="round"/><circle cx="24.800" cy="21" r="1.200" fill="#d3a845"/><path d="M19 19.500h-4.500v4" fill="none" stroke="#5d6a73" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 30c0-4 2.200-6.600 6.400-6.600S18 26 18 30c0 .5-.6.800-1.400.800H6.400C5.600 30.800 5 30.500 5 30z" fill="#d6c99f" stroke="#7a6a3e" stroke-width="1.200" stroke-linejoin="round"/><path d="M9.800 23.400h3.200" stroke="#7a6a3e" stroke-width="1.800" stroke-linecap="round"/></svg>`;
+export const PUMP_ICONS = { hand: PUMP_ICON, foot: FOOT_PUMP_ICON, motor: MOTOR_PUMP_ICON };
 // the bailing scoop for slot 5 (until you own the pump): a big grey tin jug with a pouring lip and a side handle (the clay mug in slot 2 is small, brown and round)
 export const PAIL_ICON = `<svg viewBox="0 0 32 32"><path d="M23 9.500c5-1 7.500 1.500 7.500 6s-3 7.500-8 7.500" fill="none" stroke="#4a5258" stroke-width="3" stroke-linecap="round"/><path d="M23 9.500c5-1 7.500 1.500 7.500 6s-3 7.500-8 7.500" fill="none" stroke="#b4bcc2" stroke-width="1.300" stroke-linecap="round"/><path d="M2 6.500l4.200 2.500L6 9.500h16l.7 17.200a2 2 0 0 1-2 2.100H8.300a2 2 0 0 1-2-2.100z" fill="#b4bcc2" stroke="#4a5258" stroke-width="1.400" stroke-linejoin="round"/><path d="M6.300 14.500h16.400M6.600 22h15.800" stroke="#7e888f" stroke-width="1.200"/><path d="M8.500 11v14" stroke="#e9eef1" stroke-width="1.600" stroke-linecap="round" opacity=".7"/><ellipse cx="14" cy="9.500" rx="8" ry="2" fill="#76927f" stroke="#4a5258" stroke-width="1.300"/></svg>`;
 
 // slot 5 once the pump stands on the wall: your free hand (no pail), a red pump lever above it; the pump's sack shows as the bar
 export const FREE_HAND_ICON = `<svg viewBox="0 0 32 32"><path d="M5 5.500L25 9" stroke="#8e2a22" stroke-width="3.200" stroke-linecap="round"/><path d="M5 5.500L25 9" stroke="#d1473b" stroke-width="1.700" stroke-linecap="round"/><g transform="translate(5.500 7) scale(.78)">${ICONS_HAND_PATH()}</g></svg>`;
+// ... and for the foot and motor pumps the same free hand under a little wooden pedal / orange engine instead of the lever
+export const FREE_HAND_ICONS = { hand: FREE_HAND_ICON,
+  foot: `<svg viewBox="0 0 32 32"><path d="M3.500 8.500L26 3.500l1.800 3.600-22.400 5z" fill="#b98349" stroke="#5c3a1c" stroke-width="1.100" stroke-linejoin="round"/><rect x="10" y="9.600" width="9" height="3" rx="1" fill="#2a2c2e"/><g transform="translate(5.500 7) scale(.78)">${ICONS_HAND_PATH()}</g></svg>`,
+  motor: `<svg viewBox="0 0 32 32"><rect x="6" y="3.500" width="13" height="7" rx="1.500" fill="#e8742a" stroke="#8c3a10" stroke-width="1"/><circle cx="23.500" cy="7" r="3.600" fill="#343d43" stroke="#14171a" stroke-width=".8"/><path d="M21.500 5.500l4 3M21.500 8.500l4-3" stroke="#aab4ba" stroke-width="1"/><rect x="8" y="1" width="2" height="3" fill="#4a5258"/><g transform="translate(5.500 7) scale(.78)">${ICONS_HAND_PATH()}</g></svg>` };
 
 // the sandbag wall for slot 4: a short run of stacked burlap bags
 const WALL_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
@@ -76,11 +85,14 @@ export function createHotbar() {
     #hotbar .slot.rows2 svg { width: 32px; height: 32px; }
     #hotbar .pumpbar { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
     #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #3f9fc9; }
+    #hotbar .fuelbar { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
+    #hotbar .fuelbar i { display: block; height: 100%; width: 0; background: #e2c47d; }
     #hotbar .slot.haspump .pumpbar { display: block; }
+    #hotbar .slot.hasfuel .fuelbar { display: block; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
   </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' || s.id === 'pump' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
-    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span>` : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
+    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span>` : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.mugsips'), pailBox = el.querySelector('.pailsips');
@@ -104,7 +116,7 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpPlaced = false, sackSips = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       // the counter only ever shows the SACK once you own it (sack sand / sack max, whatever is in your hand); the tool's load is the badge on slot 3.
@@ -127,16 +139,18 @@ export function createHotbar() {
         wallSlot.classList.toggle('locked', !wall);
         wallSlot.classList.toggle('placed', wallLook === 'placed');
       }
-      const pumpLook = pump ? (pumpPlaced ? 'hand' : 'pump') : wall ? 'pail' : 'lock';
-      if (pumpLook !== pumpShown) {
-        pumpShown = pumpLook;
-        pumpSlot.querySelector('.icon').innerHTML = pumpLook === 'lock' ? ICONS.pump : pumpLook === 'hand' ? FREE_HAND_ICON : pumpLook === 'pail' ? PAIL_ICON : PUMP_ICON;
+      const pumpLook = pump ? (pumpPlaced ? 'hand' : 'pump') : wall ? 'pail' : 'lock', pumpKey = pumpLook + (pumpLook === 'pump' || pumpLook === 'hand' ? pumpKind : '');
+      if (pumpKey !== pumpShown) {
+        pumpShown = pumpKey;
+        pumpSlot.querySelector('.icon').innerHTML = pumpLook === 'lock' ? ICONS.pump : pumpLook === 'hand' ? FREE_HAND_ICONS[pumpKind] || FREE_HAND_ICON : pumpLook === 'pail' ? PAIL_ICON : PUMP_ICONS[pumpKind] || PUMP_ICON;
         pumpSlot.classList.toggle('locked', pumpLook === 'lock');
         pumpSlot.classList.toggle('haspump', !!pump);
         pailBox.style.display = pumpLook === 'pail' ? '' : 'none';
       }
       if (pumpLook === 'pail') fillDots(pailDots, pailSips);
-      if (pump) pumpSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / PUMP_TANK)) * 100}%`;
+      if (pump) pumpSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / sackMax)) * 100}%`;
+      pumpSlot.classList.toggle('hasfuel', pump && fuel >= 0); // a motor pump also shows its sand fuel as a thin sand-coloured bar over the sack bar
+      if (pump && fuel >= 0) pumpSlot.querySelector('.fuelbar i').style.width = `${Math.max(0, Math.min(1, fuel / fuelMax)) * 100}%`;
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);
       // the sand count shows on whatever is holding the sand (the selected hands or tool slot)

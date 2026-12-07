@@ -79,9 +79,9 @@ export function deserialize(str, heightfield) {
   pos.setLength(PLANET_RADIUS + heightfield.groundHeight(pos));
   // health: old saves have none (full); a saved 0 can't happen (you'd have passed out), treat as full
   const health = fin(w.health) && w.health > 0 ? Math.min(HEALTH_MAX, w.health) : HEALTH_MAX;
-  const pumpL = pumpFromSave(d.pump);
-  if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
   const up = sanitizeUpgrades(d.upgrades); // older saves have none: start without upgrades
+  const pumpL = pumpFromSave(d.pump, up.shop.pump); // the sack and fuel are capped to the pump step you own
+  if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
   const treasure = treasureFromSave(d.treasure); // older saves: none (the seabed's treasure is generated; `collected` remembers what you took)
   const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {

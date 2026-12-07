@@ -69,8 +69,21 @@ export const SHOP_RANGE = 3.2; // metres from the stall's centre where E opens t
 export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
 export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
 export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand
-export const PUMP_RATE = 2.5; // sips pumped per second while you work the handle
-export const PUMP_TANK = 20; // sips the pump's water sack holds
+// The pump ladder (design §7.20): owned step = upgrades.shop.pump (0 = none, 1..5). Each step replaces the one before it.
+//   kind: how it works ('hand' lever, 'foot' pedal, 'motor' burns sand); rate: sips per second; tank: sips the water sack holds;
+//   back / fwd: how far its parts reach along the wall top behind / ahead of its foot (metres; the whole footprint must be on the wall top);
+//   soon: in the data but not for sale yet (Double motor pump and Giant pump come in a later task).
+export const PUMPS = [
+  { id: 'pump', name: 'Hand pump', kind: 'hand', price: 50, rate: 2.5, tank: 20, back: 0.9, fwd: 0.6 },
+  { id: 'foot', name: 'Foot pump', kind: 'foot', price: 120, rate: 5, tank: 40, back: 0.9, fwd: 0.65 },
+  { id: 'motor', name: 'Motor pump', kind: 'motor', price: 320, rate: 8, tank: 80, back: 0.85, fwd: 0.7 },
+  { id: 'motor2', name: 'Double motor pump', kind: 'motor', price: 750, rate: 16, tank: 160, back: 0.85, fwd: 0.7, soon: true },
+  { id: 'giant', name: 'Giant pump', kind: 'motor', price: 1800, rate: 40, tank: 400, back: 0.85, fwd: 0.7, soon: true },
+];
+export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how many steps can be bought (3)
+export const PUMP_FUEL = { tank: 10, sipsPerSand: 8 }; // motors: the fuel hopper holds 10 sand; 1 sand is burnt per 8 sips pumped
+export const PUMP_RATE = PUMPS[0].rate; // sips pumped per second with the hand pump (step 1)
+export const PUMP_TANK = PUMPS[0].tank; // sips the hand pump's water sack holds (step 1)
 // Scoop pail (comes free with the wall): one scoop of seawater from inside the wall
 export const SCOOP_SIPS = 4; // the pail holds exactly one scoop
 // The furnace: three separate ladders of 5 steps each (shop, column "Furnace"). Level 0 of each is what you start with. Every step

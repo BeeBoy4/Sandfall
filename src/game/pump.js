@@ -1,14 +1,29 @@
-// The hand pump (design §7.18): a placed device. Put it on the wall top (a ghost shows where); its intake hose runs down into the
-// water inside. Stand next to it with slot 5 (your free hand) out and hold the click: the handle goes up and down and PUMP_RATE sips/s move from
-// the enclosure into its water sack (PUMP_TANK sips). E picks the pump up together with its sack; F at the evaporator dumps the sack.
-// Pure rules, no DOM and no rendering.
-import { PLANET_RADIUS as R, PUMP_RANGE, PUMP_PLACE_REACH, PUMP_RATE, PUMP_TANK, WALL_TOP } from '../config.js';
+// The pump ladder (design §7.18, §7.20): a placed device. Put it on the wall top (a ghost shows where); its intake hose runs down into the
+// water inside. Hand and foot pumps: stand next to it with slot 5 (your free hand) out and hold the click: the lever / pedal goes and the
+// pump's `rate` sips/s move from the enclosure into its water sack (`tank` sips). Motor pumps run by themselves while they have fuel (sand:
+// PUMP_FUEL.sipsPerSand sips pumped per sand). E picks the pump up together with its sack (and fuel); F at the evaporator dumps the sack.
+// Which step it is (1..5, config PUMPS) is `pump.step`, kept in step with upgrades.shop.pump. Pure rules, no DOM and no rendering.
+import { PLANET_RADIUS as R, PUMP_RANGE, PUMP_PLACE_REACH, PUMPS, PUMP_FUEL, WALL_TOP } from '../config.js';
 import { corners, localToDir, drain } from './wall.js';
 import { pourAmount, evapStats } from './evaporator.js';
 
-/** sack: sips of seawater in the water sack. placed: null while you carry the pump, else { x, y, n } where (x, y) is the spot on
+/** step: which pump of the ladder you own (1..5). sack: sips of seawater in the water sack. fuel: sand in a motor's hopper.
+ *  running: a motor is pumping right now (not saved). placed: null while you carry the pump, else { x, y, n } where (x, y) is the spot on
  *  the wall's outline in the wall's local metres (see wall.js) and n the angle of the outline's outward normal there. */
-export function newPump() { return { sack: 0, placed: null }; }
+export function newPump(step = 1) { return { step: clampStep(step), sack: 0, fuel: 0, running: false, placed: null }; }
+const clampStep = (n) => Math.max(1, Math.min(PUMPS.length, Number.isInteger(n) ? n : 1));
+/** The ladder entry (config PUMPS) of the pump you own. */
+export const pumpSpec = (pump) => PUMPS[clampStep(pump.step) - 1];
+export const isMotor = (pump) => pumpSpec(pump).kind === 'motor';
+/** Bring the pump to ladder step `step` (a new pump replaces the old one where it stands: the sack's water stays, clamped to the new sack;
+ *  the fuel stays only in a motor). */
+export function setPumpStep(pump, step) {
+  pump.step = clampStep(step);
+  const spec = pumpSpec(pump);
+  pump.sack = Math.min(pump.sack, spec.tank);
+  pump.fuel = spec.kind === 'motor' ? Math.min(pump.fuel || 0, PUMP_FUEL.tank) : 0;
+  if (spec.kind !== 'motor') pump.running = false;
+}
 
 /** The world direction (unit {x,y,z}) of a placed pump, or null. */
 /** Height (m above sea level) of the pump's foot: the drawn wall top (WALL_TOP), or the land if that is higher. The heightfield's
@@ -27,7 +42,7 @@ export const nearPump = (w, pump, pos) => distanceToPump(w, pump, pos) <= PUMP_R
 
 /** How far the pump's parts reach along the wall from its foot: the lever's grip on one side (-x of the pump frame), the spout and the
  *  water sack on the other (+x), metres. The whole footprint has to be on the wall top, or the pump would hang in the air or sink into the bags. */
-export const PUMP_BACK = 0.9, PUMP_FWD = 0.6;
+export const PUMP_BACK = PUMPS[0].back, PUMP_FWD = PUMPS[0].fwd; // the hand pump's reach (the others: `back` / `fwd` of their PUMPS entry)
 const SNAP = 1.5; // the ghost may slide this far (metres) along the outline to the nearest spot that fits
 
 /** Where the pump would go if you looked at `view` (unit vector) from `eye` (world metres) standing at `pos`: the point of the
@@ -36,7 +51,7 @@ const SNAP = 1.5; // the ghost may slide this far (metres) along the outline to 
  *  those spots (and ones whose lever or sack would hang off the end of the wall) are skipped for the nearest spot that fits.
  *  Returns { x, y, n, dir, dist, valid, why } (valid: on the wall top and close enough to you, `dist` metres on the ground; why: null,
  *  'far' or 'land') or null when there is no wall. */
-export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH, ground = null) {
+export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH, ground = null, spec = PUMPS[0]) {
   if (!w) return null;
   // where the view ray comes down to the wall-top height (or its far end when it never does)
   let t = 0.3, px = eye.x, py = eye.y, pz = eye.z;
@@ -63,7 +78,7 @@ export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH, ground = n
     onTop = false;
     for (const c of cand) {
       if (c.d > cand[0].d + SNAP) break;
-      if (footOnWall(w, c, ground)) { spot = c; onTop = true; break; }
+      if (footOnWall(w, c, ground, spec)) { spot = c; onTop = true; break; }
     }
   }
   const dir = localToDir(w, spot.x, spot.y);
@@ -74,9 +89,9 @@ export function pumpSpot(w, eye, view, pos, reach = PUMP_PLACE_REACH, ground = n
 }
 const _g = { x: 0, y: 0, z: 0 };
 /** Is the ground at the pump's foot, its lever grip and its sack all the wall top (not the lower land or the sea)? */
-function footOnWall(w, c, ground) {
+function footOnWall(w, c, ground, spec) {
   const tx = Math.sin(c.n), ty = -Math.cos(c.n); // the pump frame's +x (the spout side) along the wall, in the wall's local metres
-  for (const o of [0, -PUMP_BACK, PUMP_FWD]) {
+  for (const o of [0, -spec.back, spec.fwd]) {
     localToDir(w, c.x + tx * o, c.y + ty * o, _g);
     if (ground(_g) < WALL_TOP - 1e-3) return false;
   }
@@ -104,20 +119,47 @@ export function pickUpPump(pump) {
   return { ok: true };
 }
 
-/** null when the pump can take water now, else why not: 'carried' (not on the wall) | 'full' (sack) | 'dry' (nothing left inside). */
+/** null when the pump can take water now, else why not: 'carried' (not on the wall) | 'full' (sack) | 'dry' (nothing left inside) | 'fuel' (a motor with an empty hopper). */
 export function pumpBlock(pump, w) {
   if (!pump.placed) return 'carried';
-  if (pump.sack >= PUMP_TANK - 1e-6) return 'full';
+  if (pump.sack >= pumpSpec(pump).tank - 1e-6) return 'full';
   if (!w || w.water <= 1e-6) return 'dry';
+  if (isMotor(pump) && pump.fuel <= 1e-9) return 'fuel';
   return null;
 }
-/** Work the handle for dt seconds: moves water from the enclosure into the sack. Returns the sips moved. */
+/** Work the pump for dt seconds (the handle or pedal for hand and foot pumps, the running engine for a motor): moves water from the
+ *  enclosure into the sack. A motor burns fuel for what it pumps and only pumps what its fuel lasts for. Returns the sips moved. */
 export function pumpTick(pump, w, dt) {
-  if (!(dt > 0) || pumpBlock(pump, w)) return 0;
-  const taken = drain(w, Math.min(PUMP_RATE * dt, PUMP_TANK - pump.sack));
+  const spec = pumpSpec(pump);
+  if (!(dt > 0) || pumpBlock(pump, w)) { if (spec.kind === 'motor') pump.running = false; return 0; }
+  let want = Math.min(spec.rate * dt, spec.tank - pump.sack);
+  if (spec.kind === 'motor') want = Math.min(want, pump.fuel * PUMP_FUEL.sipsPerSand);
+  const taken = drain(w, want);
   pump.sack += taken;
-  if (pump.sack > PUMP_TANK - 1e-6) pump.sack = PUMP_TANK;
+  if (pump.sack > spec.tank - 1e-6) pump.sack = spec.tank;
+  if (spec.kind === 'motor') {
+    pump.fuel -= taken / PUMP_FUEL.sipsPerSand;
+    if (pump.fuel < 1e-9) pump.fuel = 0;
+    pump.running = taken > 0;
+  }
   return taken;
+}
+
+/** null when sand can go into the motor's fuel hopper (placed motor, room in it, `have` sand to give), else why not: 'none' (not a motor / not placed) | 'full' | 'empty'. */
+export function fuelBlock(pump, have) {
+  if (!isMotor(pump) || !pump.placed) return 'none';
+  if (pump.fuel >= PUMP_FUEL.tank - 1e-9) return 'full';
+  if (!(have > 1e-9)) return 'empty';
+  return null;
+}
+/** F next to the motor with sand in hand: pours sand from `sand[key]` into the hopper, up to its PUMP_FUEL.tank. Returns {ok, added}. */
+export function addFuel(pump, sand, key) {
+  const block = fuelBlock(pump, sand[key] || 0);
+  if (block) return { ok: false, reason: block, added: 0 };
+  const added = Math.min(sand[key], PUMP_FUEL.tank - pump.fuel);
+  sand[key] -= added; pump.fuel += added;
+  if (sand[key] < 1e-9) sand[key] = 0;
+  return { ok: added > 0, added };
 }
 
 /** null when F can dump the carried pump's sack into the evaporator, else 'empty' | 'full'. */
@@ -138,14 +180,17 @@ export function pourPump(evap, pump) {
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 export function pumpToSave(pump) {
-  return { sack: Math.round(pump.sack * 1000) / 1000, placed: pump.placed ? { x: pump.placed.x, y: pump.placed.y, n: pump.placed.n } : null };
+  return { sack: Math.round(pump.sack * 1000) / 1000, fuel: Math.round((pump.fuel || 0) * 1000) / 1000, placed: pump.placed ? { x: pump.placed.x, y: pump.placed.y, n: pump.placed.n } : null };
 }
-/** Read a saved pump. Old saves ({ tank }) become the sack's contents, and the pump is not placed. */
-export function pumpFromSave(d) {
-  const p = newPump();
+/** Read a saved pump of ladder step `step` (what you own: upgrades.shop.pump; none counts as the hand pump). Old saves ({ tank }) become the sack's
+ *  contents, no fuel, and the pump is not placed. The sack is capped at the step's sack, the fuel at the hopper (and only a motor has any). */
+export function pumpFromSave(d, step = 1) {
+  const p = newPump(step);
   if (!d || typeof d !== 'object') return p;
+  const spec = pumpSpec(p);
   const sack = fin(d.sack) ? d.sack : fin(d.tank) ? d.tank : 0;
-  p.sack = Math.max(0, Math.min(PUMP_TANK, sack));
+  p.sack = Math.max(0, Math.min(spec.tank, sack));
+  if (spec.kind === 'motor' && fin(d.fuel)) p.fuel = Math.max(0, Math.min(PUMP_FUEL.tank, d.fuel));
   const pl = d.placed;
   if (pl && fin(pl.x) && fin(pl.y) && fin(pl.n) && Math.hypot(pl.x, pl.y) < 60) p.placed = { x: pl.x, y: pl.y, n: pl.n };
   return p;

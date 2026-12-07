@@ -12,7 +12,7 @@ const fullBench = () => { const up = newUpgrades(); up.levels.tool = 4; return u
 
 test('prices: shovel 40, sand sack 90, bucket 180, hand pump 50', () => {
   expect(SHOP_PRICES).toEqual({ shovel: 40, sack: 90, bucket: 180, pump: 50 });
-  expect(SHOP_ITEMS.filter((i) => i.group !== 'furnace' && i.group !== 'net').map((i) => [i.id, i.price])).toEqual([['shovel', 40], ['sack', 90], ['bucket', 180], ['pump', 50]]);
+  expect(SHOP_ITEMS.filter((i) => i.group !== 'furnace' && i.group !== 'net').map((i) => [i.id, i.price])).toEqual([['shovel', 40], ['sack', 90], ['bucket', 180], ['pump', 50], ['foot', 120], ['motor', 320], ['motor2', 750], ['giant', 1800]]);
 });
 
 test('the shovel needs the workbench tool ladder at its last step (toy shovel)', () => {

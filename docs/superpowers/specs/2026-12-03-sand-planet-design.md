@@ -397,7 +397,7 @@ things, the shop cards, and small counters only.
   the HUD coin counter and the hotbar keep updating behind the see-through board, `applyStats()` runs on every buy so boots, net, tool and mug looks change immediately.
   **HUD animations:** the toast and coin-pop CSS animations drop their trigger classes on `animationend` (and when the HUD is hidden), because a finished
   animation restarts when its element goes display:none -> shown, which replayed "+ Shell" and the coin bounce after Esc / Continue.
-- **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50.
+- **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50 (Foot pump 120 and Motor pump 320: the pump ladder, §7.20).
 - **Sand tools:** bought in order after the workbench ladder is at its last step (Toy shovel): Shovel (carry 10, throw 8) →
   Sand sack (carry 20, throw 8, the money-bag sack look in your left fist) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
   `game/upgrades.js`; what you own is `upgrades.shop.tool` (0..3) and `statsFor` lets the owned shop step override the tool stats
@@ -425,7 +425,53 @@ things, the shop cards, and small counters only.
   - **Picking up:** E near the pump takes it with its sack (the pump can be placed again). Carried, the sack shows in your fist, the
     hotbar slot shows a bar for the sack. F at the evaporator or hopper dumps the sack (`F - empty the sack`).
   - `render/pumpView.js` and the nozzle in the hands are gone.
-- **Not yet:** treasure and the shelf, more pumps (foot, motor, double, giant), wall upgrades, the suit.
+- **More pumps:** the pump ladder (§7.20) continues with the foot pump and the motor pump; double and giant come later.
+- **Not yet:** the double and giant pumps, wall upgrades, the suit.
+
+### 7.20 Pump ladder (money loop, slice E)
+The pump column of the shop is a ladder; each pump **replaces** the one before it. The numbers are the `PUMPS` table in `config.js`
+(plus `PUMP_FUEL`); what you own is `upgrades.shop.pump` = 0..5 (an old save's 1 is still the hand pump; steps 4 and 5 are in the data but
+not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
+
+| step | pump | price | how it works | sips/s | sack |
+|---|---|---|---|---|---|
+| 1 | Hand pump | 50 | hold click next to it, a lever | 2.5 | 20 |
+| 2 | Foot pump | 120 | hold click: you stomp a pedal, a bellows pumps; the hands stay free | 5 | 40 (a whole wall in one trip) |
+| 3 | Motor pump | 320 | runs by itself while it has fuel; **burns sand** | 8 | 80 |
+| 4 | Double motor pump | 750 | later (two hoses, same fuel per sip) | 16 | 160 |
+| 5 | Giant pump | 1800 | later | 40 | 400 |
+
+- **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor,
+  with Double and Giant shown locked with "soon" (`itemState` = `'soon'`, `buyItem` refuses). Cards read `x sips / s · sack y`, motors add
+  `· burns sand`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
+  place (same spot, `setPumpStep` keeps the sack's water, clamped to the new sack; fuel is kept only by motors), if you carry it the carried
+  one becomes the new one. Slot 5 stays: the pump while you carry it, your free hand once it stands (the slot icon shows the kind you own).
+- **Footprint:** the same rule as the hand pump (the whole footprint on the wall top, `pumpSpot(..., spec)`), with the reach `back` / `fwd`
+  of each `PUMPS` entry (hand 0.9 / 0.6, foot 0.9 / 0.65, motor 0.85 / 0.7 m).
+- **Foot pump:** hold click within `PUMP_RANGE` with slot 5 out (hint `Hold click - pump · E - pick up the pump`). Model
+  (`render/pumpStation.js`): a wooden base with iron straps, a round accordion bellows of dark rubber (six rings), a big hinged wooden foot
+  pedal with a rubber tread on top that goes down and up (about 2.1 Hz) while you pump, the bellows squashing with it, a riser pipe with a
+  brass spout over the bigger canvas sack. The water pushes on the down stroke. The camera dips a little (3 cm) with the pedal.
+  The hand does not ride a handle (only the hand pump's lever moves the fist).
+- **Motor pump:** needs no click. `pumpTick` runs every frame the game runs (`tickPump` in `main.js`, also while the shop or the workbench is
+  open; a paused game never gets there, and the menu time is not caught up): it pumps `rate` sips/s while it is placed, has fuel, the sack has
+  room and the wall holds water, and burns `PUMP_FUEL.sipsPerSand` = 8 sips per sand (1 sand = 8 sips; it only pumps what its fuel lasts for).
+  The hopper holds `PUMP_FUEL.tank` = 10 sand (80 sips = a whole sack). **F** next to the placed motor adds sand from the pool you hold (the
+  sack, or the tool/hands pool; else the other one), up to 10, hint `F - add sand (fuel x/10) · E - pick up the pump` (the F part only while
+  you have sand and it has room; the `E` part always). E picks it up, the fuel stays in it; a carried motor does not run. F at the
+  evaporator or hopper dumps the sack, as for every pump. `pump.running` (not saved) says it pumps now.
+  Model: an orange engine block on a dark frame with a red pull-cord starter (the cord is pulled out and back when it starts), a spinning
+  flywheel and a small pulley on the pump head, a glass fuel hopper on top whose sand level shows the fuel, an exhaust pipe with a muffler
+  that puffs 5 reused grey low-poly puffs (rise, grow, fade over 1.5 s; none allocated per frame), a slight vibration while running, a pump
+  head with the spout and the biggest sack.
+- **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; motors add a thin sand-coloured fuel bar above it. The carried pump has
+  its own picture per kind (hand pump; wooden pedal on a bellows; orange engine with a hopper), and the free-hand icon its own small
+  decoration (lever / pedal / engine).
+- **In the hand:** carried, the canvas sack hangs in the fist (bigger for the bigger pumps) with the pump itself hanging beside it on a rope
+  (`render/hands.js`, `setPumpKind`).
+- **Saving:** `upgrades.shop.pump` (the step), `pump` = `{ sack, fuel, placed }`; the sack is capped to the step you own, fuel is only kept for
+  motors (`pumpFromSave(d, step)`). Old saves (pump 1, no `fuel`) load as a hand pump with no fuel.
+- **Tests:** `tests/pump.test.js` (ladder, buying order, replacing a pump, foot rate, motor fuel burn and stops, adding fuel, save round trip, old save).
 
 ## 8. Build stages (each playable)
 
