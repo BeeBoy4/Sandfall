@@ -517,12 +517,9 @@ export function createHands() {
   const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.054, 0.7, 8), SLEEVE);
   armL.rotation.x = Math.PI / 2; armL.scale.set(1, 1, 0.62); armL.position.z = 0.085 + 0.35; armL.visible = false; L.hand.add(armL);
   leftRig.visible = false;
-  // the water in your cupped hands: a shallow lens (flat top + a bowl under it) a bit wider than the cup, so its rim tucks into the palms and
-  // fingers and there is no gap between the hands and the water
-  const handWater = new THREE.Group(); handWater.visible = false; scene.add(handWater);
-  { const top = new THREE.Mesh(new THREE.CircleGeometry(0.075, 32), SEAWATER_HAND); top.rotation.x = -Math.PI / 2; handWater.add(top);
-    const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.075, 32, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), SEAWATER_HAND);
-    bowl.scale.y = 0.45; handWater.add(bowl); }
+  // the water in your cupped hands: a small flat pool lying in the cup (designer: the first look, but smaller)
+  const handWater = new THREE.Mesh(new THREE.CircleGeometry(0.045, 28), SEAWATER_HAND);
+  handWater.rotation.x = -Math.PI / 2; handWater.visible = false; scene.add(handWater);
   const heapL = new THREE.InstancedMesh(grainGeo, SAND, GRAINS);
   heapL.frustumCulled = false; leftRig.add(heapL);
   const curL = JSON.parse(JSON.stringify(POSES.relaxed));
@@ -971,9 +968,9 @@ export function createHands() {
         // water cupped in both hands: a small round pool of seawater lying in the cup, with a gentle ripple
         handWater.visible = handSips > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
         if (handWater.visible) {
-          handWater.position.copy(_mc).sub(scene.position); handWater.position.y += 0.018; handWater.position.z += 0.012;
+          handWater.position.copy(_mc).sub(scene.position); handWater.position.y += 0.022; handWater.position.z += 0.012;
           const rip = 1 + Math.sin(bobT * 2.3) * 0.03;
-          handWater.scale.set(rip, 1, 0.8 * rip);
+          handWater.scale.set(rip, 0.8 * rip, 1);
         }
         const moundOn = carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
         heap.visible = moundOn; heapL.visible = moundOn;
