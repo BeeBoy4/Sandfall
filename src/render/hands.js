@@ -10,7 +10,8 @@ import { buildPumpModel } from './pumpStation.js';
 const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
 const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs from the fist by its bail, a little left so the arm does not hide it
 const CAN_SCALE = [1, 1.12, 1.25, 1.4]; // the held can grows with the Fuel can upgrade
-const CAN_HOLD = new THREE.Vector3(-0.02, 0, 0); // the can hangs from the fist's grip: lift it into view
+const CAN_RIG = { x: 0.2, y: -0.06, z: -0.5, rx: 0.6, ry: 0.7, rz: 0 }; // the wrist for the fuel can: palm down, back of the hand up
+const CAN_HOLD = new THREE.Vector3(0, 0, 0); // the can hangs from the fist's grip: lift it into view
 const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.8; // how the carried pump / fuel can are turned toward the camera
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
@@ -763,9 +764,10 @@ export function createHands() {
       }
       if (shown === 'can') {
         // the fuel can hangs from the fist by its handle: filling dips it, pouring (click / F at the motor) tips it over the tank
-        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        // (designer) wrist turned so the palm faces down, back of the hand up, fingers curled down round the handle from above
+        x = CAN_RIG.x; y = CAN_RIG.y - drop + Math.abs(Math.sin(bobT)) * bobAmp; z = CAN_RIG.z; rx = CAN_RIG.rx; ry = CAN_RIG.ry; rz = CAN_RIG.rz;
         if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.05 * k; z -= 0.04 * k; }
-        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.02 * k; z -= 0.05 * k; x -= 0.03 * k; }
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.02 * k; z -= 0.05 * k; x -= 0.03 * k; rx += 0.5 * k; }
       }
       if (shown === 'pail') {
         // the pail hangs from the fist by its wire; scooping dips it down and forward and tips it in, pouring tips it over,
@@ -862,7 +864,7 @@ export function createHands() {
         const pour = throwT < 1 ? Math.sin(throwT * Math.PI) : 0, dip = fillT < 1 ? bell(fillT, 0.35, 0.65) : 0; // tip it over the tank / lower it into the pot
         // the handle runs along the fist's grip axis (the hand's x, across the curled fingers), the can hangs from it
         hand.getWorldQuaternion(_qa); _G.set(1, 0, 0).applyQuaternion(_qa); _G.y = 0; _G.normalize();
-        _e.set(0.08 + Math.sin(bobT * 0.7) * 0.03, Math.atan2(-_G.z, _G.x) + CAN_YAW, -0.5 - 1.0 * pour - 0.15 * dip, 'YXZ');
+        _e.set(0.05 + Math.sin(bobT * 0.7) * 0.02 + 0.3 * pour, Math.atan2(-_G.z, _G.x) + CAN_YAW, -0.05 - 1.0 * pour - 0.1 * dip, 'YXZ');
         canHeld.group.quaternion.setFromEuler(_e);
         canHeld.group.scale.setScalar(CAN_SCALE[canLevel] || 1);
         canHeld.group.position.copy(_tipA).add(_v.copy(CAN_HOLD).applyQuaternion(_qa));
