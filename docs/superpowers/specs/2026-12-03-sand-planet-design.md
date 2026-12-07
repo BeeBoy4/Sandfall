@@ -486,7 +486,7 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
   (`inv.motor`, pump step >= 3 = `stats.cauldronOn`, the same condition that shows the cauldron), then available whether the pump is carried or placed. Slot 5 is
   the bailing scoop / the carried pump / your free hand once placed, for every pump (a placed motor needs no hand). Keys 1-6 and the wheel cycle over the six slots, with the
   usual rules (locked, no switching with sand on the tool). The can is:
-  a small red jerrycan (rectangular body, the X pressing on both faces, a handle on top gripped from above, palm down, the can hanging upright below the fist and growing with the Fuel can upgrade, a spout with a black cap, and a thin
+  a small red jerrycan (rectangular body, the X pressing on both faces, a handle on top gripped from above, palm down, the can hanging upright below the fist and growing with the Fuel can upgrade, a spout with a black cap on the left top corner (clear of the fist and sleeve; pouring tips it down that side), and a thin
   amber gauge on the front showing `can / canMax`, `buildFuelCan` in `hands.js`). With it out: **E at the cauldron** (fuel ready) fills it
   (`E — fill the can (x/max) · fuel ready n`, the can dips), **F or click next to the motor** pours it into the tank (`F — add fuel (x/10) · E — pick up
   the pump`, the can tips over for 0.4 s); a click with the can out anywhere else does nothing. **E next to the motor** still picks the pump up (with slot 5 or 6 out); then

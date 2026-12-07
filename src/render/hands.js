@@ -446,12 +446,12 @@ function buildFuelCan() {
   add(new THREE.BoxGeometry(0.052, 0.012, 0.016), RED, 0, -0.004, 0); // the grip bar
   for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.026, 0.016), RED, sx * 0.026, -0.015, 0);
   // the spout: a short neck leaning out at the top corner with a black cap
-  const sp = new THREE.Group(); sp.position.set(W / 2 - 0.008, TOP, 0); sp.rotation.z = -0.7; body.add(sp);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.009, 0.036, 8), RED_D); neck.position.y = 0.016; sp.add(neck);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 8), BLACK); cap.position.y = 0.04; sp.add(cap);
+  const sp = new THREE.Group(); sp.position.set(-W / 2 + 0.008, TOP, 0); sp.rotation.z = 0.95; body.add(sp); // on the left top corner, clear of the fist and sleeve
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.009, 0.044, 8), RED_D); neck.position.y = 0.02; sp.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 8), BLACK); cap.position.y = 0.048; sp.add(cap);
   // the gauge: a dark slot on the front with an amber fill
-  add(new THREE.BoxGeometry(0.012, H - 0.03, 0.003), BLACK, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.001);
-  const fill = add(new THREE.BoxGeometry(0.008, H - 0.036, 0.004), AMBER, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.002);
+  add(new THREE.BoxGeometry(0.012, H - 0.03, 0.003), BLACK, W / 2 - 0.012, TOP - H / 2, D / 2 + 0.001);
+  const fill = add(new THREE.BoxGeometry(0.008, H - 0.036, 0.004), AMBER, W / 2 - 0.012, TOP - H / 2, D / 2 + 0.002);
   return { group: g, body, spout: sp, setFill(f) { const k = Math.max(0.001, f); fill.visible = f > 0.01; fill.scale.y = k; fill.position.y = TOP - H + 0.018 + (H - 0.036) * k / 2; } };
 }
 
@@ -864,7 +864,7 @@ export function createHands() {
         const pour = throwT < 1 ? Math.sin(throwT * Math.PI) : 0, dip = fillT < 1 ? bell(fillT, 0.35, 0.65) : 0; // tip it over the tank / lower it into the pot
         // the handle runs along the fist's grip axis (the hand's x, across the curled fingers), the can hangs from it
         hand.getWorldQuaternion(_qa); _G.set(1, 0, 0).applyQuaternion(_qa); _G.y = 0; _G.normalize();
-        _e.set(0.05 + Math.sin(bobT * 0.7) * 0.02 + 0.3 * pour, CAN_YAW, -0.05 - 1.0 * pour - 0.1 * dip, 'YXZ');
+        _e.set(0.05 + Math.sin(bobT * 0.7) * 0.02 + 0.3 * pour, CAN_YAW, 0.05 + 1.0 * pour + 0.1 * dip, 'YXZ'); // the spout is on the left: pouring tips it down that side
         canHeld.group.quaternion.setFromEuler(_e);
         canHeld.group.scale.setScalar(CAN_SCALE[canLevel] || 1);
         canHeld.group.position.copy(_tipA).add(_v.copy(CAN_HOLD).applyQuaternion(_qa));
