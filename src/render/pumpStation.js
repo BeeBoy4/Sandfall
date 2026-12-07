@@ -2,7 +2,7 @@
 //  - hand pump: a classic cast-iron pump with a long red lever handle, a curved spout and a canvas water sack;
 //  - foot pump: a wooden base with a big hinged foot pedal on a round accordion bellows (dark rubber), a spout and a bigger sack;
 //  - motor pump: a small orange engine on a frame with a pull-cord starter, a spinning flywheel, an exhaust pipe that puffs grey smoke
-//    while it runs, a little glass fuel hopper whose sand level shows the fuel, a pump head and the big sack.
+//    while it runs, a little glass fuel tank whose amber level shows the fuel, a pump head and the big sack.
 // A static dark intake hose runs from the pump's foot over the inner edge of the wall and down to the middle of the enclosure, dipping in
 // at the current inner water level (its end follows the level when it drops). While it pumps, the handle / pedal goes up and down (a motor
 // shakes and spins) and water gushes from the spout into the sack. Also draws the placement ghost of the pump you own.
@@ -15,7 +15,7 @@ import { pumpDir, pumpFootHeight } from '../game/pump.js';
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
 const REAL = { iron: lam('#5d6a73'), dark: lam('#343d43'), red: lam('#d0382c'), wood: lam('#b98349'), brass: lam('#d3a845'),
   rubber: lam('#2a2c2e'), orange: lam('#e8742a'), orangeD: lam('#b4511a'), steel: lam('#aab4ba'), cordRed: lam('#c23a30'),
-  glass: new THREE.MeshLambertMaterial({ color: '#b9d6de', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }), sandFuel: lam('#e2c47d') };
+  glass: new THREE.MeshLambertMaterial({ color: '#b9d6de', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }), sandFuel: new THREE.MeshLambertMaterial({ color: '#c9780f', emissive: '#4a2204' }) }; // sandFuel: the amber fuel in the tank
 const SEA = '#9cc9bd';
 const CANVAS_DRY = new THREE.Color('#d6c99f'), CANVAS_WET = new THREE.Color('#9fb3a2');
 const HANDLE_REST = -0.42, HANDLE_MID = -0.08, HANDLE_AMP = 0.34, STROKE_HZ = 1.7; // radians about the pivot; strokes per second
@@ -113,7 +113,7 @@ function buildFoot(m) {
 }
 
 /** The motor pump: an orange engine on a frame, a pull-cord starter, a spinning flywheel, an exhaust pipe (grey puffs while it runs),
- *  a glass fuel hopper whose sand shows the fuel, a pump head with a spout. `setFuel(0..1)`; the puffs live in createPumpStation (reused meshes). */
+ *  a glass fuel tank whose amber level shows the fuel, a pump head with a spout. `setFuel(0..1)`; the puffs live in createPumpStation (reused meshes). */
 function buildMotor(m, real) {
   const g = new THREE.Group(), add = adder(g);
   add(new THREE.BoxGeometry(0.96, 0.04, 0.44), m.dark, -0.2, 0.02, 0); // the frame
@@ -132,7 +132,7 @@ function buildMotor(m, real) {
   add(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 6), m.dark, SMOKE.tip.x, 0.42, SMOKE.tip.z, 0, 0, 0, engine);
   add(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 8), m.iron, SMOKE.tip.x, 0.4, SMOKE.tip.z, 0, 0, 0, engine);
   add(new THREE.CylinderGeometry(0.024, 0.018, 0.03, 6), m.dark, SMOKE.tip.x, SMOKE.tip.y - 0.02, SMOKE.tip.z, 0, 0, 0, engine);
-  // the fuel hopper on top: a see-through funnel with a steel rim, the sand inside shows how much fuel is left
+  // the fuel tank on top: a see-through funnel with a steel rim, the amber fuel inside shows how much is left
   const HX = -0.38, HY0 = 0.34, HH = 0.15;
   add(new THREE.CylinderGeometry(0.085, 0.05, HH, 10, 1, true), m.glass, HX, HY0 + HH / 2, 0, 0, 0, 0, engine);
   add(new THREE.TorusGeometry(0.085, 0.009, 4, 12), m.steel, HX, HY0 + HH, 0, Math.PI / 2, 0, 0, engine);

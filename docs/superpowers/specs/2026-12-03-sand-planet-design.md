@@ -155,7 +155,7 @@ new things (islands, wrecks, ruins to explore/loot).
    in deeper water (deeper = better treasure).
 2. **Pump** water out of the enclosure (7 types, faster each):
    1. Your mug  2. Bucket  3. Hand pump  4. Foot pump
-   5. Motor pump — **burns sand as fuel**  6. Double motor pump  7. Giant pump
+   5. Motor pump — **burns fuel from the cauldron (§7.21)**  6. Double motor pump  7. Giant pump
    Pump capacity/storage also grows.
 3. Pumped water goes to the **evaporator** (furnace with chimney) on the home
    island. It boils water into **steam**; steam is sold for **money**.
@@ -437,7 +437,7 @@ not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
 |---|---|---|---|---|---|
 | 1 | Hand pump | 50 | hold click next to it, a lever | 2.5 | 20 |
 | 2 | Foot pump | 120 | hold click: you stomp a pedal, a bellows pumps; the hands stay free | 5 | 40 (a whole wall in one trip) |
-| 3 | Motor pump | 320 | runs by itself while it has fuel; **burns sand** | 8 | 80 |
+| 3 | Motor pump | 320 | runs by itself while it has fuel; **burns cauldron fuel** (§7.21) | 8 | 80 |
 | 4 | Double motor pump | 750 | later (two hoses, same fuel per sip) | 16 | 160 |
 | 5 | Giant pump | 1800 | later | 40 | 400 |
 
@@ -455,23 +455,53 @@ not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
   The hand does not ride a handle (only the hand pump's lever moves the fist).
 - **Motor pump:** needs no click. `pumpTick` runs every frame the game runs (`tickPump` in `main.js`, also while the shop or the workbench is
   open; a paused game never gets there, and the menu time is not caught up): it pumps `rate` sips/s while it is placed, has fuel, the sack has
-  room and the wall holds water, and burns `PUMP_FUEL.sipsPerSand` = 8 sips per sand (1 sand = 8 sips; it only pumps what its fuel lasts for).
-  The hopper holds `PUMP_FUEL.tank` = 10 sand (80 sips = a whole sack). **F** next to the placed motor adds sand from the pool you hold (the
-  sack, or the tool/hands pool; else the other one), up to 10, hint `F - add sand (fuel x/10) · E - pick up the pump` (the F part only while
-  you have sand and it has room; the `E` part always). E picks it up, the fuel stays in it; a carried motor does not run. F at the
-  evaporator or hopper dumps the sack, as for every pump. `pump.running` (not saved) says it pumps now.
+  room and the wall holds water, and burns `PUMP_FUEL.sipsPerFuel` = 8 sips per fuel (1 fuel = 8 sips; it only pumps what its fuel lasts for).
+  The fuel tank holds `PUMP_FUEL.tank` = 10 fuel (80 sips = a whole sack). **Only fuel goes in** (made in the cauldron, §7.21; sand no longer
+  works): **F** next to the placed motor pours fuel from your fuel can into the tank, up to 10, hint `F - add fuel (x/10) · E - pick up the
+  pump` (the F part only while the can has fuel and the tank has room; the `E` part always). E picks it up, the fuel stays in it; a carried
+  motor does not run. F at the evaporator or hopper dumps the sack, as for every pump. `pump.running` (not saved) says it pumps now.
   Model: an orange engine block on a dark frame with a red pull-cord starter (the cord is pulled out and back when it starts), a spinning
-  flywheel and a small pulley on the pump head, a glass fuel hopper on top whose sand level shows the fuel, an exhaust pipe with a muffler
+  flywheel and a small pulley on the pump head, a glass fuel tank on top whose amber level shows the fuel, an exhaust pipe with a muffler
   that puffs 5 reused grey low-poly puffs (rise, grow, fade over 1.5 s; none allocated per frame), a slight vibration while running, a pump
   head with the spout and the biggest sack.
-- **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; motors add a thin sand-coloured fuel bar above it. The carried pump has
+- **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; motors add a thin amber fuel bar above it; a small red can pill with the fuel in your can sits on the slot's corner while the can holds some (§7.21). The carried pump has
   its own picture per kind (hand pump; wooden pedal on a bellows; orange engine with a hopper), and the free-hand icon its own small
   decoration (lever / pedal / engine).
 - **In the hand:** carried, the canvas sack hangs in the fist (bigger for the bigger pumps) with the pump itself hanging beside it on a rope
   (`render/hands.js`, `setPumpKind`).
 - **Saving:** `upgrades.shop.pump` (the step), `pump` = `{ sack, fuel, placed }`; the sack is capped to the step you own, fuel is only kept for
-  motors (`pumpFromSave(d, step)`). Old saves (pump 1, no `fuel`) load as a hand pump with no fuel.
-- **Tests:** `tests/pump.test.js` (ladder, buying order, replacing a pump, foot rate, motor fuel burn and stops, adding fuel, save round trip, old save).
+  motors (`pumpFromSave(d, step)`). Old saves (pump 1, no `fuel`) load as a hand pump with no fuel; a motor's old sand fuel is the same `fuel` number and now counts as fuel 1:1.
+- **Tests:** `tests/pump.test.js` (ladder, buying order, replacing a pump, foot rate, motor fuel burn and stops, adding fuel from the can, save round trip, old save); the fuel itself: `tests/cauldron.test.js` (§7.21).
+
+### 7.21 Fuel cauldron (work yard, motor pump fuel)
+The motor pump no longer burns sand: its fuel is **brewed in a cauldron** in the work yard (`game/cauldron.js` rules, `render/cauldron.js` model,
+numbers in `FUEL` in `config.js`, wired in `main.js`).
+- **Where:** `CAULDRON_SPOT` = 23 m from the pole at compass 0.1 rad: at the back of the yard, behind the gap between the workbench (5.4 m) and
+  the trophy shelf (6.1 m), 5.6 m from the evaporator, 4.3 m from its funnel, 10 m from the shop, 12 m or more from palms. A solid circle obstacle
+  (radius 0.75 m) in `collision.js`; the use circles (`FUEL.range` = 2.0 m) never overlap another station's (checked in `collision.test.js`).
+- **Model:** a small black iron pot (a lathe bowl, 0.5 m radius) on three iron legs over a ring of stones and three crossed logs; the fire is
+  five flickering flat-colour cones plus a glow disc on the ground (no light is added); a big wooden paddle leans on the rim. The liquid is a disc
+  at the surface: its level rises as you add ingredients, its colour is sand-beige / sea-blue by the mix (clear for water alone), shifts to dark
+  oil while you stir, and is a glossy dark amber once the fuel is done (the level then sinks as you take fuel). While you stir the paddle stands
+  in the middle and circles and 7 reused bubbles pop on the surface. About 40 meshes, no per-frame allocation.
+- **Recipe (`FUEL.recipe`):** 5 sand + 1 drinking water (mug sip) + 5 seawater (sips) = `FUEL.batch` 10 fuel.
+- **F (pour in):** takes only what the batch still lacks, never more than you have, all that applies in one press: sand from the pool you hold
+  (the sack or the tool/hands pool, else the other one: `fuelPool` in `main.js`), drinking water from the mug's sips (slot 2 need not be out),
+  seawater from the bailing scoop (before you own a pump) or from the sack of the pump you carry (a placed pump's sack is not reachable: pick it
+  up first). Nothing is poured into a pot that holds finished fuel or a complete batch (refused).
+- **Prompt** (short, what is in it): `F — add sand 2/5 · water 0/1 · sea 0/5` (`Needs …` when F could add nothing now), complete `Hold click — stir`,
+  stirred part-way `Hold click — stir (46%)`, stirring `Stirring… 46%`, done `E — fill the can (x/10) · fuel ready 10`.
+- **Stirring:** once all three are in, **hold click** within range (any slot or bare hands; the click does nothing else meanwhile: no sand
+  throw, no drinking). `stirTick` adds dt / `FUEL.stirTime` (3 s); progress is kept when you let go. At 100% the ingredients are gone and the pot
+  holds 10 fuel.
+- **E (take):** fills your **fuel can** (a small red jerrycan you carry, `cauldron.can`, max `FUEL.canMax` = 10) from the pot; what does not fit
+  stays in the pot, and an empty pot takes a new batch. The can is shown only when it holds some: a red pill with the number on the corner of
+  hotbar slot 5. No tutorial text.
+- **Motor:** F next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 8 sips.
+- **Saving:** `cauldron` = `{ sand, drink, sea, stir, fuel, can }`, every number clamped to the recipe / can size on load; no `cauldron` in an older
+  save loads an empty pot and can; a motor's old sand fuel (`pump.fuel`) becomes fuel 1:1.
+- **Tests:** `tests/cauldron.test.js` (recipe, only what is missing from the right sources, stirring only when complete, batch 10, E fills the can
+  up to 10, motor takes only fuel and burn rate, prompt, save round trip and old save), `tests/collision.test.js` (the obstacle count, 5 m spacing).
 
 ## 8. Build stages (each playable)
 

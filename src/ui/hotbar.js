@@ -86,13 +86,17 @@ export function createHotbar() {
     #hotbar .pumpbar { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
     #hotbar .pumpbar i { display: block; height: 100%; width: 0; background: #3f9fc9; }
     #hotbar .fuelbar { position: absolute; left: 8px; right: 8px; bottom: 12px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); overflow: hidden; display: none; }
-    #hotbar .fuelbar i { display: block; height: 100%; width: 0; background: #e2c47d; }
+    #hotbar .fuelbar i { display: block; height: 100%; width: 0; background: #f0a020; }
+    /* the fuel can: a small red pill on the corner of slot 5 with the fuel in it, only while the can holds some */
+    #hotbar .can { position: absolute; top: -9px; right: -8px; display: none; align-items: center; gap: 2px; padding: 1px 6px 1px 3px; border-radius: 9px; background: #b8321f; border: 1px solid rgba(255,255,255,.55); box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font-size: 12px; font-weight: 700; line-height: 14px; }
+    #hotbar .can svg { width: 12px; height: 13px; }
+    #hotbar .slot.hascan .can { display: flex; }
     #hotbar .slot.haspump .pumpbar { display: block; }
     #hotbar .slot.hasfuel .fuelbar { display: block; }
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
   </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' || s.id === 'pump' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
-    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span>` : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
+    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span><span class="can" title="Fuel can"><svg viewBox="0 0 12 13"><path d="M2 3h6l2 2v7H2z" fill="#f4d9d3"/><path d="M3 3V1.5h3V3" fill="none" stroke="#f4d9d3" stroke-width="1.2"/><rect x="4" y="6" width="4" height="2" fill="#b8321f"/></svg><b></b></span>` : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
   const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.mugsips'), pailBox = el.querySelector('.pailsips');
@@ -116,7 +120,7 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       // the counter only ever shows the SACK once you own it (sack sand / sack max, whatever is in your hand); the tool's load is the badge on slot 3.
@@ -149,8 +153,10 @@ export function createHotbar() {
       }
       if (pumpLook === 'pail') fillDots(pailDots, pailSips);
       if (pump) pumpSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / sackMax)) * 100}%`;
-      pumpSlot.classList.toggle('hasfuel', pump && fuel >= 0); // a motor pump also shows its sand fuel as a thin sand-coloured bar over the sack bar
+      pumpSlot.classList.toggle('hasfuel', pump && fuel >= 0); // a motor pump also shows its fuel as a thin amber bar over the sack bar
       if (pump && fuel >= 0) pumpSlot.querySelector('.fuelbar i').style.width = `${Math.max(0, Math.min(1, fuel / fuelMax)) * 100}%`;
+      pumpSlot.classList.toggle('hascan', can > 1e-6); // the fuel can's counter (made in the cauldron)
+      if (can > 1e-6) pumpSlot.querySelector('.can b').textContent = String(Math.round(can * 10) / 10);
       slots.forEach((s, i) => s.classList.toggle('sel', i === slot));
       const c = Math.floor(carried + 1e-6);
       // the sand count shows on whatever is holding the sand (the selected hands or tool slot)

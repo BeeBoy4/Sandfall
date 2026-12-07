@@ -1,11 +1,11 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
 import { blocked, OBSTACLES } from '../src/world/collision.js';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, POND_DIR, dirFromPole, groundDistance } from '../src/world/landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, CAULDRON_DIR, POND_DIR, dirFromPole, groundDistance } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState, stepPlayer } from '../src/player/controller.js';
 import { scoop } from '../src/game/sand.js';
-import { PLANET_RADIUS as R, EVAP_RANGE, SHOP_RANGE, TREASURE } from '../src/config.js';
+import { PLANET_RADIUS as R, EVAP_RANGE, SHOP_RANGE, TREASURE, FUEL, HOPPER_RANGE } from '../src/config.js';
 
 const hf = new Heightfield();
 const idle = { moveX: 0, moveZ: 0, sprint: false, lookDX: 0, lookDY: 0, jump: false };
@@ -28,7 +28,7 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 4); // + workbench + evaporator + shop stall + trophy shelf
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 5); // + workbench + evaporator + shop stall + trophy shelf + fuel cauldron
 });
 test('the workbench is solid, on dry land, and clear of palms, pond and spawn', () => {
   expect(blocked(WORKBENCH_DIR, 0)).toBe(true);
@@ -37,9 +37,9 @@ test('the workbench is solid, on dry land, and clear of palms, pond and spawn', 
   expect(groundDistance(WORKBENCH_DIR, POND_DIR)).toBeGreaterThan(8);
   expect(groundDistance(WORKBENCH_DIR, dirFromPole(11, 0))).toBeGreaterThan(3);
 });
-test('the work yard: four stations on dry land, close to spawn, clear of everything, use circles apart', () => {
+test('the work yard: five stations on dry land, close to spawn, clear of everything, use circles apart', () => {
   const BENCH_RANGE = 2.6; // main.js
-  const st = [[WORKBENCH_DIR, BENCH_RANGE], [EVAPORATOR_DIR, EVAP_RANGE], [SHOP_DIR, SHOP_RANGE], [SHELF_DIR, TREASURE.shelfRange]];
+  const st = [[WORKBENCH_DIR, BENCH_RANGE], [EVAPORATOR_DIR, EVAP_RANGE], [SHOP_DIR, SHOP_RANGE], [SHELF_DIR, TREASURE.shelfRange], [CAULDRON_DIR, FUEL.range]];
   const spawn = spawnState(hf).pos;
   const obstacles = [...PALM_SPOTS.map(([m, phi]) => dirFromPole(m, phi)), ...HOURGLASS_PILLARS.map(([m, phi]) => dirFromPole(m, phi)), POND_DIR];
   for (const [d, range] of st) {
@@ -91,4 +91,12 @@ test('a ring obstacle (generic) can be jumped but blocks on the ground', () => {
   const ring = [{ kind: 'ring', inner: 5.8, outer: 6.6, top: 0.75 }];
   expect(blocked(dirFromPole(6.2, 1), 0, ring)).toBe(true);
   expect(blocked(dirFromPole(6.2, 1), 0.8, ring)).toBe(false);
+});
+
+test('the fuel cauldron: solid, on dry land, 5 m clear of every other station circle and the evaporator funnel, 12 m from palms', () => {
+  expect(blocked(CAULDRON_DIR, 0)).toBe(true);
+  expect(hf.groundHeight(CAULDRON_DIR)).toBeGreaterThan(0.3);
+  expect(groundDistance(CAULDRON_DIR, WORKBENCH_DIR)).toBeGreaterThan(5); expect(groundDistance(CAULDRON_DIR, SHELF_DIR)).toBeGreaterThan(5.5);
+  expect(groundDistance(CAULDRON_DIR, EVAPORATOR_DIR)).toBeGreaterThan(FUEL.range + EVAP_RANGE + 0.5); expect(groundDistance(CAULDRON_DIR, SHOP_DIR)).toBeGreaterThan(FUEL.range + SHOP_RANGE + 0.5);
+  for (const [m, phi] of PALM_SPOTS) expect(groundDistance(CAULDRON_DIR, dirFromPole(m, phi))).toBeGreaterThan(10);
 });

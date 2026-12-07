@@ -7,13 +7,14 @@ import { sanitizeUpgrades } from './upgrades.js';
 import { wallToSave, wallFromSave } from './wall.js';
 import { evapToSave, evapFromSave } from './evaporator.js';
 import { pumpToSave, pumpFromSave } from './pump.js';
+import { cauldronToSave, cauldronFromSave } from './cauldron.js';
 import { pailToSave, pailFromSave } from './pail.js';
 import { treasureToSave, treasureFromSave } from './treasure.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure }) {
+export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure, cauldron }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -32,12 +33,13 @@ export function serialize({ heightfield, player, sand, surv, upgrades, evap, wal
     evap: evap ? evapToSave(evap) : null,
     pump: pump ? pumpToSave(pump) : null,
     pail: pail ? pailToSave(pail) : null,
+    cauldron: cauldron ? cauldronToSave(cauldron) : null,
     treasure: treasure ? treasureToSave(treasure) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels }, shop: { ...upgrades.shop } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail, treasure} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail, cauldron, treasure} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -94,6 +96,7 @@ export function deserialize(str, heightfield) {
     evap: ev.evap, evapAt: ev.at, // evapAt: when it was saved, to boil for the time you were away
     pump: pumpL, // older saves: { tank } becomes the sack's contents, not placed; none: empty
     pail: pailFromSave(d.pail), // older saves: empty pail
+    cauldron: cauldronFromSave(d.cauldron), // older saves: an empty cauldron and can (a motor's sand fuel simply counts as fuel, 1:1)
     treasure,
     wall, // also already set on the heightfield; null when none was saved
   };

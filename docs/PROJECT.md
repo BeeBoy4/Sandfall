@@ -58,7 +58,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320); Double and Giant show as "soon".
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
-  - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns sand**: F next to it tops up its hopper (10 sand, 1 sand per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. See spec §7.20.
+  - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. See spec §7.20.
+  - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as a red pill on slot 5). Spec §7.21.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -79,7 +80,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
    - Still to come, with the monsters: a monster grabs you and pulls you under if you stay in too long.
 4. **Money loop:** (slice A, the sandbag wall, placing it, scooping with the mug and walking on the drained seabed, is ✅ done; slice B, the evaporator and money, is ✅ done; slice C, the shop (sand tools) and the hand pump, is ✅ done; next: treasure and the shelf, then more pumps, wall and evaporator upgrades and the suit)
    - Place an **octagonal wall** in the water touching your land.
-   - **Pump** the water out: mug → hand pump (✅) → foot pump (✅) → motor pump (✅, burns sand as fuel) → double → giant pump (the last two are in the config but "soon").
+   - **Pump** the water out: mug → hand pump (✅) → foot pump (✅) → motor pump (✅, burns cauldron fuel) → double → giant pump (the last two are in the config but "soon").
    - The **evaporator** on the island boils the water into **steam**, and steam sells for **money**.
    - The drained seabed holds **treasure**: sell it or keep it on the trophy **shelf**.
    - Fill the hole with sand, then pick the wall up and reuse it.
@@ -122,9 +123,9 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf |
-| F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · next to a placed motor pump: add the sand you hold as fuel |
-| Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · at the fuel cauldron: fill your fuel can |
+| F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater) · next to a placed motor pump: pour in fuel from your can |
+| Click | throw sand · hold at a full cauldron to stir · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
 | Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
 
@@ -162,7 +163,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/pail.js` | The bailing scoop (file keeps the old name `pail`): scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
 | `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
-| `game/pump.js` | The placed pumps' rules (hand, foot, motor ladder): placement spot, pumping into the sack, motor fuel, pick-up, pouring the sack, save data |
+| `game/cauldron.js` | The fuel cauldron's rules: recipe, pouring what is missing, stirring, taking fuel into the can, prompt text, save data |
+| `game/pump.js` | The placed pumps' rules (hand, foot, motor ladder): placement spot, pumping into the sack, motor fuel (from the can), pick-up, pouring the sack, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, `fillBand` (the ring turns to sand on pick-up), save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
 | `game/admin.js` | F3 classification of the ground (walk / wade / almost / water), the admin layers and number-key routing |
@@ -182,9 +184,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/workbench.js` | The workbench and the sand in its tray |
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
-| `render/pumpStation.js` | The placed pumps: hand (cast iron, lever), foot (pedal, bellows), motor (engine, flywheel, hopper, smoke), canvas water sack, hose into the water, gush, ghost |
+| `render/pumpStation.js` | The placed pumps: hand (cast iron, lever), foot (pedal, bellows), motor (engine, flywheel, amber fuel tank, smoke), canvas water sack, hose into the water, gush, ghost |
 | `render/treasureModels.js` | The eight small low-poly treasure models (one merged mesh each) and their silhouettes |
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
+| `render/cauldron.js` | The fuel cauldron: iron pot on a log fire, paddle, liquid that shows the mix / oil / amber fuel, bubbles |
 | `render/shelf.js` | The trophy shelf: eight spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, bailing scoop, carried pump sack, left hand, sack, all hand animations |

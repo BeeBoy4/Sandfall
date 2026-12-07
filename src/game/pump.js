@@ -1,13 +1,13 @@
 // The pump ladder (design §7.18, §7.20): a placed device. Put it on the wall top (a ghost shows where); its intake hose runs down into the
 // water inside. Hand and foot pumps: stand next to it with slot 5 (your free hand) out and hold the click: the lever / pedal goes and the
-// pump's `rate` sips/s move from the enclosure into its water sack (`tank` sips). Motor pumps run by themselves while they have fuel (sand:
-// PUMP_FUEL.sipsPerSand sips pumped per sand). E picks the pump up together with its sack (and fuel); F at the evaporator dumps the sack.
+// pump's `rate` sips/s move from the enclosure into its water sack (`tank` sips). Motor pumps run by themselves while they have fuel (fuel
+// PUMP_FUEL.sipsPerFuel sips pumped per fuel). E picks the pump up together with its sack (and fuel); F at the evaporator dumps the sack.
 // Which step it is (1..5, config PUMPS) is `pump.step`, kept in step with upgrades.shop.pump. Pure rules, no DOM and no rendering.
 import { PLANET_RADIUS as R, PUMP_RANGE, PUMP_PLACE_REACH, PUMPS, PUMP_FUEL, WALL_TOP } from '../config.js';
 import { corners, localToDir, drain } from './wall.js';
 import { pourAmount, evapStats } from './evaporator.js';
 
-/** step: which pump of the ladder you own (1..5). sack: sips of seawater in the water sack. fuel: sand in a motor's hopper.
+/** step: which pump of the ladder you own (1..5). sack: sips of seawater in the water sack. fuel in a motor's tank.
  *  running: a motor is pumping right now (not saved). placed: null while you carry the pump, else { x, y, n } where (x, y) is the spot on
  *  the wall's outline in the wall's local metres (see wall.js) and n the angle of the outline's outward normal there. */
 export function newPump(step = 1) { return { step: clampStep(step), sack: 0, fuel: 0, running: false, placed: null }; }
@@ -133,32 +133,32 @@ export function pumpTick(pump, w, dt) {
   const spec = pumpSpec(pump);
   if (!(dt > 0) || pumpBlock(pump, w)) { if (spec.kind === 'motor') pump.running = false; return 0; }
   let want = Math.min(spec.rate * dt, spec.tank - pump.sack);
-  if (spec.kind === 'motor') want = Math.min(want, pump.fuel * PUMP_FUEL.sipsPerSand);
+  if (spec.kind === 'motor') want = Math.min(want, pump.fuel * PUMP_FUEL.sipsPerFuel);
   const taken = drain(w, want);
   pump.sack += taken;
   if (pump.sack > spec.tank - 1e-6) pump.sack = spec.tank;
   if (spec.kind === 'motor') {
-    pump.fuel -= taken / PUMP_FUEL.sipsPerSand;
+    pump.fuel -= taken / PUMP_FUEL.sipsPerFuel;
     if (pump.fuel < 1e-9) pump.fuel = 0;
     pump.running = taken > 0;
   }
   return taken;
 }
 
-/** null when sand can go into the motor's fuel hopper (placed motor, room in it, `have` sand to give), else why not: 'none' (not a motor / not placed) | 'full' | 'empty'. */
+/** null when fuel can go into the motor's tank (placed motor, room in it, `have` fuel in your can), else why not: 'none' (not a motor / not placed) | 'full' | 'empty'. */
 export function fuelBlock(pump, have) {
   if (!isMotor(pump) || !pump.placed) return 'none';
   if (pump.fuel >= PUMP_FUEL.tank - 1e-9) return 'full';
   if (!(have > 1e-9)) return 'empty';
   return null;
 }
-/** F next to the motor with sand in hand: pours sand from `sand[key]` into the hopper, up to its PUMP_FUEL.tank. Returns {ok, added}. */
-export function addFuel(pump, sand, key) {
-  const block = fuelBlock(pump, sand[key] || 0);
+/** F next to the motor: pours fuel from the can (`cauldron.can`) into the tank, up to PUMP_FUEL.tank. Only fuel goes in (never sand). Returns {ok, added}. */
+export function addFuel(pump, cauldron) {
+  const block = fuelBlock(pump, cauldron.can);
   if (block) return { ok: false, reason: block, added: 0 };
-  const added = Math.min(sand[key], PUMP_FUEL.tank - pump.fuel);
-  sand[key] -= added; pump.fuel += added;
-  if (sand[key] < 1e-9) sand[key] = 0;
+  const added = Math.min(cauldron.can, PUMP_FUEL.tank - pump.fuel);
+  cauldron.can -= added; pump.fuel += added;
+  if (cauldron.can < 1e-9) cauldron.can = 0;
   return { ok: added > 0, added };
 }
 

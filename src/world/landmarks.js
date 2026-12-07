@@ -24,6 +24,10 @@ export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
 export const SHELF_SPOT = [18.61, -0.1077];
 export const SHELF_DIR = dirFromPole(...SHELF_SPOT);
 
+/** The fuel cauldron (§7.21): at the back of the yard, behind the gap between the workbench and the trophy shelf: 5 m or more from every station's circle and 12 m from any palm. */
+export const CAULDRON_SPOT = [23, 0.1];
+export const CAULDRON_DIR = dirFromPole(...CAULDRON_SPOT);
+
 /** Ground distance in metres between two positions/directions on the planet. */
 export function groundDistance(a, b) {
   return new THREE.Vector3(a.x, a.y, a.z).angleTo(new THREE.Vector3(b.x, b.y, b.z)) * R;

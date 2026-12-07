@@ -70,7 +70,7 @@ export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // c
 export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
 export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand
 // The pump ladder (design §7.20): owned step = upgrades.shop.pump (0 = none, 1..5). Each step replaces the one before it.
-//   kind: how it works ('hand' lever, 'foot' pedal, 'motor' burns sand); rate: sips per second; tank: sips the water sack holds;
+//   kind: how it works ('hand' lever, 'foot' pedal, 'motor' burns fuel); rate: sips per second; tank: sips the water sack holds;
 //   back / fwd: how far its parts reach along the wall top behind / ahead of its foot (metres; the whole footprint must be on the wall top);
 //   soon: in the data but not for sale yet (Double motor pump and Giant pump come in a later task).
 export const PUMPS = [
@@ -81,7 +81,15 @@ export const PUMPS = [
   { id: 'giant', name: 'Giant pump', kind: 'motor', price: 1800, rate: 40, tank: 400, back: 0.85, fwd: 0.7, soon: true },
 ];
 export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how many steps can be bought (3)
-export const PUMP_FUEL = { tank: 10, sipsPerSand: 8 }; // motors: the fuel hopper holds 10 sand; 1 sand is burnt per 8 sips pumped
+export const PUMP_FUEL = { tank: 10, sipsPerFuel: 8 }; // motors: the fuel tank holds 10 fuel (made in the cauldron, §7.21); 1 fuel is burnt per 8 sips pumped
+// The fuel cauldron (design §7.21): sand + drinking water + seawater, stirred, make fuel for the motor pumps.
+export const FUEL = {
+  recipe: { sand: 5, drink: 1, sea: 5 }, // sand (units), drinking water (mug sips), seawater (sips) for one batch
+  batch: 10, // fuel one batch makes
+  stirTime: 3, // seconds of holding click at the cauldron to stir a complete batch
+  canMax: 10, // fuel the jerrycan holds
+  range: 2.0, // metres from the cauldron's centre where F / E / click work
+};
 export const PUMP_RATE = PUMPS[0].rate; // sips pumped per second with the hand pump (step 1)
 export const PUMP_TANK = PUMPS[0].tank; // sips the hand pump's water sack holds (step 1)
 // Scoop pail (comes free with the wall): one scoop of seawater from inside the wall
