@@ -19,7 +19,7 @@ import { newInventory, selectSlot, cycleSlot, held, actionBlock, holdsSand } fro
 import { createAdminOverlay } from './render/adminOverlay.js';
 import { createAdminPanel } from './ui/adminPanel.js';
 import { classifyPoint, newAdminLayers, routeNumberKey } from './game/admin.js';
-import { newTreasure, rollForWall, findInReach, pickUp, bagFull, putOnShelf, shelfNew, kindOf, placeFinds, seeded, treasureKey } from './game/treasure.js';
+import { newTreasure, createField, findInReach, pickUp, bagFull, findPoint, shelfPut, shelfTake, shelfPutKind, heldFind, kindOf, placeFinds, seeded } from './game/treasure.js';
 import { sellFind, sellEverything } from './game/shop.js';
 import { createTreasureView } from './render/treasure.js';
 import { createShelf } from './render/shelf.js';
@@ -78,7 +78,8 @@ const adminOverlay = createAdminOverlay(scene, heightfield);
 const adminPanel = createAdminPanel();
 let adminOn = false;
 const adminLayers = newAdminLayers(); // admin mode: number keys 1.. toggle these (1 grid, 2 treasure glow)
-const treasure = newTreasure(); // finds lying on the drained seabed, your treasure bag, the shelf (design §7.19)
+const treasure = newTreasure(); // loose finds, your treasure bag, the shelf, the ids of the seabed finds you took (design §7.19)
+const field = createField(); // the treasure that lies on the seabed around you (generated as you walk, the same every time)
 const treasureView = createTreasureView(scene, heightfield);
 const shelf = createShelf(scene, heightfield);
 function applyAdminLayers() { adminOverlay.setVisible(adminOn && adminLayers.grid); treasureView.setGlows(adminOn && adminLayers.treasure); }
@@ -225,7 +226,7 @@ function applyLoaded(l) {
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.inWater = null; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
   Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); Object.assign(treasure, l.treasure); wallet.money = l.money;
-  treasureView.sync(treasure.finds); shelf.sync(treasure.shelf);
+  shelf.sync(treasure.shelf);
   applyStats(); // also sets the evaporator's level from the furnace steps you own, before it boils for the time you were away
   // It kept boiling while the page was closed, but not while you sat in the menu of this same page (the game was frozen).
   if (!gameStarted) wallet.money += catchUp(evap, l.evapAt);
@@ -277,15 +278,21 @@ let readySent = false;
 function signalReady() { if (!readySent) { readySent = true; window.__sandfallReady?.(); } } // hides the loading screen
 const _view = new THREE.Vector3();
 const groundOf = (d) => heightfield.groundHeight(d); // where the wall top really is (pump placement)
+const _findPt = { x: 0, y: 0, z: 0 }, _hv = new THREE.Vector3();
+/** A world point as the hands scene sees it (its camera has a narrower view), put 0.45 m in front of the eye: where a picked-up find starts its flight. */
+function handsSpace(p) {
+  camera.updateMatrixWorld(); _hv.set(p.x, p.y, p.z); camera.worldToLocal(_hv);
+  const k = Math.tan(27.5 * Math.PI / 180) / Math.tan(35 * Math.PI / 180) * 0.45 / Math.max(0.2, -_hv.z);
+  return new THREE.Vector3(_hv.x * k, _hv.y * k, -0.45);
+}
 let slurpTimer = 0;
-/** Test scripts: drop finds of these kinds on the floor inside the placed wall (and count the spot as rolled). */
+/** Test scripts: drop loose finds of these kinds on the floor inside the placed wall. */
 function debugFinds(kinds) {
   const w = heightfield.wall; if (!w) return [];
-  const key = treasureKey(w); if (!treasure.rolled.includes(key)) treasure.rolled.push(key);
-  const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), key + ':d' + treasure.finds.length + ':' + Date.now());
-  treasure.finds.push(...fs); treasureView.sync(treasure.finds); return fs;
+  const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
+  treasure.finds.push(...fs); return fs;
 }
-window.__debug = { treasure, treasureView, shelf, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0;
 const _camUp = new THREE.Vector3();
@@ -340,7 +347,7 @@ function frame(now) {
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, swimming: player.swimming, health: surv.health, cell,
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
       carried: sand.carried, water: surv.water, evapTank: evap.tank, evapCap: evapStats(evap).tank, money: Math.floor(wallet.money), fps: window.__stats.fps,
-      wall: heightfield.wall, wallLevel: heightfield.wall ? wallLevel(heightfield.wall) : 0, layers: adminLayers, treasure });
+      wall: heightfield.wall, wallLevel: heightfield.wall ? wallLevel(heightfield.wall) : 0, layers: adminLayers, treasure, nearFinds: field.list.length });
   }
   hotbar.setVisible(playing);
   workbench.update(upgrades.bank);
@@ -366,10 +373,7 @@ function frame(now) {
   saveTimer += dt;
   if (saveTimer > AUTOSAVE_SECONDS) { saveTimer = 0; save(); }
   tickPile(sand, dt, stats.pileRate);
-  { // the first time a wall at this spot is pumped dry its seabed gives up its treasure (design §7.19)
-    const w = heightfield.wall;
-    if (w && w.water <= 0 && rollForWall(treasure, w).length) { treasureView.sync(treasure.finds); save(); }
-  }
+  field.update(player.pos); // the seabed's treasure around you is generated a few cells per frame (design §7.19)
   if (surv.passedOut) {
     // Fade out, then wake up at home.
     if (!faintCharged) { faintCharged = true; faintLoss = loseCoins(wallet); } // passing out costs a quarter of your coins
@@ -390,8 +394,14 @@ function frame(now) {
     const nearHopper = groundDistance(player.pos, evaporator.hopperDir(_hopperPt)) <= HOPPER_RANGE; // F pours at the funnel beside the pot
     evapNear = nearEvap || nearHopper;
     const nearShop = groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE;
-    const nearShelf = groundDistance(player.pos, SHELF_DIR) <= TREASURE.shelfRange, shelfWants = nearShelf && shelfNew(treasure).length > 0;
-    const findNow = swimming ? null : findInReach(treasure, heightfield, player.pos, player.forward); // a find you could pick up
+    const findNow = swimming ? null : findInReach(treasure, heightfield, player.pos, player.forward, field.list); // a find you could pick up (uncovered, in reach)
+    // the trophy shelf: aim at a filled spot to take it back, at an empty one (or just stand at the shelf) to put a find there
+    _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const nearShelf = !swimming && groundDistance(player.pos, SHELF_DIR) <= TREASURE.shelfRange;
+    const aimSpot = nearShelf ? shelf.aim(camera.position, _view) : null;
+    const shelfTakeKind = aimSpot && treasure.shelf.includes(aimSpot) ? aimSpot : null;
+    const shelfPutNow = nearShelf && !shelfTakeKind ? shelfPutKind(treasure, aimSpot) : null;
+    const shelfWants = !!shelfTakeKind || !!shelfPutNow;
     // switch what's in hand (1-5, mouse wheel)
     if (inp.slot >= 0 || inp.slotDelta) {
       const toolMax = carryLimit(stats, 'tool'); // sand beyond what the tool holds keeps it out of your hand
@@ -443,12 +453,19 @@ function frame(now) {
       else if (nearShop) openShop();
       else if (findNow && !bagFull(treasure, stats.bagMax)) {
         // into the treasure bag (a full bag leaves it lying there)
-        const kind = pickUp(treasure, findNow.id, stats.bagMax);
-        if (kind) { treasureView.sync(treasure.finds); hud.toast(`+ ${kindOf(kind).name} (${treasure.bag.length}/${stats.bagMax})`); hands.throwFlick(); save(); }
-      } else if (shelfWants) {
-        // one of each new kind goes on display; extra copies stay in the bag
-        const added = putOnShelf(treasure);
-        shelf.sync(treasure.shelf); hud.toast(added.map((k) => kindOf(k).name).join(', ')); hands.throwFlick(); save();
+        const kind = pickUp(treasure, findNow, stats.bagMax);
+        if (kind) {
+          const p = findPoint(findNow, heightfield, _findPt, 0.1); // it flies from where it lay into your hand
+          hud.toast(`+ ${kindOf(kind).name} (${treasure.bag.length}/${stats.bagMax})`); hands.pickupFly(kind, handsSpace(p)); save();
+        }
+      } else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) {
+        // take it back off the shelf: into the bag and into your hand
+        const kind = shelfTake(treasure, shelfTakeKind, stats.bagMax);
+        if (kind) { shelf.sync(treasure.shelf); hud.toast(`+ ${kindOf(kind).name} (${treasure.bag.length}/${stats.bagMax})`); hands.pickupFly(kind, null); save(); }
+      } else if (shelfPutNow) {
+        // one item goes on its spot (extra copies stay in the bag)
+        const kind = shelfPut(treasure, shelfPutNow);
+        if (kind) { shelf.sync(treasure.shelf); hud.toast(kindOf(kind).name); hands.throwFlick(); save(); }
       }
       else if (canScoop) {
         // the pail at the water inside the wall: scoop up one scoop of seawater
@@ -533,8 +550,9 @@ function frame(now) {
     if (nearHopper && pailHeld && !pailPourBlock(evap, pail)) hintText = 'F — pour seawater in';
     else if (nearHopper && pumpHeld && !pumpPourBlock(evap, pump)) hintText = 'F — empty the sack';
     else if (findNow && !bagFull(treasure, stats.bagMax)) hintText = `E — pick up ${kindOf(findNow.kind).name}`;
-    else if (shelfWants) hintText = 'E — put finds on the shelf';
-    else if (findNow) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
+    else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) hintText = `E — take ${kindOf(shelfTakeKind).name}`;
+    else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;
+    else if (findNow || shelfTakeKind) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
@@ -551,7 +569,8 @@ function frame(now) {
   updateEvapLabel(evapNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
-  treasureView.update(dt, camera);
+  treasureView.update(dt, camera, { lists: [field.list, treasure.finds], collected: treasure.collected, wall: heightfield.wall });
+  hands.setFind(heldFind(treasure)); // the find you picked up last rests in your right hand
   terrain.update(camera);
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });
   pumpStation.update(dt, { w: heightfield.wall, sackSips: pump.sack, pumping });

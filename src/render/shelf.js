@@ -13,6 +13,7 @@ const PLAQUE = new THREE.MeshLambertMaterial({ color: '#f2c14e' });
 
 // the seven spots (x along the shelf, tier): the tall things (idol, anchor, chest) on the lower shelf, the small ones above
 const W = 2.5, TIERS = [0.22, 0.92], TOP = 1.46;
+const AIM_RADIUS = 0.32; // metres: how close a spot's middle must be to where you look to aim at it (the spots are 0.6 m apart or more)
 export const SHELF_SPOTS = {
   idol: [-0.8, 0], anchor: [0, 0], chest: [0.8, 0],
   shell: [-0.92, 1], bottle: [-0.3, 1], coins: [0.32, 1], compass: [0.92, 1],
@@ -40,8 +41,23 @@ export function createShelf(scene, heightfield) {
   placeOnPlanet(g, SHELF_DIR, heightfield.groundHeight(SHELF_DIR), Math.PI + SHELF_SPOT[1]);
   scene.add(g);
   g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), eyeL = new THREE.Vector3(), viewL = new THREE.Vector3(), q = new THREE.Vector3();
+  const centre = Object.fromEntries(KIND_IDS.map((id) => [id, new THREE.Vector3(SHELF_SPOTS[id][0], TIERS[SHELF_SPOTS[id][1]] + 0.13, 0.05)])); // the middle of each spot (shelf space)
   return {
     /** Show the kinds in `shelf` as models, the rest as silhouettes. */
     sync(shelf) { for (const id of KIND_IDS) { const on = shelf.includes(id); spots[id].model.visible = on; spots[id].ghost.visible = !on; } },
+    /** Which spot is the view ray (eye + unit view direction, world space) pointing at: the kind whose spot lies closest to the ray (within
+     *  `AIM_RADIUS`, in front of you, no further than `maxDist`), or null. */
+    aim(eye, view, maxDist = 6) {
+      eyeL.copy(eye).applyMatrix4(inv); viewL.copy(view).transformDirection(inv);
+      let best = null, bd = AIM_RADIUS;
+      for (const id of KIND_IDS) {
+        const t = q.copy(centre[id]).sub(eyeL).dot(viewL);
+        if (t < 0.2 || t > maxDist) continue;
+        const d = q.copy(centre[id]).sub(eyeL).addScaledVector(viewL, -t).length();
+        if (d < bd) { bd = d; best = id; }
+      }
+      return best;
+    },
   };
 }

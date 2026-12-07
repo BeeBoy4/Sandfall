@@ -112,9 +112,21 @@ export const TREASURE = {
   depthFull: 3, // metres and deeper: f = 1
   // chance of 0, 1, 2, 3 finds at f = 0 (shallow), 0.5 (middle) and 1 (deep), blended between those three
   countAt: [[0.62, 0.32, 0.06, 0], [0.25, 0.40, 0.35, 0], [0, 0.30, 0.40, 0.30]],
-  keyStep: 1 / 300, // the wall's position is rounded to this (radians, about 3.3 m) so putting it back at the same spot doesn't re-roll
+  // The treasure lies on the whole seabed from the start (generated lazily, the same every time): the world is cut into coarse cells of
+  // `cellCells` x `cellCells` grid cells (20 cells = about 25 m) and each cell scatters its finds from `seed` + its id, keeping only seabed
+  // spots (never natural land). Density per m2 = the per-wall expectation of `countAt` for that seabed depth / the wall's inside area.
+  world: {
+    seed: 'sandfall-treasure-1',
+    cellCells: 20, // grid cells (GRID_N / cellCells must be whole) per coarse cell edge
+    genRadius: 150, // metres around you that are generated
+    dropRadius: 300, // coarse cells further than this from you are forgotten (they come back identical)
+    cellsPerFrame: 3, // at most this many coarse cells are generated per frame (no hitch)
+    reveal: 0.5, // metres: a find fades into view over the last 0.5 m of water above it (hidden deeper than that)
+    slack: 0.05, // metres: with the water at most this far above a find it counts as exposed and can be picked up
+    drawDist: 90, // revealed finds are drawn up to this far
+    maxModels: 14, // at most this many find models (the nearest) are drawn at once
+  },
   spacing: 0.8, // finds are at least this far apart (metres)
-  edgeMargin: 0.35, // and this far from the bags
   pickupRange: 2, // metres from your feet to the find
   pickupDot: 0.3, // and it must be within about 72 degrees of where you face (finds closer than 0.8 m always count)
   // the treasure net (shop): how many finds the bag holds. Level 0 is what you start with; step n costs its `price` (coins)

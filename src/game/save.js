@@ -8,7 +8,7 @@ import { wallToSave, wallFromSave } from './wall.js';
 import { evapToSave, evapFromSave } from './evaporator.js';
 import { pumpToSave, pumpFromSave } from './pump.js';
 import { pailToSave, pailFromSave } from './pail.js';
-import { treasureToSave, treasureFromSave, treasureKey } from './treasure.js';
+import { treasureToSave, treasureFromSave } from './treasure.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
@@ -82,8 +82,7 @@ export function deserialize(str, heightfield) {
   const pumpL = pumpFromSave(d.pump);
   if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
   const up = sanitizeUpgrades(d.upgrades); // older saves have none: start without upgrades
-  const treasure = treasureFromSave(d.treasure); // older saves: none; a wall they already have counts as rolled, so loading never makes treasure appear
-  if (!d.treasure && wall) treasure.rolled.push(treasureKey(wall));
+  const treasure = treasureFromSave(d.treasure); // older saves: none (the seabed's treasure is generated; `collected` remembers what you took)
   const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },

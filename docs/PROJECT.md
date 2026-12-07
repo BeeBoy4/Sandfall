@@ -62,10 +62,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
 - **Treasure and the trophy shelf (§7.19):**
-  - The first time a placed wall is pumped completely dry it gives up 0 to 3 finds lying on the seabed floor (stable for that spot; shallow floors usually give nothing and only shells or bottles, deep floors 1 to 3 finds with a chance of rare ones and the idol): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol. They bob and glint.
+  - Treasure lies on the whole seabed from the start (never on natural land): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol, more and better the deeper the water (a wall-sized patch averages about 0.4 finds at 0.5 m, 2 at 3 m+). It is generated around you as you walk, the same every time. You only see a find once it is uncovered: inside your wall it fades in over the last half metre of water as you pump and can be picked up once the water is below it; in the open sea it stays hidden. Finds glint with a white star on their middle; picked-up ones never come back.
   - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass (1/3)"). You carry 1 find at first ("Bag full (1/1)"); the shop's Net column sells Small net (30 coins, carry 3), Fishing net (80, 6) and Big net (160, 10), and a rolled net hangs on your belt. The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
-  - A wooden trophy shelf in the work yard has a spot for each of the seven kinds (a dark silhouette while empty). E at it puts one of each new kind on display; extra copies stay in the bag to sell.
-- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure glow (a coloured halo on every find, by rarity, through the ground).
+  - A wooden trophy shelf in the work yard has a spot for each of the seven kinds (a dark silhouette while empty). Aim at a filled spot: E takes it back into your bag and hand; aim at an empty spot: E puts the find you carry (a kind not yet on display) on the shelf. With slot 1 out your right hand holds the find you picked up last.
+- **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure glow (a coloured halo on every nearby find, by rarity, through the ground and water; admin only).
 
 - **Title menu and loading screen:**
   - The title menu has a painted island picture behind it (not the live game).
@@ -160,7 +160,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
 | `game/pail.js` | The scoop pail: scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
-| `game/treasure.js` | Treasure rules: the seeded roll (0-3 finds, deeper = better), pickup reach, the bag, selling value, the shelf, save data |
+| `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
 | `game/pump.js` | The placed hand pump's rules: placement spot, pumping into the sack, pick-up, pouring the sack, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, `fillBand` (the ring turns to sand on pick-up), save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |
@@ -183,7 +183,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
 | `render/pumpStation.js` | The placed hand pump: cast-iron pump, lever, spout, canvas water sack, hose into the water, gush, ghost |
 | `render/treasureModels.js` | The seven small low-poly treasure models (one merged mesh each) and their silhouettes |
-| `render/treasure.js` | Finds lying on the seabed: bobbing models, the blinking glint, the admin rarity glows |
+| `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
 | `render/shelf.js` | The trophy shelf: seven spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, pail, carried pump sack, left hand, sack, all hand animations |

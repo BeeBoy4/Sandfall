@@ -4,6 +4,10 @@
 import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
 import { makeBagGeometry } from './wall.js';
+import { modelGeometry, MODEL_MAT } from './treasureModels.js';
+
+const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
+const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
 const GLOVE_LEATHER = new THREE.MeshLambertMaterial({ color: '#8a5a30', flatShading: true }); // darker leather: palm pad, fingertip caps, knuckle strip
@@ -67,6 +71,8 @@ const POSES = {
   fist: { fingers: [[1.3, 1.6], [1.5, 1.9], [1.7, 1.9], [1.7, 1.9]], thumb: [0.3, 0] },
   // round the water bottle's body: a looser fist (the bottle is much wider than a mug handle)
   bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
+  // a treasure find resting in a loosely closed hand: the fingers curl up round it from below, the thumb over the top
+  cradle: { fingers: [[0.78, 0.7], [0.85, 0.72], [0.9, 0.72], [0.95, 0.68]], thumb: [0.7, 0.35] },
 };
 
 /** Marks a mesh that only exists while the work gloves are on (setGlove shows/hides it). */
@@ -481,6 +487,20 @@ export function createHands() {
   const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 5 while you carry the hand pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
+  // the treasure find you carry (the one picked up last): drawn in the right hand while slot 1 (the hands) is out and no sand is in them
+  const findMesh = new THREE.Mesh(modelGeometry('shell'), MODEL_MAT); findMesh.visible = false; scene.add(findMesh);
+  let findKind = null, findScale = 1, flyT = 1, grabT = 1, findSpin = 0;
+  const flyFrom = new THREE.Vector3(), _hp = new THREE.Vector3(), findCentre = new THREE.Vector3();
+  function setFindKind(kind) {
+    if (kind === findKind) return;
+    findKind = kind;
+    if (!kind) return;
+    const g = modelGeometry(kind); g.computeBoundingBox();
+    const b = g.boundingBox, size = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+    findScale = HELD_SIZE / Math.max(size, 0.05);
+    b.getCenter(findCentre);
+    findMesh.geometry = g;
+  }
   let shown = 'hands', want = 'hands';
   let pairActive = false, pairPending = false; // the two cupped hands are showing
   let swimming = false, swimK = 0; // 0..1: hands lowered out of view while swimming
@@ -533,6 +553,13 @@ export function createHands() {
     /** True once the hands are completely out of view (the caller can skip drawing them). */
     isHidden() { return swimK >= 0.995; },
     throwFlick() { throwT = 0; },
+    /** The treasure kind in your hand (the last one in the bag), or null for a bare hand. */
+    setFind(kind) { setFindKind(kind || null); },
+    /** You just took a find (from the seabed or the shelf): it flies from `from` (a point in the hand camera's space, or null: from below) into the hand. */
+    pickupFly(kind, from = null) {
+      setFindKind(kind); flyT = 0; grabT = 0;
+      if (from) flyFrom.copy(from); else flyFrom.set(0.05, -0.3, -0.5);
+    },
     /** Working the placed pump's handle (hold click next to it): the fist goes up and down with the handle (lever -1 top .. 1 bottom). */
     setPumpStroke(on, lever = 0) { stroke.on = on; stroke.lever = lever; },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
@@ -581,6 +608,9 @@ export function createHands() {
       else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
+      const holding = shown === 'hands' && !pairHands && carried <= 0 && !!findKind; // a treasure find rests in the hand
+      flyT = Math.min(1, flyT + dt / FIND_FLY); grabT = Math.min(1, grabT + dt / 0.5); findSpin += dt * 0.6;
+      if (holding) target = POSES.cradle;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
       if (pairHands) {
@@ -599,6 +629,7 @@ export function createHands() {
         const fling = t < 0.3 ? -0.3 * ease(t / 0.3) : Math.sin(((t - 0.3) / 0.7) * Math.PI);
         z -= 0.12 * fling; y += 0.05 * fling + 0.02 * wind; rx += 0.6 * fling - 0.3 * wind;
       }
+      if (shown === 'hands' && grabT < 1 && !pairHands) { const k = Math.sin(grabT * Math.PI); y -= 0.03 * k; z -= 0.04 * k; rx -= 0.25 * k; } // a little dip as the hand closes on the find
       if (shown === 'hands' && scoopT < 1) {
         // reach down and forward to the pile, fingers open; pinch at the bottom; lift back
         const k = bell(scoopT, 0.35, 0.55);
@@ -770,6 +801,25 @@ export function createHands() {
         cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)));
       }
 
+      // the treasure find in the hand: resting in the curl of the fingers, kept upright on screen and slowly turning; a fresh pickup flies in
+      {
+        const flying = flyT < 1 && shown === 'hands' && !pairHands;
+        findMesh.visible = !!findKind && shown === 'hands' && !pairHands && (flying || (carried <= 0 && throwT >= 1 && scoopT >= 1));
+        if (findMesh.visible) {
+          rig.updateMatrixWorld(true);
+          _hp.set(0, -0.03, -0.085); rig.localToWorld(_hp); // the hollow between the palm and the curled fingers
+          let sc = findScale;
+          if (flying) {
+            const t = ease(flyT);
+            _hp.lerpVectors(flyFrom, _hp, t); _hp.y += 0.06 * Math.sin(t * Math.PI);
+            sc *= 0.6 + 0.4 * t;
+          }
+          findMesh.rotation.set(0.35, findSpin, 0.1);
+          findMesh.scale.setScalar(sc);
+          // the models stand on y = 0: put the middle of the box in the hand, not its foot
+          findMesh.position.copy(_hp).sub(findCentre.clone().multiplyScalar(sc).applyEuler(findMesh.rotation));
+        }
+      }
       // sand heap at the pinch point (between the thumb tip and the index/middle tips)
       const pinchHeap = shown === 'hands' && !pairHands && carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
       heap.visible = pinchHeap;

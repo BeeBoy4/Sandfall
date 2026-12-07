@@ -2,10 +2,12 @@ import { test, expect } from 'vitest';
 import * as THREE from 'three';
 import { Heightfield } from '../src/world/heightfield.js';
 import { dirFromPole } from '../src/world/landmarks.js';
-import { makeWall, inside, localToDir } from '../src/game/wall.js';
-import { TREASURE, PLANET_RADIUS as R } from '../src/config.js';
-import { KINDS, KIND_IDS, newTreasure, treasureKey, rollTreasure, rollForWall, rollKinds, seeded, valueOf, findInReach, findPoint, pickUp, bagCounts, bagValue,
-  sellOne, sellAll, depthFactor, bagCapacity, bagFull, shelfNew, putOnShelf, treasureToSave, treasureFromSave } from '../src/game/treasure.js';
+import { seabedHeight } from '../src/world/seabed.js';
+import { makeWall, localToDir, level } from '../src/game/wall.js';
+import { TREASURE, PLANET_RADIUS as R, GRID_N } from '../src/config.js';
+import { KINDS, KIND_IDS, newTreasure, seeded, valueOf, findInReach, findPoint, pickUp, bagCounts, bagValue, sellOne, sellAll, depthFactor, bagCapacity, bagFull,
+  shelfNew, shelfPut, shelfTake, shelfPutKind, heldFind, treasureToSave, treasureFromSave, generateCell, createField, cellOfDir, cellKey, expectedCount, densityAt,
+  WALL_INSIDE_AREA, exposure, waterOver, isExposed, placeFinds } from '../src/game/treasure.js';
 import { sellFind, sellEverything, shopItem, itemState, buyItem } from '../src/game/shop.js';
 import { newUpgrades, statsFor, sanitizeUpgrades } from '../src/game/upgrades.js';
 import { serialize, deserialize } from '../src/game/save.js';
@@ -13,7 +15,9 @@ import { spawnState } from '../src/player/controller.js';
 import { newSurvival } from '../src/game/survival.js';
 import { ADMIN_LAYERS, newAdminLayers, toggleAdminLayer, adminLayerLine, routeNumberKey } from '../src/game/admin.js';
 
-const wallAt = (m, phi = 1, floor = -1) => makeWall(dirFromPole(m, phi), 0.3, { floor, water: 0 });
+const CPF = GRID_N / TREASURE.world.cellCells;
+const FACE_AREA = 4 * Math.PI * R * R / 6;
+const faceCells = (face) => Array.from({ length: CPF * CPF }, (_, i) => face * CPF * CPF + i);
 
 test('the seven kinds, with the designer\'s sell values', () => {
   expect(KINDS.map((k) => [k.id, k.value])).toEqual([['shell', 5], ['bottle', 8], ['coins', 20], ['compass', 35], ['anchor', 60], ['chest', 120], ['idol', 250]]);
@@ -23,93 +27,193 @@ test('the seven kinds, with the designer\'s sell values', () => {
   for (const k of KINDS) expect(TREASURE.tiers[k.rarity].color).toMatch(/^#[0-9a-f]{6}$/);
 });
 
-test('the roll is stable: the same spot always gives the same finds', () => {
-  const a = rollTreasure(wallAt(41)), b = rollTreasure(wallAt(41)), c = rollTreasure(wallAt(80, 2));
+// ---- the treasure on the seabed ----
+test('generation is deterministic: the same cell always gives the same finds, other cells give other ones', () => {
+  const key = cellOfDir(dirFromPole(300, 1));
+  const a = generateCell(key), b = generateCell(key), c = generateCell(cellOfDir(dirFromPole(900, 2)));
+  expect(a.length).toBeGreaterThan(0);
   expect(b).toEqual(a);
   expect(c).not.toEqual(a);
-  // a wall put back a few centimetres away is the same spot; one 20 m away is not
-  const near = makeWall(dirFromPole(41.01, 1), 1.1, { floor: -1, water: 0 });
-  expect(treasureKey(near)).toBe(treasureKey(wallAt(41)));
-  expect(treasureKey(wallAt(61))).not.toBe(treasureKey(wallAt(41)));
+  for (const f of a) { expect(KIND_IDS).toContain(f.kind); expect(Math.hypot(...f.dir)).toBeCloseTo(1, 6); expect(cellOfDir({ x: f.dir[0], y: f.dir[1], z: f.dir[2] })).toBe(key); }
+  expect(new Set(a.map((f) => f.id)).size).toBe(a.length); // stable, unique ids
+  // two fields that walk different ways meet the same finds
+  const f1 = createField(), f2 = createField(), p = dirFromPole(400, 0.5);
+  f1.update(p, Infinity); f2.update(dirFromPole(380, 0.5), Infinity); f2.update(p, Infinity);
+  // f2 also kept cells from where it started, but every cell both have is identical
+  for (const [k, fs] of f1.cells) if (f2.cells.has(k)) expect(f2.cells.get(k)).toEqual(fs);
+  expect(f1.cells.size).toBeGreaterThan(30); expect([...f1.cells.keys()].every((k) => f2.cells.has(k))).toBe(true);
 });
 
-test('0 to 3 finds, on the floor inside the wall, spread out and away from the bags', () => {
-  const counts = new Set();
-  for (let i = 0; i < 200; i++) {
-    const w = wallAt(30 + i * 7, i * 0.37 % 6, -1 - (i % 5));
-    const finds = rollTreasure(w);
-    counts.add(finds.length);
-    expect(finds.length).toBeLessThanOrEqual(3);
-    for (const f of finds) {
-      expect(KIND_IDS).toContain(f.kind);
-      expect(inside(w, f.dir[0], f.dir[1], f.dir[2])).toBe(true);
-      expect(Math.hypot(...f.dir)).toBeCloseTo(1, 6);
-    }
-    for (let a = 0; a < finds.length; a++) for (let b = a + 1; b < finds.length; b++) {
-      const d = new THREE.Vector3(...finds[a].dir).angleTo(new THREE.Vector3(...finds[b].dir)) * R;
-      expect(d).toBeGreaterThan(TREASURE.spacing - 0.05);
+test('no finds on natural land, and none closer together than the spacing', () => {
+  // the home island sits at the pole: its cells must hold nothing on the land part
+  let n = 0;
+  for (const m of [0, 15, 30, 45, 70, 110, 200]) for (const phi of [0, 1.5, 3, 4.6]) {
+    for (const f of generateCell(cellOfDir(dirFromPole(m, phi)))) {
+      n++;
+      expect(f.sea).toBeLessThan(0);
+      expect(seabedHeight({ x: f.dir[0], y: f.dir[1], z: f.dir[2] })).toBeLessThan(0);
     }
   }
-  expect([...counts].sort()).toEqual([0, 1, 2, 3]);
+  expect(n).toBeGreaterThan(20);
+  expect(generateCell(cellOfDir(dirFromPole(0, 0)))).toEqual(generateCell(cellOfDir(dirFromPole(0, 0)))); // the pole cell
+  const a = generateCell(cellOfDir(dirFromPole(700, 1)));
+  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+    expect(new THREE.Vector3(...a[i].dir).angleTo(new THREE.Vector3(...a[j].dir)) * R).toBeGreaterThanOrEqual(TREASURE.spacing - 1e-3);
+  }
+  // a seabed that is all land has no treasure at all
+  for (const k of faceCells(2).slice(0, 40)) expect(generateCell(k, () => 0.4)).toEqual([]);
 });
 
-test('a deeper floor gives better finds on average (more of them, and more valuable)', () => {
-  const avg = (floor) => {
-    let value = 0, n = 0;
-    const N = 3000, rnd = seeded('avg' + floor);
-    for (let i = 0; i < N; i++) for (const k of rollKinds(floor, rnd)) { value += valueOf(k); n++; }
-    return { perWall: value / N, count: n / N };
-  };
-  const shallow = avg(-0.5), mid = avg(-2), deep = avg(-6);
-  expect(mid.perWall).toBeGreaterThan(shallow.perWall);
-  expect(deep.perWall).toBeGreaterThan(mid.perWall * 1.5);
-  expect(deep.count).toBeGreaterThan(shallow.count);
-  expect(mid.count).toBeGreaterThan(shallow.count); expect(deep.count).toBeGreaterThan(mid.count);
-});
-
-// roll many seeded walls at one floor depth
-function stats(floor, N = 6000) {
-  const rnd = seeded('odds' + floor), kinds = {}, dist = [0, 0, 0, 0];
+// average finds in an area the size of a wall's inside, over a whole cube face of seabed that is `depth` m deep everywhere
+function perWall(depth) {
   let n = 0, value = 0;
-  for (let i = 0; i < N; i++) { const ks = rollKinds(floor, rnd); dist[ks.length]++; for (const k of ks) { n++; value += valueOf(k); kinds[k] = (kinds[k] || 0) + 1; } }
-  return { count: n / N, value: value / N, dist: dist.map((x) => x / N), kinds };
+  for (const k of faceCells(0)) for (const f of generateCell(k, () => -depth)) { n++; value += valueOf(f.kind); }
+  return { count: n / FACE_AREA * WALL_INSIDE_AREA, value: value / FACE_AREA * WALL_INSIDE_AREA, kinds: null };
 }
-test('shallow floors (under 1 m) usually give nothing, never more than 2, and only common finds at the island edge', () => {
-  const s = stats(-0.5);
-  expect(s.count).toBeLessThan(0.6); expect(s.dist[0]).toBeGreaterThan(0.55); expect(s.dist[3]).toBe(0);
-  expect(Object.keys(s.kinds).sort()).toEqual(['bottle', 'shell']);
-  const one = stats(-1);
-  expect(one.count).toBeLessThan(0.8);
-  expect((one.kinds.shell + one.kinds.bottle) / (one.count * 6000)).toBeGreaterThan(0.8); // almost always common
-  for (const k of ['anchor', 'chest', 'idol', 'compass']) expect(one.kinds[k]).toBeUndefined();
+test('the density per m2 reproduces the old per-wall table: about 0.4 finds at 0.5 m, 1.1 at 1.8 m, 2 at 3 m and deeper', () => {
+  expect(WALL_INSIDE_AREA).toBeGreaterThan(20); expect(WALL_INSIDE_AREA).toBeLessThan(25);
+  expect(expectedCount(0)).toBeCloseTo(0.44, 2); expect(expectedCount(0.5)).toBeCloseTo(1.1, 2); expect(expectedCount(1)).toBeCloseTo(2.0, 2);
+  expect(densityAt(1)).toBeCloseTo(2 / WALL_INSIDE_AREA, 6);
+  const shallow = perWall(0.5), mid = perWall(1.8), deep = perWall(3), deeper = perWall(8);
+  expect(shallow.count).toBeGreaterThan(0.44 * 0.9); expect(shallow.count).toBeLessThan(0.44 * 1.1);
+  expect(mid.count).toBeGreaterThan(1.1 * 0.9); expect(mid.count).toBeLessThan(1.1 * 1.1);
+  expect(deep.count).toBeGreaterThan(2 * 0.9); expect(deep.count).toBeLessThan(2 * 1.1);
+  expect(deeper.count).toBeGreaterThan(2 * 0.9); expect(deeper.count).toBeLessThan(2 * 1.1);
+  // and the same tier / depth weights: about 92 coins' worth at 3 m and deeper, almost nothing but shells at the island's edge
+  expect(deep.value).toBeGreaterThan(75); expect(deep.value).toBeLessThan(115);
+  expect(shallow.value).toBeLessThan(4);
 });
-test('the idol (and the rare kinds) never turn up in shallow or middling water, but do on deep floors', () => {
-  for (const floor of [-0.4, -1, -1.5, -2]) { const s = stats(floor, 8000); expect(s.kinds.idol).toBeUndefined(); }
-  for (const floor of [-0.4, -1, -1.5]) { const s = stats(floor, 8000); expect(s.kinds.anchor).toBeUndefined(); expect(s.kinds.chest).toBeUndefined(); }
-  const deep = stats(-3.5, 8000);
-  expect(deep.kinds.idol).toBeGreaterThan(0); expect(deep.kinds.idol / (deep.count * 8000)).toBeLessThan(0.1); // a small chance
-  expect((deep.kinds.anchor + deep.kinds.chest) / (deep.count * 8000)).toBeGreaterThan(0.1); // a real chance of rare
-});
-test('middle depth gives 0 to 2 finds with some uncommon; deep gives 1 to 3', () => {
-  const mid = stats(-1.5);
-  expect(mid.dist[3]).toBe(0); expect(mid.kinds.coins + mid.kinds.compass).toBeGreaterThan(0.1 * mid.count * 6000);
-  const deep = stats(-3);
-  expect(deep.dist[0]).toBe(0); expect(deep.dist[1] + deep.dist[2] + deep.dist[3]).toBeCloseTo(1, 6); expect(deep.dist[3]).toBeGreaterThan(0.2);
-  expect(deep.count).toBeGreaterThan(1.8); expect(deep.value).toBeGreaterThan(stats(-1.5).value * 2);
+test('deeper seabed gives more finds and more valuable ones', () => {
+  const s = perWall(0.5), m = perWall(1.8), d = perWall(4);
+  expect(m.count).toBeGreaterThan(s.count); expect(d.count).toBeGreaterThan(m.count);
+  expect(m.value).toBeGreaterThan(s.value); expect(d.value).toBeGreaterThan(m.value * 1.5);
   expect(depthFactor(-0.5)).toBe(0); expect(depthFactor(-3)).toBe(1); expect(depthFactor(-40)).toBe(1);
+  // the idol (and the rare kinds) never turn up in shallow water but do in deep
+  const kindsAt = (depth) => { const out = {}; for (const k of faceCells(1)) for (const f of generateCell(k, () => -depth)) out[f.kind] = (out[f.kind] || 0) + 1; return out; };
+  const sh = kindsAt(1.1), dp = kindsAt(5);
+  expect(Object.keys(sh).sort()).toEqual(['bottle', 'coins', 'shell']);
+  expect(dp.idol).toBeGreaterThan(0); expect(dp.chest).toBeGreaterThan(0); expect(dp.anchor).toBeGreaterThan(0);
+  expect(Object.keys(kindsAt(0.5)).sort()).toEqual(['bottle', 'shell']);
+});
+
+test('the field generates lazily around you, a few cells a frame, and forgets what is far away', () => {
+  const field = createField(), p = dirFromPole(500, 0.5);
+  const waiting = field.update(p, 2);
+  expect(waiting).toBeGreaterThan(0); expect(field.cells.size).toBe(2);
+  let guard = 0; while (field.update(p, 2) > 0 && guard++ < 500);
+  expect(field.cells.size).toBeGreaterThan(30);
+  const n = field.list.length; expect(n).toBeGreaterThan(100);
+  // everything generated lies within about the radius (plus the cell size) of you
+  for (const f of field.list) expect(new THREE.Vector3(...f.dir).angleTo(p) * R).toBeLessThan(TREASURE.world.genRadius + 60);
+  // walking far away drops the cells behind
+  const far = dirFromPole(1500, 0.5);
+  guard = 0; while (field.update(far, 50) > 0 && guard++ < 500);
+  for (const f of field.list) expect(new THREE.Vector3(...f.dir).angleTo(far) * R).toBeLessThan(TREASURE.world.dropRadius);
+  // and coming back gives exactly the same finds
+  guard = 0; while (field.update(p, 50) > 0 && guard++ < 500);
+  expect(field.list.length).toBe(n);
+});
+
+// ---- seeing and picking up: only what the pumping has uncovered ----
+const wallAt = (m, phi = 1, floor = -2) => makeWall(dirFromPole(m, phi), 0.3, { floor, water: 10, cap: 10 });
+test('a find fades in over the last half metre of water above it and is pickable once the water is below it', () => {
+  const w = wallAt(300), d = localToDir(w, 0.4, 0.2);
+  const f = { id: 'x', kind: 'shell', dir: [d.x, d.y, d.z] }, h = -1; // lying 1 m down
+  const set = (water) => { w.water = water; };
+  set(10); expect(level(w)).toBeCloseTo(0, 6); expect(exposure(f, h, w)).toBe(0); expect(isExposed(f, h, w)).toBe(false); // water 1 m above it
+  set(7.5); expect(level(w)).toBeCloseTo(-0.5, 6); expect(waterOver(f, h, w)).toBeCloseTo(0.5, 6);
+  expect(exposure(f, h, w)).toBeGreaterThan(0); expect(exposure(f, h, w)).toBeLessThan(0.2); expect(isExposed(f, h, w)).toBe(false);
+  set(6.5); const half = exposure(f, h, w); expect(half).toBeGreaterThan(0.4); expect(half).toBeLessThan(0.9);
+  set(6.2); expect(exposure(f, h, w)).toBeGreaterThan(half); // rising in view as the level drops
+  set(5.5); expect(isExposed(f, h, w)).toBe(false); expect(exposure(f, h, w)).toBeGreaterThan(0.85); // 10 cm to go: nearly fully in view
+  set(5.2); expect(level(w)).toBeCloseTo(-0.96, 6); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true); // 4 cm to go: within the slack
+  set(5); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true);
+  set(0); expect(isExposed(f, h, w)).toBe(true);
+  // out in the open sea they stay hidden, unless sand lifted the ground there above the water
+  expect(exposure(f, -0.4, null)).toBe(0); expect(isExposed(f, -0.4, null)).toBe(false);
+  expect(exposure(f, 0.2, null)).toBe(1); expect(isExposed(f, 0.2, null)).toBe(true);
+  // a find outside the wall is not helped by the wall's pumping
+  const out = localToDir(w, 9, 0), g = { id: 'y', kind: 'shell', dir: [out.x, out.y, out.z] };
+  set(0); expect(isExposed(g, -1, w)).toBe(false);
+  // nor is one under the bags
+  const band = localToDir(w, w.apothem, 0), b = { id: 'z', kind: 'shell', dir: [band.x, band.y, band.z] };
+  expect(exposure(b, -1, w)).toBe(0); expect(isExposed(b, -1, w)).toBe(false);
+});
+
+test('findInReach only finds uncovered finds: in a wall once pumped, never in the open sea, never ones already collected', () => {
+  const hf = new Heightfield(), t = newTreasure();
+  const w = wallAt(300, 1, -3); hf.setWall(w);
+  const d = localToDir(w, 0.5, 0), h = hf.groundHeight(d);
+  expect(h).toBeLessThan(-0.3);
+  w.floor = h - 0.2;
+  const f = { id: 'g1', kind: 'chest', dir: [d.x, d.y, d.z] };
+  const pos = new THREE.Vector3(), stand = (x, y) => { const s = localToDir(w, x, y); return pos.copy(s).multiplyScalar(R + hf.groundHeight(s)); };
+  const fwd = () => { const v = new THREE.Vector3(d.x, d.y, d.z).sub(pos); v.addScaledVector(pos.clone().normalize(), -v.dot(pos.clone().normalize())); return v.normalize(); };
+  stand(-0.6, 0); // standing inside the wall, a metre and a bit from the find
+  w.water = 10; expect(findInReach(t, hf, pos, fwd(), [f])).toBeNull(); // sea over it
+  w.water = 5; expect(findInReach(t, hf, pos, fwd(), [f])).toBeNull(); // pumping, water still above
+  w.water = 0; expect(findInReach(t, hf, pos, fwd(), [f])).toBe(f); // dry
+  t.finds.push(f); expect(findInReach(t, hf, pos, fwd(), [])).toBe(f); // a loose find works too
+  t.finds.length = 0;
+  t.collected.add('g1'); expect(findInReach(t, hf, pos, fwd(), [f])).toBeNull(); // already taken
+  t.collected.clear();
+  hf.setWall(null); expect(findInReach(t, hf, pos, fwd(), [f])).toBeNull(); // no wall: the open sea covers it again
+});
+
+test('pickup: in reach and roughly in front, nearest first; it goes into the bag', () => {
+  const hf = new Heightfield(), t = newTreasure();
+  const home = dirFromPole(30, 1); // on the dry island
+  const f = { id: 'a', kind: 'idol', dir: [home.x, home.y, home.z] };
+  t.finds.push(f);
+  const pos = new THREE.Vector3();
+  const stand = (m, phi = 1) => { const d = dirFromPole(m, phi); return pos.copy(d).multiplyScalar(R + hf.groundHeight(d)); };
+  const fwdTo = (m) => { const a = dirFromPole(m, 1), b = dirFromPole(30, 1); const v = b.clone().sub(a); v.addScaledVector(a, -v.dot(a)); return v.normalize(); };
+  expect(findInReach(t, hf, stand(28.5), fwdTo(28.5))).toBe(f); // 1.5 m away, looking at it
+  expect(findInReach(t, hf, stand(28.5), fwdTo(28.5).negate())).toBeNull(); // looking away
+  expect(findInReach(t, hf, stand(20), fwdTo(20))).toBeNull(); // too far
+  expect(findInReach(t, hf, stand(29.7), fwdTo(29.7).negate())).toBe(f); // right at your feet always counts
+  expect(pickUp(t, 'zzz')).toBeNull();
+  expect(pickUp(t, 'a')).toBe('idol'); // a loose find can be taken by id
+  expect(t.finds).toEqual([]); expect(t.bag).toEqual(['idol']);
+  expect(findInReach(t, hf, stand(29.5), fwdTo(29.5))).toBeNull();
+});
+
+test('a collected seabed find never respawns: not after the cell is generated again, not after a save', () => {
+  const key = cellOfDir(dirFromPole(500, 1)), t = newTreasure();
+  const [first, second] = generateCell(key);
+  expect(pickUp(t, first, 3)).toBe(first.kind);
+  expect(t.collected.has(first.id)).toBe(true); expect(t.finds).toEqual([]); expect(t.bag).toEqual([first.kind]);
+  expect(pickUp(t, first, 3)).toBeNull(); // the same find cannot be taken twice
+  expect(t.bag.length).toBe(1);
+  // the cell is generated again (as when you walk back): the find is still in it, but it is remembered as taken
+  const again = generateCell(key); expect(again.map((f) => f.id)).toContain(first.id);
+  const back = treasureFromSave(JSON.parse(JSON.stringify(treasureToSave(t))));
+  expect(back.collected.has(first.id)).toBe(true); expect(back.collected.has(second.id)).toBe(false);
+  expect(pickUp(back, again.find((f) => f.id === first.id), 3)).toBeNull();
+  expect(pickUp(back, again.find((f) => f.id === second.id), 3)).toBe(second.kind);
+  // and a full bag leaves it lying there
+  const t2 = newTreasure(); expect(pickUp(t2, first, 0)).toBeNull(); expect(t2.collected.size).toBe(0);
+});
+
+test('finds rest on top of the ground, wherever it is (sand that rises under them lifts them)', () => {
+  const hf = new Heightfield(), d = dirFromPole(60, 1), f = { id: 'a', kind: 'shell', dir: [d.x, d.y, d.z] }, p = { x: 0, y: 0, z: 0 };
+  findPoint(f, hf, p); const r0 = Math.hypot(p.x, p.y, p.z);
+  hf.addSand(d, 40, 4);
+  findPoint(f, hf, p); expect(Math.hypot(p.x, p.y, p.z)).toBeGreaterThan(r0 + 0.1);
 });
 
 test('the bag holds one find until you buy a net: the pickup is refused when it is full, selling or the shelf frees room', () => {
   const t = newTreasure(), w = { money: 0 };
-  t.finds.push({ id: 'a', kind: 'shell', dir: [0, 1, 0] }, { id: 'b', kind: 'idol', dir: [0, 1, 0] }, { id: 'c', kind: 'shell', dir: [0, 1, 0] });
+  const fs = [{ id: 'a', kind: 'shell', dir: [0, 1, 0] }, { id: 'b', kind: 'idol', dir: [0, 1, 0] }, { id: 'c', kind: 'shell', dir: [0, 1, 0] }];
+  t.finds.push(...fs);
   const up = newUpgrades();
   expect(statsFor(up).bagMax).toBe(1); expect(bagCapacity(0)).toBe(1);
-  expect(pickUp(t, 'a', statsFor(up).bagMax)).toBe('shell');
+  expect(pickUp(t, fs[0], statsFor(up).bagMax)).toBe('shell');
   expect(bagFull(t, 1)).toBe(true);
-  expect(pickUp(t, 'b', 1)).toBeNull(); expect(t.finds.map((f) => f.id)).toEqual(['b', 'c']); expect(t.bag).toEqual(['shell']);
+  expect(pickUp(t, fs[1], 1)).toBeNull(); expect(t.finds.map((f) => f.id)).toEqual(['b', 'c']); expect(t.bag).toEqual(['shell']);
   sellOne(t, w, 'shell'); expect(bagFull(t, 1)).toBe(false);
-  expect(pickUp(t, 'b', 1)).toBe('idol');
-  expect(putOnShelf(t)).toEqual(['idol']); expect(pickUp(t, 'c', 1)).toBe('shell'); // the shelf freed a place
+  expect(pickUp(t, fs[1], 1)).toBe('idol');
+  expect(shelfPut(t, 'idol')).toBe('idol'); expect(pickUp(t, fs[2], 1)).toBe('shell'); // the shelf freed a place
 });
 test('the net upgrade: three steps in order, 30 / 80 / 160 coins, carry 3 / 6 / 10, saved and loaded (old saves: none)', () => {
   const up = newUpgrades(), w = { money: 1000 };
@@ -118,9 +222,8 @@ test('the net upgrade: three steps in order, 30 / 80 / 160 coins, carry 3 / 6 / 
   expect(items.map((i) => [i.name, i.price])).toEqual([['Small net', 30], ['Fishing net', 80], ['Big net', 160]]);
   expect(itemState(up, 1000, items[1])).toBe('locked'); expect(itemState(up, 10, items[0])).toBe('poor'); expect(itemState(up, 30, items[0])).toBe('ready');
   expect(buyItem(up, w, 'net2')).toEqual({ ok: false, reason: 'locked' });
-  const bag = [];
   for (const [id, cap, left] of [['net1', 3, 970], ['net2', 6, 890], ['net3', 10, 730]]) {
-    expect(buyItem(up, w, id)).toEqual({ ok: true }); expect(w.money).toBe(left); bag.push(statsFor(up).bagMax); expect(statsFor(up).bagMax).toBe(cap);
+    expect(buyItem(up, w, id)).toEqual({ ok: true }); expect(w.money).toBe(left); expect(statsFor(up).bagMax).toBe(cap);
   }
   expect(buyItem(up, w, 'net3')).toEqual({ ok: false, reason: 'owned' });
   const heightfield = new Heightfield();
@@ -130,44 +233,6 @@ test('the net upgrade: three steps in order, 30 / 80 / 160 coins, carry 3 / 6 / 
   const old = JSON.parse(serialize(g)); delete old.upgrades.shop.net;
   expect(deserialize(JSON.stringify(old), new Heightfield()).upgrades.shop.net).toBe(0);
   expect(sanitizeUpgrades({ shop: { net: 99 } }).shop.net).toBe(3); expect(sanitizeUpgrades({ shop: { net: -2 } }).shop.net).toBe(0); expect(sanitizeUpgrades({ shop: { net: 'x' } }).shop.net).toBe(0);
-});
-
-test('each wall spot rolls once: put back at the same spot it does not roll again', () => {
-  const t = newTreasure(), w = wallAt(41);
-  const first = rollForWall(t, w);
-  const n = t.finds.length;
-  expect(first.length).toBe(n);
-  expect(rollForWall(t, w)).toEqual([]);
-  expect(rollForWall(t, wallAt(41.01))).toEqual([]);
-  expect(t.finds.length).toBe(n);
-  expect(t.rolled.length).toBe(1);
-  expect(rollForWall(t, wallAt(70, 2)).length).toBe(t.finds.length - n);
-  expect(t.rolled.length).toBe(2);
-});
-
-test('pickup: in reach and roughly in front, nearest first; it goes into the bag', () => {
-  const hf = new Heightfield(), t = newTreasure();
-  const home = dirFromPole(40, 1);
-  const f = { id: 'a', kind: 'idol', dir: [home.x, home.y, home.z] };
-  t.finds.push(f);
-  const pos = new THREE.Vector3();
-  const stand = (m, phi = 1) => { const d = dirFromPole(m, phi); return pos.copy(d).multiplyScalar(R + hf.groundHeight(d)); };
-  const fwdTo = (m) => { const a = dirFromPole(m, 1), b = dirFromPole(40, 1); const v = b.clone().sub(a); v.addScaledVector(a, -v.dot(a)); return v.normalize(); };
-  expect(findInReach(t, hf, stand(38.5), fwdTo(38.5))).toBe(f); // 1.5 m away, looking at it
-  expect(findInReach(t, hf, stand(38.5), fwdTo(38.5).negate())).toBeNull(); // looking away
-  expect(findInReach(t, hf, stand(30), fwdTo(30))).toBeNull(); // too far
-  expect(findInReach(t, hf, stand(39.7), fwdTo(39.7).negate())).toBe(f); // right at your feet always counts
-  expect(pickUp(t, 'zzz')).toBeNull();
-  expect(pickUp(t, 'a')).toBe('idol');
-  expect(t.finds).toEqual([]); expect(t.bag).toEqual(['idol']);
-  expect(findInReach(t, hf, stand(39.5), fwdTo(39.5))).toBeNull();
-});
-
-test('finds rest on top of the ground, wherever it is (sand that rises under them lifts them)', () => {
-  const hf = new Heightfield(), d = dirFromPole(60, 1), f = { id: 'a', kind: 'shell', dir: [d.x, d.y, d.z] }, p = { x: 0, y: 0, z: 0 };
-  findPoint(f, hf, p); const r0 = Math.hypot(p.x, p.y, p.z);
-  hf.addSand(d, 40, 4);
-  findPoint(f, hf, p); expect(Math.hypot(p.x, p.y, p.z)).toBeGreaterThan(r0 + 0.1);
 });
 
 test('bag value and selling: coins go to the wallet', () => {
@@ -183,46 +248,73 @@ test('bag value and selling: coins go to the wallet', () => {
   expect(sellEverything(t, w)).toEqual({ ok: false }); expect(sellAll(t, w)).toBe(0);
 });
 
-test('the shelf: one per kind, extra copies stay in the bag, nothing new means nothing happens', () => {
+test('what is in your hand: the find picked up last; a bare hand when the bag is empty', () => {
   const t = newTreasure();
-  expect(shelfNew(t)).toEqual([]); expect(putOnShelf(t)).toEqual([]);
-  t.bag.push('shell', 'shell', 'idol', 'coins');
-  expect(shelfNew(t)).toEqual(['shell', 'coins', 'idol']);
-  expect(putOnShelf(t)).toEqual(['shell', 'coins', 'idol']);
-  expect(t.shelf).toEqual(['shell', 'coins', 'idol']);
-  expect(t.bag).toEqual(['shell']); // the second shell is left to sell
-  expect(shelfNew(t)).toEqual([]); expect(putOnShelf(t)).toEqual([]);
-  t.bag.push('idol', 'anchor');
-  expect(putOnShelf(t)).toEqual(['anchor']); // the idol is already on display
-  expect(t.bag).toEqual(['shell', 'idol']); expect(t.shelf.length).toBe(4);
+  expect(heldFind(t)).toBeNull();
+  t.bag.push('shell'); expect(heldFind(t)).toBe('shell');
+  t.bag.push('idol'); expect(heldFind(t)).toBe('idol');
+  t.bag.pop(); expect(heldFind(t)).toBe('shell');
+  t.bag.length = 0; expect(heldFind(t)).toBeNull();
 });
 
-test('treasure survives a save: finds, bag, shelf and rolled spots; old saves have none', () => {
+test('the shelf: put one item on its spot (one per kind), take it back into the bag (only with room)', () => {
+  const t = newTreasure();
+  expect(shelfNew(t)).toEqual([]); expect(shelfPut(t, 'shell')).toBeNull(); expect(shelfPutKind(t, null)).toBeNull();
+  t.bag.push('shell', 'shell', 'idol', 'coins');
+  expect(shelfNew(t)).toEqual(['shell', 'coins', 'idol']);
+  expect(shelfPutKind(t, 'idol')).toBe('idol'); // aimed at an empty spot you have the kind for
+  expect(shelfPutKind(t, 'anchor')).toBe('coins'); // aimed at a spot you can't fill: the newest kind you carry
+  expect(shelfPutKind(t, null)).toBe('coins');
+  expect(shelfPut(t, 'idol')).toBe('idol'); expect(t.shelf).toEqual(['idol']); expect(t.bag).toEqual(['shell', 'shell', 'coins']);
+  expect(shelfPut(t, 'idol')).toBeNull(); // not in the bag any more
+  t.bag.push('idol'); expect(shelfPut(t, 'idol')).toBeNull(); // one per spot: a second idol stays in the bag
+  expect(t.shelf).toEqual(['idol']); expect(shelfPutKind(t, 'idol')).not.toBe('idol');
+  expect(shelfPut(t, 'shell')).toBe('shell'); expect(t.bag).toEqual(['shell', 'coins', 'idol']); expect(shelfNew(t)).toEqual(['coins']);
+  // taking back
+  t.bag.length = 0;
+  expect(shelfTake(t, 'anchor', 3)).toBeNull(); // not on the shelf
+  expect(shelfTake(t, 'idol', 3)).toBe('idol'); expect(t.shelf).toEqual(['shell']); expect(t.bag).toEqual(['idol']); expect(heldFind(t)).toBe('idol'); // and it is in your hand
+  expect(shelfTake(t, 'shell', 1)).toBeNull(); expect(t.shelf).toEqual(['shell']); expect(t.bag).toEqual(['idol']); // the bag is full (max 1): it stays on the shelf
+  expect(shelfTake(t, 'shell', 2)).toBe('shell'); expect(t.shelf).toEqual([]); expect(t.bag).toEqual(['idol', 'shell']);
+});
+
+test('treasure survives a save: loose finds, bag, shelf and the ids you collected; old saves have none', () => {
   const heightfield = new Heightfield(), treasure = newTreasure();
-  rollForWall(treasure, wallAt(41)); rollForWall(treasure, wallAt(70, 2));
   treasure.finds.push({ id: 'x', kind: 'chest', dir: [0, 1, 0] });
-  treasure.bag.push('shell', 'coins'); treasure.shelf.push('idol', 'anchor');
+  const [a, b] = generateCell(cellOfDir(dirFromPole(500, 1)));
+  pickUp(treasure, a, 5); pickUp(treasure, b, 5);
+  treasure.bag.push('coins'); treasure.shelf.push('idol', 'anchor');
   const g = { heightfield, player: spawnState(heightfield), sand: { pile: 1, carried: 0, sack: 0 }, surv: newSurvival(), treasure };
   const back = deserialize(serialize(g), new Heightfield());
   expect(back.treasure).toEqual(treasureFromSave(treasureToSave(treasure)));
-  expect(back.treasure.finds.length).toBe(treasure.finds.length);
-  expect(back.treasure.bag).toEqual(['shell', 'coins']); expect(back.treasure.shelf).toEqual(['idol', 'anchor']);
-  expect(back.treasure.rolled).toEqual(treasure.rolled);
+  expect(back.treasure.finds.length).toBe(1); expect(back.treasure.bag).toEqual([a.kind, b.kind, 'coins']); expect(back.treasure.shelf).toEqual(['idol', 'anchor']);
+  expect([...back.treasure.collected].sort()).toEqual([a.id, b.id].sort());
   const old = JSON.parse(serialize(g)); delete old.treasure;
   expect(deserialize(JSON.stringify(old), new Heightfield()).treasure).toEqual(newTreasure());
   // junk is dropped, not loaded
-  expect(treasureFromSave({ finds: [{ id: 1 }, { id: 'a', kind: 'nope', dir: [0, 1, 0] }], bag: ['shell', 'bogus', 7], shelf: ['idol', 'idol'], rolled: ['k', 3] }))
-    .toEqual({ finds: [], bag: ['shell'], shelf: ['idol'], rolled: ['k'] });
+  const junk = treasureFromSave({ finds: [{ id: 1 }, { id: 'a', kind: 'nope', dir: [0, 1, 0] }], bag: ['shell', 'bogus', 7], shelf: ['idol', 'idol'], collected: ['k', 3] });
+  expect(junk).toEqual({ finds: [], bag: ['shell'], shelf: ['idol'], collected: new Set(['k']) });
   expect(treasureFromSave(null)).toEqual(newTreasure());
 });
 
-test('an old save with a drained wall does not suddenly grow treasure on it', () => {
-  const heightfield = new Heightfield(), w = wallAt(41);
+test('old saves (rolled spots, loose finds, a drained wall) still load: the loose finds stay, nothing crashes', () => {
+  const heightfield = new Heightfield(), w = wallAt(300, 1, -2); w.water = 0;
   heightfield.setWall(w);
   const g = { heightfield, player: spawnState(heightfield), sand: { pile: 1, carried: 0, sack: 0 }, surv: newSurvival() };
-  const back = deserialize(serialize(g), new Heightfield());
+  const oldSave = JSON.parse(serialize(g));
+  oldSave.treasure = { finds: [{ id: '5_6_7:0', kind: 'shell', dir: [0, 1, 0] }], bag: ['coins'], shelf: ['idol'], rolled: ['5_6_7', 'a_b'] };
+  const back = deserialize(JSON.stringify(oldSave), new Heightfield());
   expect(back.wall).not.toBeNull();
-  expect(rollForWall(back.treasure, back.wall)).toEqual([]);
+  expect(back.treasure.finds.map((f) => f.id)).toEqual(['5_6_7:0']); expect(back.treasure.bag).toEqual(['coins']); expect(back.treasure.shelf).toEqual(['idol']);
+  expect(back.treasure.collected.size).toBe(0); expect(back.treasure.rolled).toBeUndefined();
+  const none = JSON.parse(serialize(g)); delete none.treasure;
+  expect(deserialize(JSON.stringify(none), new Heightfield()).treasure).toEqual(newTreasure());
+});
+
+test('debug drops: loose finds inside a wall, spread out', () => {
+  const w = wallAt(300), fs = placeFinds(w, ['shell', 'idol', 'coins'], seeded('t'), 'k');
+  expect(fs.length).toBe(3); expect(new Set(fs.map((f) => f.id)).size).toBe(3);
+  for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) expect(new THREE.Vector3(...fs[a].dir).angleTo(new THREE.Vector3(...fs[b].dir)) * R).toBeGreaterThan(TREASURE.spacing - 0.05);
 });
 
 test('admin keys: 1 grid, 2 treasure; they never reach the hotbar while admin is on', () => {
