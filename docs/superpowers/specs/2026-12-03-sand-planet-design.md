@@ -273,7 +273,7 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   way out from the spawn spot: workbench [18.55 m, 0.245 rad], shop [21.15, 0.5547], evaporator [24.95, 0.3181] (metres from the pole, compass angle),
   7 to 15 m from where you wake up. Use circles (2.6 / 3.2 / 2.8 m) never overlap, and each is 4 m or more from palms, pond and pillars.
   The workbench skill tree shows only what the bench sells (a finished branch shows a tick and "Fully upgraded"); shop steps are not mentioned there.
-- **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40); each sip gives 15.5 of the 100 water points (`SIP_RESTORE`), so the 8-sip canteen fills the bar
+- **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40); each sip gives 15.9 of the 100 water points (`SIP_RESTORE`), so the 8-sip canteen fills the bar
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
 mirrored left hand that carries, scoops and throws with the right; the sand sack is a burlap money-bag hanging from the left fist (gathered ruffled neck above the fist, rope tie under it, body widest at
 the bottom) that swings with your walk and swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
