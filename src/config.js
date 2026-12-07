@@ -53,6 +53,7 @@ export const HEALTH_REGEN = 15; // health per second on land
 // Wall and draining (money loop, slice A)
 export const WALL_RADIUS = 3.2; // octagon circumradius, metres (vertex distance from the centre)
 export const WALL_WATER = 40; // sips of seawater a sandbag enclosure holds (one scoop = one mug of sips)
+export const WALL_DEPTH_REF = 0.5; // m: a wall whose inside averages this deep (or shallower) holds WALL_WATER; deeper holds more in proportion (1 m → 2x, 2 m → 4x)
 export const WALL_TOP = 0.6; // top of the wall above sea level; you can walk on it
 export const WALL_THICKNESS = 0.7; // width of the walkable top / the bags, metres
 export const WALL_AHEAD = 0.6; // the ghost's nearest corner is this far in front of you

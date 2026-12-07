@@ -7,7 +7,7 @@
 // The heightfield asks `onBand` / `inside` / `level` (see Heightfield.setWall) so the wall top is walkable ground and
 // the drained part of the seabed is dry. groundHeight is hot, so every test starts with one dot-product reject.
 import { cellToDir } from '../world/cubeSphere.js';
-import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
+import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
 
 export { WALL_TOP };
 const HALF = WALL_THICKNESS / 2;
@@ -170,12 +170,17 @@ export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
   }
   if (!touches) return { valid: false, reason: 'land', wall: w };
   const pts = interiorSamples(w);
-  let wet = 0, floor = 0;
-  for (const [x, y] of pts) { const g = ground(x, y); if (g < 0) wet++; if (g < floor) floor = g; }
+  let wet = 0, floor = 0, deep = 0;
+  for (const [x, y] of pts) { const g = ground(x, y); if (g < 0) { wet++; deep -= g; } if (g < floor) floor = g; }
   if (wet < WET_MIN * pts.length) return { valid: false, reason: 'dry', wall: w };
   w.floor = Math.min(floor, -0.05);
+  w.depth = deep / pts.length; // mean water depth over the whole inside (dry spots count as 0)
   return { valid: true, reason: null, wall: w };
 }
+
+/** Sips of seawater a wall holds: `base` (the wall's WALL_WATER) up to WALL_DEPTH_REF of mean depth inside, more in proportion when
+ *  deeper, so a wall out in deep water needs a lot more pumping (design §7.20). */
+export function waterFor(base, depth) { return Math.round(base * Math.max(1, (Number.isFinite(depth) ? depth : 0) / WALL_DEPTH_REF)); }
 
 /** Take up to `amount` sips of seawater out of the enclosure. Returns how much was taken. */
 export function drain(w, amount) {

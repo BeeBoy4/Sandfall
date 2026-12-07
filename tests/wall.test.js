@@ -6,8 +6,8 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand } from '../src/game/wall.js';
-import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_TOP, MUG_SIPS } from '../src/config.js';
+  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor } from '../src/game/wall.js';
+import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
 import { newUpgrades } from '../src/game/upgrades.js';
@@ -50,6 +50,16 @@ test('placement is invalid when most of the inside is not water', () => {
   const wet = { ...hf, baseGroundHeight: () => -0.5 };
   const ok = checkPlacement(wet, at(44), 0);
   expect(ok.valid).toBe(true); expect(ok.wall.floor).toBeCloseTo(-0.5);
+});
+test('a deeper wall holds more water: WALL_WATER up to WALL_DEPTH_REF of mean depth, then in proportion', () => {
+  const hf = { walkable: () => false, nearLand: () => true };
+  const shallow = checkPlacement({ ...hf, baseGroundHeight: () => -0.3 }, at(44), 0);
+  const deep = checkPlacement({ ...hf, baseGroundHeight: () => -2 }, at(44), 0);
+  expect(shallow.wall.depth).toBeCloseTo(0.3); expect(deep.wall.depth).toBeCloseTo(2);
+  expect(waterFor(WALL_WATER, shallow.wall.depth)).toBe(WALL_WATER);
+  expect(waterFor(WALL_WATER, WALL_DEPTH_REF * 2)).toBe(WALL_WATER * 2);
+  expect(waterFor(WALL_WATER, deep.wall.depth)).toBe(Math.round(WALL_WATER * 2 / WALL_DEPTH_REF));
+  expect(waterFor(WALL_WATER, NaN)).toBe(WALL_WATER);
 });
 test('a bay with land around it is fine: placement needs about a third of the inside to be water, not 70%', () => {
   const hf = { walkable: () => false, nearLand: () => true };

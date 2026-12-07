@@ -47,7 +47,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build, but while any water is still in the wall no sand goes in it or on it (pump it dry first). Aim into (or at the top of) a drained wall and the ring becomes an octagon matching its inside: thrown sand then goes only inside, lowest spots first, keeping the shape. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
-  - The wall comes with a **bailing scoop** (slot 5): E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
+  - The wall comes with a **bailing scoop** (slot 5): E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips near the shore, more the deeper the wall stands: 2x at 1 m, 6x at 3 m), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
 - **The evaporator and money (money loop, slice B):**
   - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.
   - F near it (or its funnel-shaped hopper) with the scoop out pours it all in (only what fits goes in).
@@ -120,7 +120,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Cauldron: bigger can | 10 → 20 → 40 → 80 fuel | 80/10, 200/30, 500/60 |
 | Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
-| Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips); stone, metal and giant come with the money shop | 20 |
+| Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips in shallow water, more when deeper); stone, metal and giant come with the money shop | 20 |
 
 ## 5. Controls
 | Key | Action |

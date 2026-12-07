@@ -45,7 +45,7 @@ import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
-import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, level as wallLevel } from './game/wall.js';
+import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
@@ -499,7 +499,7 @@ function frame(now) {
       // click: put the wall down where the ghost is (only when it is allowed there)
       const c = ghostCentre(player.pos, player.forward, stats.wallRadius), r = checkPlacement(heightfield, c, rotFacing(c, player.forward), stats.wallRadius);
       if (r.valid) {
-        r.wall.cap = r.wall.water = stats.wallWater;
+        r.wall.cap = r.wall.water = waterFor(stats.wallWater, r.wall.depth); // deeper inside → more water to pump
         heightfield.setWall(r.wall); wallView.sync(r.wall); hands.throwFlick(); save();
       } else refuse();
     }

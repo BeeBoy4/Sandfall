@@ -296,7 +296,7 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   from the sea floor up to **+0.6 m**. Its **top is ground** you can walk on (a 0.7 m wide band on the outline, ground
   height 0.6 m), reached from the beach, and solid to swimming. A drop bigger than 0.8 m off a bag edge is a fall, a
   smaller one just follows the ground.
-- **Water inside:** the enclosure holds `water` units ("sips"): **40** for the sandbag wall (`WALL_WATER`). The water
+- **Water inside:** the enclosure holds `water` units ("sips"): **40** for the sandbag wall (`WALL_WATER`) where the inside averages 0.5 m deep or less; **deeper water holds more, in proportion to the mean depth inside** (`waterFor(base, depth)`, `WALL_DEPTH_REF` 0.5 m: 1 m → 80, 3 m → 240, 10 m → 800), so walls further out need bigger pumps. `checkPlacement` records the mean depth (`w.depth`, dry spots count as 0); the amount is fixed when the wall goes down. The water
   surface inside sits between sea level (full) and the lowest sea floor inside (`floor`, empty): level = floor × (1 − water/40).
   A full enclosure is sea you cannot enter. Drained, every cell whose ground is above the level is dry and walkable
   (the seabed itself, below sea level). Sand thrown in works as normal. Picking the wall up puts the sea back (you
@@ -471,7 +471,7 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
   each puff smoke (5 puffs per exhaust: 10 sprites in all, the single motor uses 5), one shared bigger amber fuel tank on a saddle over both
   engines, a wide pump head with two intake stubs (**two hoses** run from them into the water, the second shorter and ending a little to the
   side of the first), one spout and a bigger sack. Footprint on the wall top: `back` 0.85 / `fwd` 0.78 along the wall and about 0.62 m across it,
-  inside the wall's 0.7 m top (the full size fits, so it is not scaled down). A wall holds only ~40 sips, so it drains it in about 2.5 s:
+  inside the wall's 0.7 m top (the full size fits, so it is not scaled down). A shallow wall holds only ~40 sips (more out in deep water), so it drains it in about 2.5 s:
   that is the reward. Buying it from the motor swaps it in place (sack kept and clamped to 160, fuel kept and clamped to 20); everything keyed
   to "you own the motor" (the cauldron, slot 6) is `pumpStep >= 3` and keeps working.
 - **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; a carried motor adds a thin amber fuel bar above it. The carried pump has
