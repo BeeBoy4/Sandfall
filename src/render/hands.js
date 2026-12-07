@@ -9,7 +9,7 @@ import { buildPumpModel } from './pumpStation.js';
 
 const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
 const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs from the fist by its bail, a little left so the arm does not hide it
-const CAN_HOLD = new THREE.Vector3(0.0, 0.0, 0); // the can hangs from the fist's grip: lift it into view
+const CAN_HOLD = new THREE.Vector3(-0.06, 0.03, 0); // the can hangs from the fist's grip: lift it into view
 const PUMP_YAW = Math.PI * 0.82, CAN_YAW = 0.5; // how the carried pump / fuel can are turned toward the camera
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
@@ -428,7 +428,7 @@ function buildCarriedPump(kind) {
 /** The fuel can (slot 5 once a motor pump stands on the wall): a small red jerrycan held by the handle on its top, the X pressing on its side,
  *  a spout with a black cap, and a little amber gauge strip on the front showing how much fuel is in it. The grip (handle middle) is the origin. */
 function buildFuelCan() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.44);
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.62); // designer: a bit bigger than 0.44
   const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
   const RED = lam('#cf3b2a'), RED_D = lam('#9c2417'), BLACK = lam('#25292d'), AMBER = new THREE.MeshBasicMaterial({ color: '#f0a020' });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
