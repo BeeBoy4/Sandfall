@@ -33,7 +33,7 @@ export function seeded(str) {
   };
 }
 
-/** 0 (`depthMin` metres deep or less) .. 1 (`depthFull` 3 m) .. `deep.fMax` 2 (`deep.depthMax` 8 m or more). `floor` is the sea-floor height (negative). */
+/** 0 (`depthMin` metres deep or less) .. 1 (`depthFull` 1.4 m) .. `deep.fMax` 2 (`deep.depthMax` 3 m or more). `floor` is the sea-floor height (negative). */
 export function depthFactor(floor) {
   const d = -floor, D = TREASURE.deep;
   if (d <= TREASURE.depthFull) return Math.max(0, (d - TREASURE.depthMin) / (TREASURE.depthFull - TREASURE.depthMin));

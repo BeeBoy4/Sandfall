@@ -651,7 +651,7 @@ export function createHands() {
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
       const holding = shown === 'hands' && !pairHands && carried <= 0 && !!findKind; // a treasure find rests in the hand
-      flyT = Math.min(1, flyT + dt / FIND_FLY); grabT = Math.min(1, grabT + dt / 0.5); findSpin += dt * 0.6;
+      flyT = Math.min(1, flyT + dt / FIND_FLY); grabT = Math.min(1, grabT + dt / 0.5);
       if (holding) target = POSES.cradle;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
@@ -851,7 +851,7 @@ export function createHands() {
         cup.setFill(Math.min(1, mugSips / (mugMax || MUG_SIPS)));
       }
 
-      // the treasure find in the hand: resting in the curl of the fingers, kept upright on screen and slowly turning; a fresh pickup flies in
+      // the treasure find in the hand: resting in the curl of the fingers, kept upright on screen and still; a fresh pickup flies in
       {
         const flying = flyT < 1 && shown === 'hands' && !pairHands;
         findMesh.visible = !!findKind && shown === 'hands' && !pairHands && (flying || (carried <= 0 && throwT >= 1 && scoopT >= 1));
@@ -864,7 +864,7 @@ export function createHands() {
             _hp.lerpVectors(flyFrom, _hp, t); _hp.y += 0.06 * Math.sin(t * Math.PI);
             sc *= 0.6 + 0.4 * t;
           }
-          findMesh.rotation.set(0.35, findSpin, 0.1);
+          findMesh.rotation.set(0.35, 0.6, 0.1); // held still (designer: no turning in the hand)
           findMesh.scale.setScalar(sc);
           // the models stand on y = 0: put the middle of the box in the hand, not its foot
           findMesh.position.copy(_hp).sub(findCentre.clone().multiplyScalar(sc).applyEuler(findMesh.rotation));

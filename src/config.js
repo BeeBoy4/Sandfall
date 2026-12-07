@@ -144,9 +144,9 @@ export const TREASURE = {
   // The seabed here runs 0.5 m deep at the island's edge, 3 m deep 700 m out and 10 m at 1500 m (src/world/seabed.js); walls reach the first
   // few hundred metres, so a floor 3 m deep or more counts as "deep". f = (depth - depthMin) / (depthFull - depthMin).
   depthMin: 0.6, // metres of water (the wall's `floor`) and shallower: f = 0
-  depthFull: 3, // metres: f = 1 (the middle band ends here: everything at or above 3 m is tuned as before)
-  // the deep band: f goes on past 1, reaching `fMax` = 2 at `depthMax` 8 m (and stays there deeper): f = 1 + (depth - 3) / (8 - 3)
-  deep: { depthMax: 8, fMax: 2, kindScale: 0.6 }, // kindScale: past f = 1 the kinds' depthBoost works at this share of its pace
+  depthFull: 1.4, // metres: f = 1 (designer: good loot closer to the island; the sea there is ~1.4 m deep about 300 m out)
+  // the deep band: f goes on past 1, reaching `fMax` = 2 at `depthMax` 3 m (about 700 m out, and stays there deeper): f = 1 + (depth - 1.4) / (3 - 1.4)
+  deep: { depthMax: 3, fMax: 2, kindScale: 0.6 }, // kindScale: past f = 1 the kinds' depthBoost works at this share of its pace
   // chance of 0, 1, 2, 3, 4 finds at f = countF (0 shallow, 0.5 middle, 1 = 3 m deep, 2 = 8 m deep and more), blended between neighbours
   // (averages 0.44, 1.1, 2.0 and 2.65 finds per wall-sized area)
   countF: [0, 0.5, 1, 2],
