@@ -115,6 +115,7 @@ function applyStats() {
   inv.tool = stats.tool; hands.setTool(stats.tool);
   inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall; inv.motor = !!stats.cauldronOn; // slot 6 (the fuel can) opens with the motor pump
   if (furnaceReady) { syncFurnace(); syncPump(); syncCauldronView(); }
+  hands.setCanLevel(stats.cauldronLevels?.can || 0);
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   legs.setLook(stats.bootsLook); legs.setNet(stats.netLevel);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }

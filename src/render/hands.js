@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
 import { makeBagGeometry } from './wall.js';
 import { modelGeometry, MODEL_MAT } from './treasureModels.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildPumpModel } from './pumpStation.js';
 
 const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
 const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs from the fist by its bail, a little left so the arm does not hide it
-const CAN_HOLD = new THREE.Vector3(-0.045, 0.025, 0); // the can hangs from the fist's grip: lift it into view
-const PUMP_YAW = Math.PI * 0.82, CAN_YAW = 0.5; // how the carried pump / fuel can are turned toward the camera
+const CAN_SCALE = [1, 1.12, 1.25, 1.4]; // the held can grows with the Fuel can upgrade
+const CAN_HOLD = new THREE.Vector3(-0.02, 0, 0); // the can hangs from the fist's grip: lift it into view
+const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.8; // how the carried pump / fuel can are turned toward the camera
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
@@ -426,37 +426,32 @@ function buildCarriedPump(kind) {
   } };
 }
 
-/** The fuel can (slot 6, once you own the motor pump): a rounded red-orange plastic jug hanging from its molded top handle (the grip, in the fist, is the
- *  origin), a black screw collar with a long mustard-yellow spout leaning up and out from the top corner, a small vent cap at the back of the top, and
- *  a translucent amber stripe on the side showing the fuel level (plastic cans show it through the wall). */
+/** The fuel can (slot 6, once you own the motor pump): a small red jerrycan held by the handle on its top, the X pressing on its side,
+ *  a spout with a black cap, and a little amber gauge strip on the front showing how much fuel is in it. The grip (handle middle) is the origin. */
 function buildFuelCan() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.62);
-  const ph = (c) => new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: 40, specular: '#553322' });
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.72); // designer: bigger again (was 0.44, then 0.62)
   const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-  const RED = ph('#d8401f'), RED_D = ph('#b02f14'), BLACK = lam('#25292d'), YELLOW = ph('#e6b92e');
-  const AMBER = new THREE.MeshBasicMaterial({ color: '#f0a020', transparent: true, opacity: 0.45, depthWrite: false });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
-  const W = 0.088, D = 0.05, H = 0.112, TOP = -0.02; // body: x width, z depth, height; its top at TOP below the grip
-  add(new RoundedBoxGeometry(W, H, D, 2, 0.011), RED, 0, TOP - H / 2, 0); // softly bevelled jug
-  add(new RoundedBoxGeometry(W - 0.03, 0.008, D - 0.014, 1, 0.003), RED_D, 0, TOP + 0.003, 0); // raised molded top plate
-  for (const sz of [-1, 1]) { // a shallow molded panel on both faces
-    add(new RoundedBoxGeometry(W - 0.026, H - 0.034, 0.004, 1, 0.0015), RED_D, 0, TOP - H / 2 - 0.004, sz * (D / 2 + 0.0005));
+  const RED = lam('#cf3b2a'), RED_D = lam('#9c2417'), BLACK = lam('#25292d'), AMBER = new THREE.MeshBasicMaterial({ color: '#f0a020' });
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
+  const W = 0.085, D = 0.036, H = 0.105, TOP = -0.022; // body: x width, z depth, height; its top at TOP below the grip
+  add(new THREE.BoxGeometry(W, H, D), RED, 0, TOP - H / 2, 0);
+  add(new THREE.BoxGeometry(W + 0.004, 0.008, D + 0.004), RED_D, 0, TOP - 0.004, 0); // top and bottom seams
+  add(new THREE.BoxGeometry(W + 0.004, 0.008, D + 0.004), RED_D, 0, TOP - H + 0.004, 0);
+  for (const sz of [-1, 1]) { // the X pressing on both faces, and a raised frame around it
+    for (const a of [0.8, -0.8]) add(new THREE.BoxGeometry(0.1, 0.007, 0.004), RED_D, 0, TOP - H / 2, sz * (D / 2 + 0.001), 0, 0, a);
+    for (const y of [TOP - 0.016, TOP - H + 0.016]) add(new THREE.BoxGeometry(W - 0.012, 0.005, 0.004), RED_D, 0, y, sz * (D / 2 + 0.001));
   }
-  // the handle: a molded loop bridging the top, its grip bar in the fist
-  add(new RoundedBoxGeometry(0.056, 0.012, 0.02, 1, 0.004), RED, 0, -0.004, 0);
-  for (const sx of [-1, 1]) add(new RoundedBoxGeometry(0.013, 0.026, 0.02, 1, 0.004), RED, sx * 0.027, -0.013, 0);
-  // the spout: a black screw collar, then a long tapering yellow tube (about 1.3x the can) leaning up and out from the top corner
-  const sp = new THREE.Group(); sp.position.set(W / 2 - 0.016, TOP + 0.002, 0); sp.rotation.z = -0.72; body.add(sp);
-  add(new THREE.CylinderGeometry(0.0125, 0.0135, 0.014, 10), BLACK, 0, 0.007, 0, 0, 0, 0, sp);
-  add(new THREE.CylinderGeometry(0.0145, 0.0145, 0.004, 10), BLACK, 0, 0.003, 0, 0, 0, 0, sp);
-  add(new THREE.CylinderGeometry(0.0062, 0.0098, 0.14, 8), YELLOW, 0, 0.084, 0, 0, 0, 0, sp);
-  add(new THREE.CylinderGeometry(0.0072, 0.0062, 0.006, 8), YELLOW, 0, 0.156, 0, 0, 0, 0, sp);
-  // the little vent cap at the back of the top
-  add(new THREE.CylinderGeometry(0.0085, 0.0095, 0.012, 8), BLACK, -W / 2 + 0.012, TOP + 0.008, 0);
-  // the gauge: a subtle translucent amber stripe on the near side face
-  const fill = add(new THREE.BoxGeometry(0.012, H - 0.04, 0.002), AMBER, W / 2 - 0.014, TOP - H / 2 - 0.004, D / 2 + 0.0035);
-  const gh = H - 0.04, gy = TOP - H / 2 - 0.004;
-  return { group: g, body, spout: sp, setFill(f) { const k = Math.max(0.001, f); fill.visible = f > 0.01; fill.scale.y = k; fill.position.y = gy - gh / 2 + gh * k / 2; } };
+  // the handle: a loop on top, the grip bar in the fist
+  add(new THREE.BoxGeometry(0.052, 0.012, 0.016), RED, 0, -0.004, 0); // the grip bar
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.026, 0.016), RED, sx * 0.026, -0.015, 0);
+  // the spout: a short neck leaning out at the top corner with a black cap
+  const sp = new THREE.Group(); sp.position.set(W / 2 - 0.008, TOP, 0); sp.rotation.z = -0.7; body.add(sp);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.009, 0.036, 8), RED_D); neck.position.y = 0.016; sp.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 8), BLACK); cap.position.y = 0.04; sp.add(cap);
+  // the gauge: a dark slot on the front with an amber fill
+  add(new THREE.BoxGeometry(0.012, H - 0.03, 0.003), BLACK, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.001);
+  const fill = add(new THREE.BoxGeometry(0.008, H - 0.036, 0.004), AMBER, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.002);
+  return { group: g, body, spout: sp, setFill(f) { const k = Math.max(0.001, f); fill.visible = f > 0.01; fill.scale.y = k; fill.position.y = TOP - H + 0.018 + (H - 0.036) * k / 2; } };
 }
 
 export function createHands() {
@@ -547,7 +542,7 @@ export function createHands() {
   const pail = buildPail(); pail.group.visible = false; rig.add(pail.group); // slot 5 until you own the pump: the bailing scoop
   const pumpsHeld = { hand: buildCarriedPump('hand'), foot: buildCarriedPump('foot'), motor: buildCarriedPump('motor'), motor2: buildCarriedPump('motor2') }; // slot 5 while you carry a pump (of the kind you own)
   for (const k in pumpsHeld) { pumpsHeld[k].group.visible = false; scene.add(pumpsHeld[k].group); }
-  let sackHeld = pumpsHeld.hand, pumpKind = 'hand';
+  let sackHeld = pumpsHeld.hand, pumpKind = 'hand', canLevel = 0;
   const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 6, once you own the motor pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
@@ -626,6 +621,8 @@ export function createHands() {
     },
     /** Working the placed pump's handle (hold click next to it): the fist goes up and down with the handle (lever -1 top .. 1 bottom). */
     setPumpStroke(on, lever = 0) { stroke.on = on; stroke.lever = lever; },
+    /** The Fuel can upgrade level 0..3: the can in the fist grows. */
+    setCanLevel(n) { canLevel = Math.max(0, Math.min(3, n | 0)); },
     /** Which pump you carry in slot 5: 'hand' | 'foot' | 'motor' | 'motor2' (its look in the fist). */
     setPumpKind(kind) { pumpKind = kind; sackHeld = pumpsHeld[kind] || pumpsHeld.hand; },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
@@ -863,8 +860,12 @@ export function createHands() {
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         _tipA.add(_tipB).multiplyScalar(0.5);
         const pour = throwT < 1 ? Math.sin(throwT * Math.PI) : 0, dip = fillT < 1 ? bell(fillT, 0.35, 0.65) : 0; // tip it over the tank / lower it into the pot
-        canHeld.group.position.copy(_tipA).add(CAN_HOLD);
-        canHeld.group.rotation.set(0.1 + Math.sin(bobT * 0.7) * 0.03, CAN_YAW, 0.04 - 1.15 * pour - 0.15 * dip, 'YXZ');
+        // the handle runs along the fist's grip axis (the hand's x, across the curled fingers), the can hangs from it
+        hand.getWorldQuaternion(_qa); _G.set(1, 0, 0).applyQuaternion(_qa); _G.y = 0; _G.normalize();
+        _e.set(0.08 + Math.sin(bobT * 0.7) * 0.03, Math.atan2(-_G.z, _G.x) + CAN_YAW, -0.5 - 1.0 * pour - 0.15 * dip, 'YXZ');
+        canHeld.group.quaternion.setFromEuler(_e);
+        canHeld.group.scale.setScalar(CAN_SCALE[canLevel] || 1);
+        canHeld.group.position.copy(_tipA).add(_v.copy(CAN_HOLD).applyQuaternion(_qa));
         canHeld.setFill(Math.min(1, canFill));
       }
       sandbag.visible = shown === 'wall' && !wallPlaced;
