@@ -189,6 +189,9 @@ function hoseGeometry(pts, inward, up) {
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v, false, 'centripetal'), 44, 0.026, 6, false);
 }
 
+/** The pump itself without its sack or hose (the same model as the placed one), for the pump you carry in your hand: { group, spout }. */
+export function buildPumpModel(kind) { return { group: BUILD[kind](REAL, true).group, spout: SPOUTS[kind] }; }
+
 export function createPumpStation(scene, hf) {
   // --- the real pump + sack + hose ---
   const root = new THREE.Group(); root.visible = false; scene.add(root);

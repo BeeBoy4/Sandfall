@@ -19,6 +19,9 @@ export const OBSTACLES = [
 /** Change the radius of the solid circle at a landmark (the fuel cauldron grows with its Pot size upgrade). */
 export function setObstacleRadius(dir, radius) { for (const o of OBSTACLES) if (o.dir === dir) o.radius = radius; }
 
+/** Switch the solid circle at a landmark on or off (the fuel cauldron only stands once you own the motor pump): an off circle is never hit. */
+export function setObstacleEnabled(dir, on) { for (const o of OBSTACLES) if (o.dir === dir) o.top = on ? Infinity : -Infinity; }
+
 /** Is a player standing at dir (feet this high above the ground) inside an obstacle? */
 export function blocked(dir, feetAboveGround, obstacles = OBSTACLES) {
   for (const o of obstacles) {

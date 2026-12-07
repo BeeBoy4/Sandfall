@@ -10,12 +10,12 @@ export const SLOTS = [
 ];
 
 /** wallPlaced: the wall stands in the water; pump: you own the hand pump; pumpPlaced: it stands on the wall (not in your hand). */
-export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false }; }
+export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false, motor: false }; }
 /** Slot 4: always the sandbag wall. */
 export function slot4() { return 'wall'; }
-/** Slot 5: the bailing scoop ('pail') from the moment you own the wall, until you own the hand pump; then 'pump' while you carry it and
- *  'hand' (your free hand, which works the handle) once it stands on the wall. */
-export function slot5(inv) { return inv.pump ? (inv.pumpPlaced ? 'hand' : 'pump') : 'pail'; }
+/** Slot 5: the bailing scoop ('pail') from the moment you own the wall, until you own the hand pump; then 'pump' while you carry it and,
+ *  once it stands on the wall, 'hand' (your free hand, which works a hand or foot pump) or, for a motor pump (`inv.motor`), 'can' (the fuel can). */
+export function slot5(inv) { return inv.pump ? (inv.pumpPlaced ? (inv.motor ? 'can' : 'hand') : 'pump') : 'pail'; }
 export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id === 'pump' ? slot5(inv) : id; }
 /** Is slot i usable yet? */
 export function unlocked(inv, i) {
@@ -56,6 +56,6 @@ export function actionBlock(inv, action) {
   if (action === 'drink' || action === 'fillMug') return h === 'mug' ? null : 'needMug';
   if (action === 'scoopSea') return h === 'pail' ? null : 'needPail'; // seawater goes in the pail, never the mug
   if (action === 'placeWall') return h === 'wall' ? null : 'needWall';
-  if (action === 'pickUpWall') return h === 'pail' || h === 'pump' || h === 'hand' || h === 'wall' ? null : 'needWall'; // (slot 4 with the wall placed and the pump owned reads 'wall')
+  if (action === 'pickUpWall') return h === 'pail' || h === 'pump' || h === 'hand' || h === 'can' || h === 'wall' ? null : 'needWall'; // (slot 4 with the wall placed and the pump owned reads 'wall')
   return null;
 }

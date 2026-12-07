@@ -1,7 +1,7 @@
 // The shop screen (design §7.18), styled like the workbench skill tree: wooden board, one column per ladder, cards with
 // drawn icons, a coin price and a Buy button. A card is greyed with a padlock when the step before it (or the wall) is missing,
 // shows "Owned" once bought. No instructions: the cards say it all.
-import { SHOP_ITEMS, itemState, furnaceText, cauldronText, bagCounts, bagValue } from '../game/shop.js';
+import { SHOP_ITEMS, itemState, cauldronStands, furnaceText, cauldronText, bagCounts, bagValue } from '../game/shop.js';
 import { kindOf } from '../game/treasure.js';
 import { TREASURE_ICONS } from './treasureIcons.js';
 import { BRANCHES } from '../game/upgrades.js';
@@ -27,7 +27,7 @@ const ICONS = { ca_size: CA_SIZE, ca_recipe: CA_RECIPE, ca_can: CA_CAN, ca_stir:
 const HANDS_ICON = `<svg viewBox="0 0 32 32"><path d="M8 26V13a2 2 0 0 1 4 0v-3a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v10c0 4-3 6-7 6h-3c-3 0-6-2-6-6z" fill="#e2b088" stroke="#8a5a38" stroke-width="1.400" stroke-linejoin="round"/></svg>`;
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ' · burns sand' : ''}`);
+const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ' · burns fuel' : ''}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
@@ -125,7 +125,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
       <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>
       <div class="col"><h3>Net</h3><div class="nodes">${base('Bare hands', 'net', HANDS_ICON, `carry ${TREASURE.bagStart} find`)}${SHOP_ITEMS.filter((i) => i.group === 'net').map(card).join('')}</div></div>
       <div class="col wide"><h3>Furnace</h3><div class="ladders">${['size', 'speed', 'money'].map((l) => `<div><h4>${{ size: 'Pot size', speed: 'Fire speed', money: 'Coins per sip' }[l]}</h4><div class="nodes">${base('Start', l, ICONS[l], furnaceText(l, 0))}${SHOP_ITEMS.filter((i) => i.group === 'furnace' && i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>
-      <div class="col wide"><h3>Cauldron</h3><div class="ladders four">${['size', 'recipe', 'can', 'stir'].map((l) => `<div><h4>${{ size: 'Pot size', recipe: 'Recipe', can: 'Fuel can', stir: 'Paddle' }[l]}</h4><div class="nodes">${base('Start', l, ICONS['ca_' + l], cauldronText(l, 0))}${SHOP_ITEMS.filter((i) => i.group === 'cauldron' && i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>`;
+      ${cauldronStands(up) ? `<div class="col wide"><h3>Cauldron</h3><div class="ladders four">${['size', 'recipe', 'can', 'stir'].map((l) => `<div><h4>${{ size: 'Pot size', recipe: 'Recipe', can: 'Fuel can', stir: 'Paddle' }[l]}</h4><div class="nodes">${base('Start', l, ICONS['ca_' + l], cauldronText(l, 0))}${SHOP_ITEMS.filter((i) => i.group === 'cauldron' && i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>` : ''}`;
     // the treasure you carry: one row per kind (with how many), a Sell button each and Sell all
     const counts = treasure ? bagCounts(treasure) : [];
     if (counts.length) {

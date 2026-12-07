@@ -8,7 +8,7 @@ import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState } from '../src/player/controller.js';
 import { newPump } from '../src/game/pump.js';
 
-const rich = () => ({ up: Object.assign(newUpgrades(), { bank: 1000 }), w: { money: 100000 } });
+const rich = () => { const up = Object.assign(newUpgrades(), { bank: 1000 }); up.shop.pump = 3; return { up, w: { money: 100000 } }; }; // the cauldron stands (and its shop section shows) only with the motor pump
 const src = () => ({ sand: { sack: 999 }, sandKey: 'sack', surv: { mugSips: 99 }, pail: { sips: 0 }, pump: { sack: 999 }, seaFrom: 'pump' });
 const cs = (o) => cauldronStats(o);
 
@@ -83,7 +83,7 @@ test('shop: ids, prices (coins and sand), order, both deducted', () => {
   expect(statsFor(up).cauldron).toMatchObject({ batch: 80, canMax: 80, auto: true, recipe: { sand: 16, drink: 8, sea: 40 } });
 });
 test('shop: either coins or sand short means poor, and nothing is taken', () => {
-  const up = newUpgrades(), w = { money: 1000 };
+  const up = newUpgrades(), w = { money: 1000 }; up.shop.pump = 3;
   up.bank = 5; expect(itemState(up, w.money, shopItem('can1'))).toBe('poor'); expect(buyItem(up, w, 'can1')).toMatchObject({ ok: false, reason: 'poor' }); expect(w.money).toBe(1000); expect(up.bank).toBe(5);
   up.bank = 50; w.money = 79; expect(buyItem(up, w, 'can1').reason).toBe('poor');
   w.money = 80; up.bank = 10; expect(buyItem(up, w, 'can1').ok).toBe(true); expect(up.bank).toBe(0);

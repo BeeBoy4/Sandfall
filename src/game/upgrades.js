@@ -100,6 +100,7 @@ export function statsFor(up) {
   if (st > 0) for (const [k, v] of Object.entries(SHOP_TOOLS[Math.min(st, SHOP_TOOLS.length) - 1])) if (k !== 'name') s[k] = v; // the shop's steps look and work like the last workbench step, but more
   s.pumpStep = Math.max(0, Math.min(PUMPS.length, up.shop?.pump || 0)); // which pump of the ladder you own (0 = none)
   s.pump = s.pumpStep >= 1;
+  s.cauldronOn = s.pumpStep >= 3; // the fuel cauldron stands in the work yard only once you own the motor pump (§7.21)
   s.netLevel = Math.max(0, Math.min(TREASURE.net.length, up.shop?.net || 0));
   s.bagMax = s.netLevel > 0 ? TREASURE.net[s.netLevel - 1].capacity : TREASURE.bagStart; // how many treasure finds you can carry
   s.furnace = { size: up.shop?.furnace?.size || 0, speed: up.shop?.furnace?.speed || 0, money: up.shop?.furnace?.money || 0 };

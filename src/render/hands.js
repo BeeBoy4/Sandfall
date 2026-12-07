@@ -5,8 +5,12 @@ import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
 import { makeBagGeometry } from './wall.js';
 import { modelGeometry, MODEL_MAT } from './treasureModels.js';
+import { buildPumpModel } from './pumpStation.js';
 
 const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
+const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs from the fist by its bail, a little left so the arm does not hide it
+const CAN_HOLD = new THREE.Vector3(0.0, 0.0, 0); // the can hangs from the fist's grip: lift it into view
+const PUMP_YAW = Math.PI * 0.82, CAN_YAW = 0.5; // how the carried pump / fuel can are turned toward the camera
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
@@ -391,49 +395,62 @@ function buildPail() {
   return { group, offset: new THREE.Vector3(R + 0.025, 0.003, 0).multiplyScalar(0.6), setFill(f) { water.visible = f > 0; water.position.y = -0.04 + 0.08 * f; } };
 }
 
-/** The pump's water sack when you carry the pump: just the canvas sack in the fist, hanging from its tied neck (grip at the origin).
- *  setFill(0..1): limp and flat when empty, round and heavy (and tinted with the water) when full. */
-function buildWaterSack() {
-  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: SACK_DRY.clone(), flatShading: true });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), mat);
-  g.add(body);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.02, 0.035, 8), mat); neck.position.y = -0.012; g.add(neck);
-  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 4, 8), ROPE); tie.position.y = -0.002; tie.rotation.x = Math.PI / 2; g.add(tie);
-  g.scale.setScalar(0.9);
-  return { group: g, setFill(f) { const k = 0.6 + 0.4 * f; body.scale.set(k * 1.05, 0.5 + 0.5 * f, k * 0.9); body.position.y = -0.03 - 0.058 * (0.5 + 0.5 * f); mat.color.copy(SACK_DRY).lerp(SACK_WET, f * 0.9); } };
+/** The pump you carry (slot 5, not yet placed): only the pump, held by its handle in the fist (the same model as the placed one, small), with its
+ *  canvas water sack hanging from the spout. Hand pump: the fist is round the barrel; foot and motor pump: round a steel carrying bail over the
+ *  frame. `group`'s origin is the grip; setFill(0..1): the sack hangs limp when empty, round and heavy (tinted with the water) when full. */
+const CARRY = { hand: { s: 0.12, k: 0.9 }, foot: { s: 0.112, k: 1.0 }, motor: { s: 0.105, k: 1.1 } }; // model scale (the placed pump is ~0.5 m), sack size
+function buildCarriedPump(kind) {
+  const { group: model, spout } = buildPumpModel(kind), c = CARRY[kind] || CARRY.hand;
+  const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); inner.add(model);
+  const steel = new THREE.MeshLambertMaterial({ color: '#aab4ba', flatShading: true });
+  let grip;
+  if (kind === 'hand') grip = new THREE.Vector3(0.0, 0.3, 0); // the barrel
+  else {
+    const box = new THREE.Box3().setFromObject(model), cx = (box.min.x + box.max.x) / 2 + (kind === 'motor' ? 0.02 : 0), top = box.max.y + 0.07, z0 = 0.2, bot = 0.04;
+    const rod = (x0, y0, z0_, x1, y1, z1, r = 0.014) => { const a = new THREE.Vector3(x0, y0, z0_), b = new THREE.Vector3(x1, y1, z1), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6), steel); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); model.add(m); };
+    for (const z of [-z0, z0]) rod(cx, bot, z, cx, top, z);
+    rod(cx, top, -z0, cx, top, z0, 0.02);
+    grip = new THREE.Vector3(cx, top, 0);
+  }
+  inner.scale.setScalar(c.s); inner.position.copy(grip).multiplyScalar(-c.s);
+  // the sack hangs from the spout by its tied neck (in the pump's own units, so it scales with it)
+  const sackMat = new THREE.MeshLambertMaterial({ color: SACK_DRY.clone(), flatShading: true });
+  const sack = new THREE.Group(); sack.position.set(spout.x, spout.y - 0.075, 0); model.add(sack);
+  const bag = new THREE.Mesh(new THREE.SphereGeometry(0.15 * c.k, 10, 8), sackMat); sack.add(bag);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.06, 8), sackMat); neck.position.y = -0.01; sack.add(neck);
+  const tie = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 4, 8), ROPE); tie.position.y = -0.03; tie.rotation.x = Math.PI / 2; sack.add(tie);
+  return { group: holder, setFill(f) {
+    const sx = 0.5 + 0.55 * f, sy = 0.3 + 0.8 * f;
+    bag.scale.set(sx, sy, sx); bag.position.y = -0.04 - 0.15 * c.k * sy; sackMat.color.copy(SACK_DRY).lerp(SACK_WET, f * 0.9);
+  } };
 }
 
-/** The bigger pumps when you carry them: the same canvas sack in the fist (bigger), and the pump itself hanging beside it on a rope loop:
- *  the foot pump a wooden pedal on a little dark bellows, the motor pump an orange engine with a flywheel, a sand hopper and a tin exhaust. */
-function buildCarriedPump(kind) {
-  const sack = buildWaterSack(), g = new THREE.Group();
-  g.add(sack.group);
-  if (kind === 'hand') return { group: g, setFill: sack.setFill, sackK: 1 };
+/** The fuel can (slot 5 once a motor pump stands on the wall): a small red jerrycan held by the handle on its top, the X pressing on its side,
+ *  a spout with a black cap, and a little amber gauge strip on the front showing how much fuel is in it. The grip (handle middle) is the origin. */
+function buildFuelCan() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.44);
   const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = unit) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); parent.add(o); return o; };
-  const unit = new THREE.Group(); g.add(unit);
-  if (kind === 'foot') {
-    unit.position.set(-0.025, 0.0, -0.08); unit.rotation.z = -0.1; unit.scale.setScalar(0.7);
-    add(new THREE.BoxGeometry(0.1, 0.01, 0.07), lam('#b98349'), 0, -0.032, 0); // the base
-    for (let i = 0; i < 5; i++) add(new THREE.CylinderGeometry(i % 2 ? 0.026 : 0.034, i % 2 ? 0.034 : 0.026, 0.011, 10), lam('#2a2c2e'), 0.0, -0.022 + i * 0.011, 0); // the bellows
-    add(new THREE.BoxGeometry(0.1, 0.008, 0.066), lam('#b98349'), 0.0, 0.04, 0, 0, 0, -0.18); // the pedal board on top
-    add(new THREE.BoxGeometry(0.05, 0.004, 0.05), lam('#2a2c2e'), 0.012, 0.047, 0, 0, 0, -0.18);
-    add(new THREE.CylinderGeometry(0.007, 0.007, 0.05, 6), lam('#d3a845'), 0.05, 0.036, 0, Math.PI / 2, 0, 0);
-    sack.group.scale.setScalar(1.12);
-  } else {
-    unit.position.set(-0.03, 0.0, -0.08); unit.rotation.z = -0.1; unit.scale.setScalar(0.68);
-    add(new THREE.BoxGeometry(0.115, 0.01, 0.075), lam('#343d43'), 0, -0.034, 0); // the frame
-    add(new THREE.BoxGeometry(0.08, 0.05, 0.062), lam('#e8742a'), -0.014, -0.004, 0); // the engine
-    add(new THREE.BoxGeometry(0.05, 0.01, 0.05), lam('#b4511a'), 0.0, 0.026, 0); // fins
-    add(new THREE.CylinderGeometry(0.02, 0.012, 0.03, 8), lam('#c9d6db'), -0.03, 0.04, 0); // the sand hopper
-    add(new THREE.CylinderGeometry(0.017, 0.012, 0.014, 8), lam('#e2c47d'), -0.03, 0.036, 0);
-    add(new THREE.CylinderGeometry(0.0055, 0.0055, 0.06, 5), lam('#343d43'), 0.012, 0.052, -0.02); // the exhaust
-    add(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 10), lam('#343d43'), 0.03, -0.004, 0.036, Math.PI / 2, 0, 0); // flywheel
-    add(new THREE.BoxGeometry(0.036, 0.007, 0.007), lam('#aab4ba'), 0.03, -0.004, 0.043);
-    add(new THREE.BoxGeometry(0.04, 0.036, 0.04), lam('#5d6a73'), 0.058, -0.012, 0); // the pump head
-    sack.group.scale.setScalar(1.28);
+  const RED = lam('#cf3b2a'), RED_D = lam('#9c2417'), BLACK = lam('#25292d'), AMBER = new THREE.MeshBasicMaterial({ color: '#f0a020' });
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
+  const W = 0.085, D = 0.036, H = 0.105, TOP = -0.022; // body: x width, z depth, height; its top at TOP below the grip
+  add(new THREE.BoxGeometry(W, H, D), RED, 0, TOP - H / 2, 0);
+  add(new THREE.BoxGeometry(W + 0.004, 0.008, D + 0.004), RED_D, 0, TOP - 0.004, 0); // top and bottom seams
+  add(new THREE.BoxGeometry(W + 0.004, 0.008, D + 0.004), RED_D, 0, TOP - H + 0.004, 0);
+  for (const sz of [-1, 1]) { // the X pressing on both faces, and a raised frame around it
+    for (const a of [0.8, -0.8]) add(new THREE.BoxGeometry(0.1, 0.007, 0.004), RED_D, 0, TOP - H / 2, sz * (D / 2 + 0.001), 0, 0, a);
+    for (const y of [TOP - 0.016, TOP - H + 0.016]) add(new THREE.BoxGeometry(W - 0.012, 0.005, 0.004), RED_D, 0, y, sz * (D / 2 + 0.001));
   }
-  return { group: g, setFill: sack.setFill, sackK: 1 };
+  // the handle: a loop on top, the grip bar in the fist
+  add(new THREE.BoxGeometry(0.052, 0.012, 0.016), RED, 0, -0.004, 0); // the grip bar
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.026, 0.016), RED, sx * 0.026, -0.015, 0);
+  // the spout: a short neck leaning out at the top corner with a black cap
+  const sp = new THREE.Group(); sp.position.set(W / 2 - 0.008, TOP, 0); sp.rotation.z = -0.7; body.add(sp);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.009, 0.036, 8), RED_D); neck.position.y = 0.016; sp.add(neck);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.014, 8), BLACK); cap.position.y = 0.04; sp.add(cap);
+  // the gauge: a dark slot on the front with an amber fill
+  add(new THREE.BoxGeometry(0.012, H - 0.03, 0.003), BLACK, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.001);
+  const fill = add(new THREE.BoxGeometry(0.008, H - 0.036, 0.004), AMBER, -W / 2 + 0.012, TOP - H / 2, D / 2 + 0.002);
+  return { group: g, body, spout: sp, setFill(f) { const k = Math.max(0.001, f); fill.visible = f > 0.01; fill.scale.y = k; fill.position.y = TOP - H + 0.018 + (H - 0.036) * k / 2; } };
 }
 
 export function createHands() {
@@ -525,6 +542,7 @@ export function createHands() {
   const pumpsHeld = { hand: buildCarriedPump('hand'), foot: buildCarriedPump('foot'), motor: buildCarriedPump('motor') }; // slot 5 while you carry a pump (of the kind you own)
   for (const k in pumpsHeld) { pumpsHeld[k].group.visible = false; scene.add(pumpsHeld[k].group); }
   let sackHeld = pumpsHeld.hand, pumpKind = 'hand';
+  const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 5 once a motor pump stands on the wall
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   // the treasure find you carry (the one picked up last): drawn in the right hand while slot 1 (the hands) is out and no sand is in them
@@ -586,7 +604,7 @@ export function createHands() {
       tool = kind ? buildTool(kind) : null;
       if (tool) { scene.add(tool.group); tool.spot.add(toolHeap); tool.group.visible = false; }
     },
-    /** Item in hand changed ('hands' | 'mug' | 'tool' | 'wall' | 'pump' | 'pail' | 'hand'): play the drop-and-raise switch. */
+    /** Item in hand changed ('hands' | 'mug' | 'tool' | 'wall' | 'pump' | 'pail' | 'hand' | 'can'): play the drop-and-raise switch. */
     setHeld(item) { if (item !== want) { want = item; switchT = 0; } },
     /** While swimming the hands sink out of view (and stay there). */
     setSwimming(on) { swimming = on; },
@@ -614,7 +632,7 @@ export function createHands() {
     /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20, canFill = 0 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -646,7 +664,7 @@ export function createHands() {
       let target = POSES.relaxed;
       if (shown === 'mug') target = cup.kind === 'bottle' ? POSES.bottle : POSES.grip;
       else if (shown === 'tool') target = tool && tool.kind !== 'spoon' && tool.kind !== 'toyShovel' ? POSES.fistAcross : POSES.fist;
-      else if (shown === 'pump' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
+      else if (shown === 'pump' || shown === 'can' || shown === 'pail' || (shown === 'wall' && !wallPlaced)) target = POSES.grip;
       else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
@@ -740,6 +758,12 @@ export function createHands() {
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y -= 0.04 * k; z -= 0.05 * k; }
       }
+      if (shown === 'can') {
+        // the fuel can hangs from the fist by its handle: filling dips it, pouring (click / F at the motor) tips it over the tank
+        x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
+        if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.05 * k; z -= 0.04 * k; }
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.02 * k; z -= 0.05 * k; x -= 0.03 * k; }
+      }
       if (shown === 'pail') {
         // the pail hangs from the fist by its wire; scooping dips it down and forward and tips it in, pouring tips it over,
         
@@ -821,10 +845,21 @@ export function createHands() {
         pail.setFill(Math.min(1, pailSips / pailMax));
       }
       if (sackHeld.group.visible) {
+        // only the pump in the fist (the grip is the group's origin); the sack hangs on the pump itself
         rig.updateMatrixWorld(true);
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         _tipA.add(_tipB).multiplyScalar(0.5);
-        sackHeld.group.position.copy(_tipA); sackHeld.group.rotation.set(0.2 + Math.sin(bobT * 0.7) * 0.04, 0.3, 0, 'YXZ'); sackHeld.setFill(Math.min(1, sackSips / sackMax));
+        sackHeld.group.position.copy(_tipA).add(PUMP_HOLD); sackHeld.group.rotation.set(0.1 + Math.sin(bobT * 0.7) * 0.03, PUMP_YAW, 0.04, 'YXZ'); sackHeld.setFill(Math.min(1, sackSips / sackMax));
+      }
+      canHeld.group.visible = shown === 'can';
+      if (canHeld.group.visible) {
+        rig.updateMatrixWorld(true);
+        fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
+        _tipA.add(_tipB).multiplyScalar(0.5);
+        const pour = throwT < 1 ? Math.sin(throwT * Math.PI) : 0, dip = fillT < 1 ? bell(fillT, 0.35, 0.65) : 0; // tip it over the tank / lower it into the pot
+        canHeld.group.position.copy(_tipA).add(CAN_HOLD);
+        canHeld.group.rotation.set(0.1 + Math.sin(bobT * 0.7) * 0.03, CAN_YAW, 0.04 - 1.15 * pour - 0.15 * dip, 'YXZ');
+        canHeld.setFill(Math.min(1, canFill));
       }
       sandbag.visible = shown === 'wall' && !wallPlaced;
       if (sandbag.visible) {

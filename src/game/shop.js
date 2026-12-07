@@ -55,9 +55,13 @@ export function ownedSteps(up, item) {
 }
 export function owns(up, item) { return ownedSteps(up, item) >= item.step; }
 
+/** The fuel cauldron stands in the work yard (and its shop section shows) once you own the motor pump, pump step 3. */
+export const cauldronStands = (up) => (up.shop?.pump || 0) >= 3;
+
 /** Can this be bought yet? true when the step before it is owned. */
 export function unlocked(up, item) {
   if (item.group === 'tool') return item.step === 1 ? up.levels.tool >= LAST_BENCH_TOOL : (up.shop?.tool || 0) >= item.step - 1;
+  if (item.group === 'cauldron' && !cauldronStands(up)) return false; // the cauldron's upgrades exist only once it stands (the motor pump)
   if (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net') return ownedSteps(up, item) >= item.step - 1; // each step needs the one before on its own ladder
   return item.step === 1 ? up.levels.wall >= 1 : ownedSteps(up, item) >= item.step - 1 && up.levels.wall >= 1; // the first pump needs the sandbag wall, each next one the pump before it
 }

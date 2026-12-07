@@ -444,9 +444,9 @@ not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
 
 - **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor,
   with Double and Giant shown locked with "soon" (`itemState` = `'soon'`, `buyItem` refuses). Cards read `x sips / s · sack y`, motors add
-  `· burns sand`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
+  `· burns fuel`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
   place (same spot, `setPumpStep` keeps the sack's water, clamped to the new sack; fuel is kept only by motors), if you carry it the carried
-  one becomes the new one. Slot 5 stays: the pump while you carry it, your free hand once it stands (the slot icon shows the kind you own).
+  one becomes the new one. Slot 5 stays: the pump while you carry it; once it stands, your free hand for the hand and foot pumps and **the fuel can for the motor pump** (see Hotbar slot 5 below and §7.21; the slot icon shows the kind you own).
 - **Footprint:** the same rule as the hand pump (the whole footprint on the wall top, `pumpSpot(..., spec)`), with the reach `back` / `fwd`
   of each `PUMPS` entry (hand 0.9 / 0.6, foot 0.9 / 0.65, motor 0.85 / 0.7 m).
 - **Foot pump:** hold click within `PUMP_RANGE` with slot 5 out (hint `Hold click - pump · E - pick up the pump`). Model
@@ -465,18 +465,36 @@ not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
   flywheel and a small pulley on the pump head, a glass fuel tank on top whose amber level shows the fuel, an exhaust pipe with a muffler
   that puffs 5 reused grey low-poly puffs (rise, grow, fade over 1.5 s; none allocated per frame), a slight vibration while running, a pump
   head with the spout and the biggest sack.
-- **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; motors add a thin amber fuel bar above it; a small red can pill with the fuel in your can sits on the slot's corner while the can holds some (§7.21). The carried pump has
+- **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; motors add a thin amber fuel bar above it; a small red can pill with the fuel in your can sits on the slot's corner while the can holds some and is not itself the slot item (§7.21). The carried pump has
   its own picture per kind (hand pump; wooden pedal on a bellows; orange engine with a hopper), and the free-hand icon its own small
   decoration (lever / pedal / engine).
-- **In the hand:** carried, the canvas sack hangs in the fist (bigger for the bigger pumps) with the pump itself hanging beside it on a rope
-  (`render/hands.js`, `setPumpKind`).
+- **In the hand:** carried (every pump step), you hold **only the pump**, by its handle in the right hand: the hand pump by its barrel, the foot
+  and motor pumps by a steel carrying bail over the frame. It is the same model as the placed pump (`buildPumpModel` in `pumpStation.js`, scaled
+  to ~0.15, lifted toward the middle of the view so it is readable level and clear of the legs looking down) and its small canvas sack hangs from the
+  spout on the pump itself (limp when empty, round and wet-tinted when full; bigger for the bigger pumps). The sack is no longer in the fist.
+  The water in it is unchanged (the hotbar sack bar, purely visual here) (`render/hands.js`, `buildCarriedPump`, `setPumpKind`).
+- **Slot 5 with a motor pump placed = the fuel can.** The free hand works the hand and foot pumps (hold click), so for steps 1-2 slot 5 is still
+  the free hand once the pump stands. For a motor pump (`inv.motor`, step >= 3) slot 5 (`slot5` in `inventory.js`) is `'can'` once it stands:
+  a small red jerrycan (rectangular body, the X pressing on both faces, a handle on top held in the fist, a spout with a black cap, and a thin
+  amber gauge on the front showing `can / canMax`, `buildFuelCan` in `hands.js`). With it out: **E at the cauldron** (fuel ready) fills it
+  (`E — fill the can (x/max) · fuel ready n`, the can dips), **F or click next to the motor** pours it into the tank (`F — add fuel (x/10) · E — pick up
+  the pump`, the can tips over for 0.4 s); a click with the can out anywhere else does nothing. **E next to the motor** still picks the pump up; then
+  slot 5 is the carried pump again and the can's fuel (`cauldron.can`, max `FUEL.canSteps`, the Fuel can upgrade) stays in your inventory. The can can also be
+  filled / poured into with another slot out (E and F work as before).
+- **Hotbar slot 5, can out:** a red jerrycan icon, the sack bar (blue) as before, the amber bar is the **can's** fuel (`can / canMax`) and a small
+  amber number `x` sits at the icon's corner; the red corner pill is hidden then. While the pump is carried (slot 5 = the pump) the pill with the can's fuel shows as before.
 - **Saving:** `upgrades.shop.pump` (the step), `pump` = `{ sack, fuel, placed }`; the sack is capped to the step you own, fuel is only kept for
   motors (`pumpFromSave(d, step)`). Old saves (pump 1, no `fuel`) load as a hand pump with no fuel; a motor's old sand fuel is the same `fuel` number and now counts as fuel 1:1.
-- **Tests:** `tests/pump.test.js` (ladder, buying order, replacing a pump, foot rate, motor fuel burn and stops, adding fuel from the can, save round trip, old save); the fuel itself: `tests/cauldron.test.js` (§7.21).
+- **Tests:** `tests/pump.test.js` (ladder, buying order, replacing a pump, foot rate, motor fuel burn and stops, adding fuel from the can, save round trip, old save); the fuel itself: `tests/cauldron.test.js` (§7.21); slot 5 and the cauldron unlock: `tests/cauldron_unlock.test.js`.
 
 ### 7.21 Fuel cauldron (work yard, motor pump fuel)
 The motor pump no longer burns sand: its fuel is **brewed in a cauldron** in the work yard (`game/cauldron.js` rules, `render/cauldron.js` model,
 numbers in `FUEL` in `config.js`, wired in `main.js`).
+- **Unlock:** the cauldron **only exists once you own the motor pump** (`upgrades.shop.pump >= 3`, `stats.cauldronOn`): before that its model is hidden, its
+  solid circle is switched off (`setObstacleEnabled` in `collision.js`), there is no prompt or interaction (`nearCauldron` is false) and the shop's
+  Cauldron section is not drawn (like the Treasure section with an empty bag; `cauldronStands` in `game/shop.js`, and `buyItem` refuses its steps as
+  `locked`). Buying the motor pump switches it on live (the shop redraws after the buy, `applyStats` -> `syncCauldronView`); an old save that already
+  owns the motor shows it from the start. Its cauldron data (pot, can) in the save is untouched either way.
 - **Where:** `CAULDRON_SPOT` = 23 m from the pole at compass 0.1 rad: at the back of the yard, behind the gap between the workbench (5.4 m) and
   the trophy shelf (6.1 m), 5.6 m from the evaporator, 4.3 m from its funnel, 10 m from the shop, 12 m or more from palms. A solid circle obstacle
   (radius 0.75 m) in `collision.js`; the use circles (`FUEL.range` = 2.0 m) never overlap another station's (checked in `collision.test.js`).
@@ -496,9 +514,10 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
   throw, no drinking). `stirTick` adds dt / `FUEL.stirTime` (3 s); progress is kept when you let go. At 100% the ingredients are gone and the pot
   holds 10 fuel.
 - **E (take):** fills your **fuel can** (a small red jerrycan you carry, `cauldron.can`, max `FUEL.canMax` = 10) from the pot; what does not fit
-  stays in the pot, and an empty pot takes a new batch. The can is shown only when it holds some: a red pill with the number on the corner of
+  stays in the pot, and an empty pot takes a new batch. With a motor pump standing the can is the **slot 5 item** (§7.20: held in the right hand, a red
+  jerrycan, its fuel as the amber bar on the slot); otherwise it is shown only when it holds some, as a red pill with the number on the corner of
   hotbar slot 5. No tutorial text.
-- **Motor:** F next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 8 sips.
+- **Motor:** F (or a click with the can out) next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 8 sips.
 - **Saving:** `cauldron` = `{ sand, drink, sea, stir, fuel, can }`, every number clamped to the recipe / can size on load; no `cauldron` in an older
   save loads an empty pot and can; a motor's old sand fuel (`pump.fuel`) becomes fuel 1:1.
 - **Cauldron upgrades (shop column "Cauldron", `FUEL.upgrades` in `config.js`):** four ladders, bought with **coins + banked sand** exactly like the
