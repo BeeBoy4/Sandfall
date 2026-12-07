@@ -1,5 +1,5 @@
 // Finds on the seabed (design §7.19). The treasure lies under the sea from the start, but you only see a find once the water over it is
-// pumped out: it fades in over the last half metre of water, then lies there turning slowly, bobbing a few cm, with a soft star-shaped
+// pumped out: it fades in over the last half metre of water, then lies there half stuck in the sand, still, with a soft star-shaped
 // glint (centred on the model, nudged toward you so the mesh doesn't hide it) that blinks now and then. Nothing else glows in normal play.
 // In admin mode (key 2) EVERY generated find near you gets a rarity-coloured see-through glow (depth test off), centred on the find,
 // under water and in the open sea too. Draw calls stay flat: at most TREASURE.world.maxModels models (one mesh + one glint each) and one instanced draw for the glows.
@@ -93,16 +93,21 @@ export function createTreasureView(scene, hf) {
   let adminOn = false, clock = 0, rr = 0, adminT = 99, adminCount = 0;
   const d = { x: 0, y: 0, z: 0 }, up = new THREE.Vector3(), _p = new THREE.Vector3();
 
+  let seen = null; // the treasure's `seen` set (ids a pumped-out wall has fully uncovered)
   function evalFind(f, wall) {
     d.x = f.dir[0]; d.y = f.dir[1]; d.z = f.dir[2];
     const h = hf.groundHeight(d);
-    f.h = h; f.fade = exposure(f, h, wall);
+    f.h = h; f.fade = exposure(f, h, wall, seen);
+    if (f.fade >= 1 && seen) seen.add(f.id); // once uncovered it stays uncovered, even after the wall is picked up
     if (f.fade > 0) active.set(f.id, f); else active.delete(f.id);
   }
   function add(f) {
     const g = new THREE.Group(), model = buildModel(f.kind), mat = MODEL_MAT.clone();
     mat.transparent = true; model.material = mat;
-    model.rotation.y = spinOf(f);
+    // stuck in the sand: a fixed turn and a small tilt, sunk about a third of its size into the ground (no spinning, no bobbing)
+    const tx = Math.abs((f.dir[1] * 7919) % 1) * 0.5 - 0.25, tz = Math.abs((f.dir[2] * 6007) % 1) * 0.5 - 0.25;
+    model.rotation.set(tx, spinOf(f), tz);
+    model.userData.sink = -0.6 * Math.max(0, centreOf(f.kind).c.y); // about 30% of its height into the sand
     const glint = new THREE.Sprite(glintMat);
     glint.scale.setScalar(0.01);
     g.add(model);
@@ -121,7 +126,7 @@ export function createTreasureView(scene, hf) {
     /** One frame. `src`: { lists: [finds, ...] (the generated finds near you, the loose ones), collected: Set of ids, wall }. */
     update(dt, cam, src) {
       clock += dt;
-      const { lists, collected, wall } = src;
+      const { lists, collected, wall } = src; seen = src.seen || null;
       // 1. what is uncovered or being uncovered: every frame; 2. finds around the wall: every frame; 3. all the rest: a few per frame
       for (const f of active.values()) { if (collected.has(f.id)) active.delete(f.id); else evalFind(f, wall); }
       if (wall) {
@@ -149,8 +154,7 @@ export function createTreasureView(scene, hf) {
         const f = it.find, fade = f.fade, dist = cands.find((c) => c[1] === f)[0], g = R + f.h;
         it.g.position.set(f.dir[0] * g, f.dir[1] * g, f.dir[2] * g);
         it.g.quaternion.setFromUnitVectors(Y, up.set(f.dir[0], f.dir[1], f.dir[2]));
-        it.model.position.y = 0.012 + Math.sin(clock * 1.4 + it.phase) * 0.012; // a gentle bob
-        it.model.rotation.y = it.spin + clock * 0.35;
+        it.model.position.y = it.model.userData.sink; // half buried, still
         it.mat.opacity = fade; it.mat.depthWrite = fade > 0.9;
         // rising out of the water: the model grows from the ground as the water leaves it
         it.model.scale.setScalar(0.7 + 0.3 * fade);
@@ -172,7 +176,7 @@ export function createTreasureView(scene, hf) {
             if (m >= ADMIN_MAX) break;
             if (collected.has(f.id)) continue;
             const c = colorOf(f.kind);
-            modelMiddle(f, f.h ?? f.sea ?? 0, spinOf(f) + clock * 0.35, 1, 0.012, _p);
+            modelMiddle(f, f.h ?? f.sea ?? 0, spinOf(f), 1, -0.6 * Math.max(0, centreOf(f.kind).c.y), _p);
             if (_p.distanceToSquared(cam.position) > ADMIN_RANGE * ADMIN_RANGE) continue; // only the ones near you, so they stay readable
             admin.pos[m * 3] = _p.x; admin.pos[m * 3 + 1] = _p.y; admin.pos[m * 3 + 2] = _p.z;
             admin.col[m * 3] = c.r; admin.col[m * 3 + 1] = c.g; admin.col[m * 3 + 2] = c.b; m++;

@@ -577,7 +577,7 @@ function frame(now) {
   updateEvapLabel(evapNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
-  treasureView.update(dt, camera, { lists: [field.list, treasure.finds], collected: treasure.collected, wall: heightfield.wall });
+  treasureView.update(dt, camera, { lists: [field.list, treasure.finds], collected: treasure.collected, seen: treasure.seen, wall: heightfield.wall });
   hands.setFind(heldFind(treasure)); // the find you picked up last rests in your right hand
   terrain.update(camera);
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });

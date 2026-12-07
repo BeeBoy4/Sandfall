@@ -129,9 +129,12 @@ test('a find fades in over the last half metre of water above it and is pickable
   set(5.2); expect(level(w)).toBeCloseTo(-0.96, 6); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true); // 4 cm to go: within the slack
   set(5); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true);
   set(0); expect(isExposed(f, h, w)).toBe(true);
-  // out in the open sea they stay hidden, unless sand lifted the ground there above the water
+  // out in the open sea they stay hidden, even when sand thrown over the sea lifted the ground above the water
   expect(exposure(f, -0.4, null)).toBe(0); expect(isExposed(f, -0.4, null)).toBe(false);
-  expect(exposure(f, 0.2, null)).toBe(1); expect(isExposed(f, 0.2, null)).toBe(true);
+  expect(exposure(f, 0.2, null)).toBe(0); expect(isExposed(f, 0.2, null)).toBe(false);
+  // but one a wall already uncovered stays uncovered after the wall is gone
+  const seen = new Set(['x']);
+  expect(exposure(f, 0.2, null, seen)).toBe(1); expect(isExposed(f, 0.2, null, seen)).toBe(true);
   // a find outside the wall is not helped by the wall's pumping
   const out = localToDir(w, 9, 0), g = { id: 'y', kind: 'shell', dir: [out.x, out.y, out.z] };
   set(0); expect(isExposed(g, -1, w)).toBe(false);
@@ -164,7 +167,7 @@ test('pickup: in reach and roughly in front, nearest first; it goes into the bag
   const hf = new Heightfield(), t = newTreasure();
   const home = dirFromPole(30, 1); // on the dry island
   const f = { id: 'a', kind: 'idol', dir: [home.x, home.y, home.z] };
-  t.finds.push(f);
+  t.finds.push(f); t.seen.add('a'); // a loose find that is already uncovered
   const pos = new THREE.Vector3();
   const stand = (m, phi = 1) => { const d = dirFromPole(m, phi); return pos.copy(d).multiplyScalar(R + hf.groundHeight(d)); };
   const fwdTo = (m) => { const a = dirFromPole(m, 1), b = dirFromPole(30, 1); const v = b.clone().sub(a); v.addScaledVector(a, -v.dot(a)); return v.normalize(); };
@@ -293,7 +296,7 @@ test('treasure survives a save: loose finds, bag, shelf and the ids you collecte
   expect(deserialize(JSON.stringify(old), new Heightfield()).treasure).toEqual(newTreasure());
   // junk is dropped, not loaded
   const junk = treasureFromSave({ finds: [{ id: 1 }, { id: 'a', kind: 'nope', dir: [0, 1, 0] }], bag: ['shell', 'bogus', 7], shelf: ['idol', 'idol'], collected: ['k', 3] });
-  expect(junk).toEqual({ finds: [], bag: ['shell'], shelf: ['idol'], collected: new Set(['k']) });
+  expect(junk).toEqual({ finds: [], bag: ['shell'], shelf: ['idol'], collected: new Set(['k']), seen: new Set() });
   expect(treasureFromSave(null)).toEqual(newTreasure());
 });
 

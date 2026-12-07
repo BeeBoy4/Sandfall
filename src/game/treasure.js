@@ -1,10 +1,11 @@
 // Treasure (design §7.19): what lies on the seabed, the bag you carry it in, selling and the trophy shelf. Pure rules, no DOM and no
 // rendering. The treasure lies on the whole seabed from the start (generated lazily and the same every time, see `generateCell`);
-// you only see and pick up a find once the water over it has been pumped out. State: `{ finds, bag, shelf, collected }`
+// you only see and pick up a find once the water over it has been pumped out. State: `{ finds, bag, shelf, collected, seen }`
 //   finds      loose finds lying in the world: { id, kind, dir: [x, y, z] } (older saves and debug drops; the seabed's own are generated)
 //   bag        the kinds you carry, one entry per item ('shell', 'shell', 'anchor', ...); the last one is the one in your hand
 //   shelf      the kinds on display on the trophy shelf (each at most once)
 //   collected  Set of the ids of seabed finds you already took (they never come back)
+//   seen       Set of the ids of finds a pumped-out wall has fully uncovered: they stay visible even after the wall is gone
 // A find is { id, kind, dir } (a unit direction; it rests on top of whatever the ground is there).
 import { TREASURE, WALL_RADIUS, WALL_THICKNESS, PLANET_RADIUS as R, GRID_N } from '../config.js';
 import { dirToFaceUV, faceUVToDir } from '../world/cubeSphere.js';
@@ -16,7 +17,7 @@ export const KIND_IDS = KINDS.map((k) => k.id);
 export const kindOf = (id) => KINDS.find((k) => k.id === id) || null;
 export const valueOf = (id) => kindOf(id)?.value || 0;
 
-export function newTreasure() { return { finds: [], bag: [], shelf: [], collected: new Set() }; }
+export function newTreasure() { return { finds: [], bag: [], shelf: [], collected: new Set(), seen: new Set() }; }
 
 /** A small seeded random generator (mulberry32) started from a string. */
 export function seeded(str) {
@@ -188,15 +189,19 @@ export function waterOver(f, h, wall) {
   }
   return -h; // open sea: covered while the ground there is below sea level (sand thrown over it lifts it out)
 }
-/** 0 (hidden: well under water) .. 1 (fully uncovered): fades in over the last `reveal` metres of water above the find. In open sea it is 0 or 1. */
-export function exposure(f, h, wall) {
+/** 0 (hidden) .. 1 (fully uncovered). Only pumping a wall dry reveals treasure: inside a wall it fades in over the last `reveal` metres
+ *  of water above the find; outside a wall it stays hidden (sand thrown over the sea does NOT uncover it), unless a wall already
+ *  uncovered it once (`seen`). */
+export function exposure(f, h, wall, seen) {
+  if (seen && seen.has(f.id)) return 1;
+  const inWall = !!wall && inside(wall, f.dir[0], f.dir[1], f.dir[2]);
+  if (!inWall) return 0;
   const wo = waterOver(f, h, wall) - W.slack;
   if (!(wo > 0)) return 1;
-  const inWall = !!wall && inside(wall, f.dir[0], f.dir[1], f.dir[2]);
-  return inWall ? Math.max(0, Math.min(1, 1 - wo / W.reveal)) : 0;
+  return Math.max(0, Math.min(1, 1 - wo / W.reveal));
 }
-/** Can this find be picked up: it is above the local water level? */
-export const isExposed = (f, h, wall) => waterOver(f, h, wall) <= W.slack;
+/** Can this find be picked up: uncovered by a pumped-out wall (now or before)? */
+export const isExposed = (f, h, wall, seen) => (seen && seen.has(f.id)) || (!!wall && inside(wall, f.dir[0], f.dir[1], f.dir[2]) && waterOver(f, h, wall) <= W.slack);
 
 /** Where a find rests (a point on the ground there, `lift` metres up), written into `out`. */
 export function findPoint(f, hf, out, lift = 0) {
@@ -216,7 +221,7 @@ export function findInReach(t, hf, pos, forward, extra = []) {
     if (t.collected.has(f.id)) return;
     _d.x = f.dir[0]; _d.y = f.dir[1]; _d.z = f.dir[2];
     const h = hf.groundHeight(_d);
-    if (!isExposed(f, h, wall)) return;
+    if (!isExposed(f, h, wall, t.seen)) return;
     findPoint(f, hf, _p);
     const dx = _p.x - pos.x, dy = _p.y - pos.y, dz = _p.z - pos.z, d = Math.hypot(dx, dy, dz);
     if (d > TREASURE.pickupRange || d >= bd) return;
@@ -293,7 +298,7 @@ export function shelfPutKind(t, aimed) {
 // ---- saving ----
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 export function treasureToSave(t) {
-  return { finds: t.finds.map((f) => ({ id: f.id, kind: f.kind, dir: f.dir.map((x) => Math.round(x * 1e8) / 1e8) })), bag: [...t.bag], shelf: [...t.shelf], collected: [...t.collected] };
+  return { finds: t.finds.map((f) => ({ id: f.id, kind: f.kind, dir: f.dir.map((x) => Math.round(x * 1e8) / 1e8) })), bag: [...t.bag], shelf: [...t.shelf], collected: [...t.collected], seen: [...t.seen] };
 }
 /** Older saves (and bad data) give an empty treasure. Old saves' loose finds are kept; their `rolled` list is ignored (the seabed holds the treasure now). */
 export function treasureFromSave(d) {
@@ -306,5 +311,7 @@ export function treasureFromSave(d) {
   if (Array.isArray(d.bag)) t.bag = d.bag.filter(known);
   if (Array.isArray(d.shelf)) t.shelf = [...new Set(d.shelf.filter(known))];
   if (Array.isArray(d.collected)) t.collected = new Set(d.collected.filter((k) => typeof k === 'string'));
+  if (Array.isArray(d.seen)) t.seen = new Set(d.seen.filter((k) => typeof k === 'string'));
+  for (const f of t.finds) t.seen.add(f.id); // loose finds from older saves were already uncovered
   return t;
 }
