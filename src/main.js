@@ -106,7 +106,7 @@ function applyStats() {
   legs.setLook(stats.bootsLook); legs.setNet(stats.netLevel);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
   if (!inv.wall && inv.slot === 3) { inv.slot = 0; hands.setHeld('hands'); }
-  if (!inv.pump && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
+  if (!inv.pump && !inv.wall && inv.slot === 4) { inv.slot = 0; hands.setHeld('hands'); }
   settlePools();
 }
 /** Keep the two sand pools legal: with the sack, sand loose in the hands (bought it mid-carry, older save) goes into the sack; each pool is capped. */
@@ -330,6 +330,11 @@ function renderAll(withHands) {
   renderer.autoClear = true;
 }
 
+/** The hotbar from the current state: slots, counts, icons. Also runs while the shop or workbench is open, so what you buy shows at once. */
+function updateHotbar() {
+  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
+    glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
+}
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
 window.__stats = { fps: 0, drawCalls: 0, chunksVisible: 0 };
 function frame(now) {
@@ -365,6 +370,10 @@ function frame(now) {
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
     tickPile(sand, dt, stats.pileRate);
     if (inp.interact) { if (benchOpen) closeBench(); else closeShop(); }
+    // the screens sit on a see-through board: keep the money counter and the hotbar live (and the shop's own purse, which the furnace feeds)
+    hud.update({ surv, hintText: '', swimming: false, money: wallet.money, showMoney: evap.used });
+    inv.wallPlaced = !!heightfield.wall; inv.pumpPlaced = !!pump.placed; updateHotbar();
+    if (shopOpen) shopScreen.sync();
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     signalReady(); requestAnimationFrame(frame); return;
   }
@@ -413,7 +422,7 @@ function frame(now) {
     if (!wall) pump.placed = null; // the pump stands on the wall
     inv.wallPlaced = !!wall; inv.pumpPlaced = !!pump.placed;
     if (inv.pump && pail.sips > 0) pail.sips = 0; // owning the pump retires the pail for good (old saves: what was left in it is gone)
-    hands.setHeld(held(inv)); // slot 4: the wall (then the scoop pail until you own the pump); slot 5: the pump while you carry it, your free hand once it stands
+    hands.setHeld(held(inv)); // slot 4: the wall; slot 5: the bailing scoop until you own the pump, then the pump while you carry it, your free hand once it stands
     const wallHeld = held(inv) === 'wall', pumpHeld = held(inv) === 'pump', pailHeld = held(inv) === 'pail', handHeld = held(inv) === 'hand';
     const mugHeld = held(inv) === 'mug';
     const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
@@ -561,8 +570,7 @@ function frame(now) {
     else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
-    hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
-      glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
+    updateHotbar();
   }
   syncCamera(dt);
   updateBenchLabel(benchNear);

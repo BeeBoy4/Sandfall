@@ -101,7 +101,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   document.body.append(el);
   const cols = el.querySelector('.cols'), purse = el.querySelector('.purse .n'), sandN = el.querySelector('.purse .sn');
   el.querySelector('.close').onclick = () => onClose();
-  let up = null, wallet = null, bought = null, treasure = null;
+  let up = null, wallet = null, bought = null, treasure = null, lastKey = '';
 
   const card = (item) => {
     const st = itemState(up, wallet.money, item), body = `${`<svg class="ic" viewBox="0 0 32 32">${ICONS[item.icon].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`}<b>${item.name}</b><span class="st">${stat(item)}</span>`;
@@ -128,12 +128,18 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     }
     cols.querySelectorAll('button.card').forEach((b) => { b.onclick = () => onBuy(b.dataset.id); });
     bought = null;
+    lastKey = `${Math.floor(wallet.money + 1e-6)}|${Math.floor((up.bank || 0) + 1e-6)}|${treasure ? treasure.bag.join(',') : ''}`;
   }
   return {
     get open() { return el.style.display !== 'none' && el.style.display !== ''; },
     show(upgrades, w, t = null) { up = upgrades; wallet = w; treasure = t; el.style.display = 'grid'; render(); },
     /** Redraw (after selling). */
     refresh() { render(); },
+    /** Per frame while open: redraw only when the money, the banked sand or the bag changed under it (e.g. the furnace paid out). */
+    sync() {
+      const key = `${Math.floor(wallet.money + 1e-6)}|${Math.floor((up.bank || 0) + 1e-6)}|${treasure ? treasure.bag.join(',') : ''}`;
+      if (key !== lastKey) render();
+    },
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw (the new card pops), or shake the purse when you can't pay. */
     result(r, id) {

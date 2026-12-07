@@ -46,6 +46,9 @@ const PUMP_SILVER = new THREE.MeshLambertMaterial({ color: '#c9d1d6', flatShadin
 const PAIL = new THREE.MeshLambertMaterial({ color: '#3f9b6a', flatShading: true, side: THREE.DoubleSide });
 const TIN = new THREE.MeshLambertMaterial({ color: '#c3cbd1', emissive: '#4a5258', flatShading: true, side: THREE.DoubleSide });
 const TIN_DARK = new THREE.MeshLambertMaterial({ color: '#8d98a0', emissive: '#2c3338', flatShading: true });
+const BAIL_TIN = new THREE.MeshLambertMaterial({ color: '#e4eaee', emissive: '#6a747b', side: THREE.DoubleSide }); // light tin, smooth shaded
+const BAIL_IN = new THREE.MeshLambertMaterial({ color: '#8f9aa2', emissive: '#2c3338', side: THREE.DoubleSide });
+const BAIL_RIM = new THREE.MeshLambertMaterial({ color: '#a7b2ba', emissive: '#3a4349' });
 const WIRE = new THREE.MeshLambertMaterial({ color: '#4a5258', flatShading: true });
 const SACK_DRY = new THREE.Color('#d6c99f'), SACK_WET = new THREE.Color('#9fb3a2');
 
@@ -370,20 +373,22 @@ function buildTool(kind) {
     qLeft: hold.two ? handBasis(dir.clone(), new THREE.Vector3(...hold.two.foreL)) : null, grip: new THREE.Vector3(...hold.grip), back: dh.clone().multiplyScalar(-hold.shift), lift: hold.lift || 0 };
 }
 
-/** The scoop pail: a small tin pail with a wire handle, held by the wire in the fist (grip at the origin, the pail hanging below, like the
- *  sandbag). setFill(0..1) shows the seawater level inside (grey-green). */
+/** The bailing scoop: a tin cup/jug (a little bigger than the clay mug, straight smooth sides, a rolled rim, light tin colour) with a loop handle
+ *  on the +x side, held like the mug: the handle sits in the curled fingers (`offset` = the handle loop's centre). setFill(0..1) shows the seawater inside. */
 function buildPail() {
-  const g = new THREE.Group();
+  const group = new THREE.Group(), g = new THREE.Group(); group.add(g);
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.05, 0.041, 0.085, 12, 1, true), TIN, 0, -0.085, 0); // the tapered tin body
-  add(new THREE.CylinderGeometry(0.041, 0.041, 0.004, 12), TIN_DARK, 0, -0.1275, 0); // the bottom
-  add(new THREE.TorusGeometry(0.05, 0.0035, 4, 14), TIN_DARK, 0, -0.0425, 0, Math.PI / 2); // rolled rim
-  add(new THREE.TorusGeometry(0.0425, 0.0025, 4, 12), TIN_DARK, 0, -0.1, 0, Math.PI / 2); // a rib
-  for (const sx of [-1, 1]) add(new THREE.SphereGeometry(0.0055, 5, 4), WIRE, sx * 0.05, -0.0425, 0); // the lugs
-  add(new THREE.TorusGeometry(0.05, 0.0025, 4, 14, Math.PI), WIRE, 0, -0.0425, 0); // the wire handle, an arch over the rim (apex at the fist)
-  const water = add(new THREE.CircleGeometry(0.046, 12), SEAWATER, 0, -0.09, 0, -Math.PI / 2);
-  g.scale.setScalar(0.8);
-  return { group: g, setFill(f) { water.visible = f > 0; water.position.y = -0.122 + 0.07 * f; const k = 0.88 + 0.12 * f; water.scale.set(k, k, 1); } };
+  const R = 0.04, H = 0.1;
+  add(new THREE.CylinderGeometry(R, R, H, 20, 1, true), BAIL_TIN, 0, 0, 0); // straight smooth sides
+  add(new THREE.CylinderGeometry(R - 0.002, R - 0.002, H - 0.002, 20, 1, true), BAIL_IN, 0, 0, 0); // darker inside
+  add(new THREE.CylinderGeometry(R, R, 0.005, 20), BAIL_RIM, 0, -H / 2, 0); // the bottom
+  add(new THREE.TorusGeometry(R, 0.0035, 6, 24), BAIL_RIM, 0, H / 2, 0, Math.PI / 2); // rolled rim
+  add(new THREE.TorusGeometry(R, 0.0025, 4, 24), BAIL_RIM, 0, -H / 2 + 0.006, 0, Math.PI / 2); // a rolled foot
+  // a small soft pouring notch: a shallow dark dip in the rim at the front is skipped; the loop handle bulges out the +x side
+  add(new THREE.TorusGeometry(0.03, 0.0055, 6, 14, Math.PI), BAIL_RIM, R - 0.002, 0.003, 0, 0, 0, -Math.PI / 2);
+  const water = add(new THREE.CircleGeometry(R - 0.004, 20), SEAWATER, 0, 0, 0, -Math.PI / 2);
+  g.scale.setScalar(0.6);
+  return { group, offset: new THREE.Vector3(R + 0.025, 0.003, 0).multiplyScalar(0.6), setFill(f) { water.visible = f > 0; water.position.y = -0.04 + 0.08 * f; } };
 }
 
 /** The pump's water sack when you carry the pump: just the canvas sack in the fist, hanging from its tied neck (grip at the origin).
@@ -483,7 +488,7 @@ export function createHands() {
     toolOffsets.push(new THREE.Vector3(Math.cos(a) * rr, (1 - rr * rr) * 0.55 * Math.random() + 0.1, Math.sin(a) * rr * 1.1));
   }
 
-  const pail = buildPail(); pail.group.visible = false; scene.add(pail.group); // slot 4 once the wall stands, when you don't own the pump
+  const pail = buildPail(); pail.group.visible = false; rig.add(pail.group); // slot 5 until you own the pump: the bailing scoop
   const sackHeld = buildWaterSack(); sackHeld.group.visible = false; scene.add(sackHeld.group); // slot 5 while you carry the hand pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
@@ -769,12 +774,20 @@ export function createHands() {
       }
       pail.group.visible = shown === 'pail';
       sackHeld.group.visible = shown === 'pump';
-      if (pail.group.visible || sackHeld.group.visible) {
+      if (pail.group.visible) {
+        // like the mug: upright on screen (a bit tipped toward you, more while dipping / pouring), the handle in the curled fingers
+        _q.setFromEuler(_e.set(pailPitch - 0.7 + 0.2, 0, 0));
+        pail.group.quaternion.copy(_rigBase).invert().multiply(_q);
+        rig.updateMatrixWorld(true);
+        fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
+        pail.group.position.copy(rig.worldToLocal(_tipA.add(_tipB).multiplyScalar(0.5))).sub(_v.copy(pail.offset).applyQuaternion(pail.group.quaternion));
+        pail.setFill(Math.min(1, pailSips / pailMax));
+      }
+      if (sackHeld.group.visible) {
         rig.updateMatrixWorld(true);
         fingers[1].mid.getWorldPosition(_tipA); fingers[1].tip.getWorldPosition(_tipB);
         _tipA.add(_tipB).multiplyScalar(0.5);
-        if (pail.group.visible) { pail.group.position.copy(_tipA); pail.group.rotation.set(pailPitch, 0.2, 0, 'YXZ'); pail.setFill(Math.min(1, pailSips / pailMax)); }
-        else { sackHeld.group.position.copy(_tipA); sackHeld.group.rotation.set(0.2 + Math.sin(bobT * 0.7) * 0.04, 0.3, 0, 'YXZ'); sackHeld.setFill(Math.min(1, sackSips / sackMax)); }
+        sackHeld.group.position.copy(_tipA); sackHeld.group.rotation.set(0.2 + Math.sin(bobT * 0.7) * 0.04, 0.3, 0, 'YXZ'); sackHeld.setFill(Math.min(1, sackSips / sackMax));
       }
       sandbag.visible = shown === 'wall' && !wallPlaced;
       if (sandbag.visible) {

@@ -74,33 +74,46 @@ test('the wall slot is locked until you own the wall, then it can be held', () =
 });
 test('the wheel reaches the wall slot once it is unlocked; sand in hand still blocks the switch', () => {
   const inv = newInventory(); inv.wall = 'sandbag';
-  cycleSlot(inv, -1, sandOf(0)); expect(held(inv)).toBe('wall');
-  cycleSlot(inv, 1, sandOf(0)); expect(held(inv)).toBe('hands');
+  cycleSlot(inv, 1, sandOf(0)); cycleSlot(inv, 1, sandOf(0)); expect(held(inv)).toBe('wall'); // mug, then the wall (the locked tool slot is skipped)
+  selectSlot(inv, 0, sandOf(0));
   expect(selectSlot(inv, 3, sandOf(1)).reason).toBe('handFull');
 });
 
-test('slot 4 is the wall; once it stands it is the scoop pail without the pump, and still the (placed) wall with it', () => {
+test('slot 4 is always the wall, placed or not, with or without the pump', () => {
   const inv = newInventory(); inv.wall = 'sandbag';
   selectSlot(inv, 3, sandOf(0));
-  expect(slot4(inv)).toBe('wall');
-  inv.wallPlaced = true; expect(held(inv)).toBe('pail');
+  expect(slot4(inv)).toBe('wall'); expect(held(inv)).toBe('wall');
+  inv.wallPlaced = true; expect(held(inv)).toBe('wall');
   inv.pump = true; expect(held(inv)).toBe('wall');
   expect(actionBlock(inv, 'pickUpWall')).toBeNull();
 });
-test('slot 5 (the pump) is locked until you own the pump; then pump while carried, free hand once placed', () => {
-  const inv = newInventory(); inv.wall = 'sandbag';
+test('slot 5 is the bailing scoop as soon as you own the wall, locked before that', () => {
+  const inv = newInventory();
   expect(unlocked(inv, 4)).toBe(false);
   expect(selectSlot(inv, 4, sandOf(0))).toEqual({ ok: false, reason: 'locked' });
-  inv.pump = true;
+  inv.wall = 'sandbag';
+  expect(unlocked(inv, 4)).toBe(true);
   expect(selectSlot(inv, 4, sandOf(0))).toEqual({ ok: true });
+  expect(slot5(inv)).toBe('pail'); expect(held(inv)).toBe('pail'); // even before the wall is placed
+  expect(actionBlock(inv, 'scoopSea')).toBeNull();
+  expect(actionBlock(inv, 'pickUpWall')).toBeNull();
+});
+test('slot 5 becomes the pump once owned (pump while carried, free hand once placed); the scoop is gone', () => {
+  const inv = newInventory(); inv.wall = 'sandbag';
+  selectSlot(inv, 4, sandOf(0));
+  inv.pump = true;
   expect(held(inv)).toBe('pump'); // no wall placed: you can still hold it
+  expect(actionBlock(inv, 'scoopSea')).toBe('needPail');
   inv.wallPlaced = true; inv.pumpPlaced = true;
   expect(slot5(inv)).toBe('hand'); expect(held(inv)).toBe('hand');
   expect(actionBlock(inv, 'pickUpWall')).toBeNull();
   expect(actionBlock(inv, 'throw')).toBe('needHands');
 });
-test('the wheel passes through the pump slot once it is owned', () => {
-  const inv = newInventory(); inv.wall = 'sandbag'; inv.pump = true;
+test('the wheel passes through slots 4 and 5 once the wall is owned', () => {
+  const inv = newInventory(); inv.wall = 'sandbag';
+  cycleSlot(inv, -1, sandOf(0)); expect(inv.slot).toBe(4);
+  cycleSlot(inv, -1, sandOf(0)); expect(inv.slot).toBe(3);
+  inv.pump = true; inv.slot = 0;
   cycleSlot(inv, -1, sandOf(0)); expect(inv.slot).toBe(4);
   cycleSlot(inv, 1, sandOf(0)); expect(inv.slot).toBe(0);
 });

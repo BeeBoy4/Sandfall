@@ -36,6 +36,11 @@ export function createHud() {
   const hint = $('.hint'), toastEl = $('.toast');
   const moneyEl = $('.money'), moneyN = $('.money .n'), moneyPlus = $('.money .plus');
   let moneyShown = 0, popT = 0, fainted = false;
+  // A finished CSS animation restarts when its element goes display:none -> shown (pause/continue hides the whole HUD).
+  // So drop the trigger classes the moment each animation ends and nothing is replayed on resume.
+  toastEl.addEventListener('animationend', () => toastEl.classList.remove('go'));
+  moneyPlus.addEventListener('animationend', () => moneyPlus.classList.remove('go'));
+  moneyEl.addEventListener('animationend', (e) => { if (e.target === moneyEl) moneyEl.classList.remove('pop'); });
   return {
     root,
     update({ surv, hintText, swimming = false, money = 0, showMoney = false }) {
@@ -67,6 +72,9 @@ export function createHud() {
     setFaint(on, cause = 'heat', coinsLost = 0) { fainted = on; if (on) vigThirst.style.opacity = '0'; if (on) { faintMsg.textContent = FAINT_TEXT[cause] || FAINT_TEXT.heat; faintLoss.textContent = coinsLost > 0 ? `\u2212${coinsLost} coins` : ''; } faint.classList.toggle('drowned', cause === 'drowned'); faint.classList.toggle('on', on); },
     /** A short floating line above the hint, e.g. "+ Shell" (it fades by itself). */
     toast(text) { toastEl.textContent = text; toastEl.classList.remove('go'); void toastEl.offsetWidth; toastEl.classList.add('go'); },
-    setVisible(on) { root.style.display = on ? '' : 'none'; },
+    setVisible(on) {
+      root.style.display = on ? '' : 'none';
+      if (!on) { toastEl.classList.remove('go'); moneyPlus.classList.remove('go'); moneyEl.classList.remove('pop'); } // anything still animating is dropped, not replayed on resume
+    },
   };
 }

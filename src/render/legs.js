@@ -91,12 +91,6 @@ function buildLeg(side) {
       blob(0.046, 0.05, 0.055, 0, 0.012, 0.07), // heel / ankle
       blob(0.04, 0.03, 0.08, 0, -0.005, -0.09), // instep
     ], SKIN));
-    const toes = [];
-    for (let i = 0; i < 5; i++) { // toes: big toe first, a bit bigger
-      const r = i === 0 ? 0.02 : 0.0155 - i * 0.0009;
-      toes.push(blob(r, r * 0.8, r * 1.15, -0.034 + i * 0.0175, -0.022, -0.208 + i * 0.006 + (i === 0 ? -0.008 : 0), 6, 4));
-    }
-    g.add(merged(toes, SKIN_DARK));
   };
   skinFoot(foot.bare);
   skinFoot(foot.sandals);

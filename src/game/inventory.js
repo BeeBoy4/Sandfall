@@ -5,25 +5,22 @@ export const SLOTS = [
   { id: 'hands', key: '1' },
   { id: 'mug', key: '2' },
   { id: 'tool', key: '3' }, // locked until you make your first tool at the workbench
-  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade. Wall not placed: the wall. Placed: the scoop pail (free with the wall) until
-  // you own the hand pump; then the wall slot just shows the placed wall (dimmed) and you pick it up with E.
-  { id: 'pump', key: '5' }, // locked until you own the hand pump: the pump while you carry it, your free hand (works the handle) once it stands on the wall
+  { id: 'wall', key: '4' }, // locked until you buy the wall upgrade: always the sandbag wall (place it, pick it up with E)
+  { id: 'pump', key: '5' }, // unlocked with the wall: the bailing scoop until you own the hand pump; then the pump while you carry it, your free hand (works the handle) once it stands on the wall
 ];
 
 /** wallPlaced: the wall stands in the water; pump: you own the hand pump; pumpPlaced: it stands on the wall (not in your hand). */
 export function newInventory() { return { slot: 0, tool: null, wall: null, wallPlaced: false, pump: false, pumpPlaced: false }; }
-/** Slot 4: 'wall' until the wall is placed; once it stands, the scoop pail (no pump owned) or still 'wall' (pump owned: the pail is gone). */
-export function slot4(inv) {
-  if (!inv.wallPlaced) return 'wall';
-  return inv.pump ? 'wall' : 'pail';
-}
-/** Slot 5: 'pump' while you carry the hand pump, 'hand' (your free hand, which works the handle) once it stands on the wall. */
-export function slot5(inv) { return inv.pumpPlaced ? 'hand' : 'pump'; }
+/** Slot 4: always the sandbag wall. */
+export function slot4() { return 'wall'; }
+/** Slot 5: the bailing scoop ('pail') from the moment you own the wall, until you own the hand pump; then 'pump' while you carry it and
+ *  'hand' (your free hand, which works the handle) once it stands on the wall. */
+export function slot5(inv) { return inv.pump ? (inv.pumpPlaced ? 'hand' : 'pump') : 'pail'; }
 export function held(inv) { const id = SLOTS[inv.slot].id; return id === 'wall' ? slot4(inv) : id === 'pump' ? slot5(inv) : id; }
 /** Is slot i usable yet? */
 export function unlocked(inv, i) {
   const id = SLOTS[i].id;
-  return id === 'tool' ? !!inv.tool : id === 'wall' ? !!inv.wall : id === 'pump' ? !!inv.pump : true;
+  return id === 'tool' ? !!inv.tool : id === 'wall' ? !!inv.wall : id === 'pump' ? !!inv.pump || !!inv.wall : true;
 }
 /** Hands and tools hold sand; the mug doesn't. */
 export const holdsSand = (id) => id === 'hands' || id === 'tool';

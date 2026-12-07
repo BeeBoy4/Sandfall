@@ -208,7 +208,7 @@ cost sand instead.) The first slice (sand tools after the toy shovel, and the ha
 ### 7.12 Hands and hotbar (part 2)
 - First-person gloved right hand. One thing in hand at a time; hotbar slots: 1 hands (sand), 2 mug,
   3 sand tool (locked until you make one), 4 wall (locked until you buy the sandbag wall; a padlock until then, then a
-  sandbag-wall icon; dimmed while the wall stands in the water; with the wall standing and no pump owned it is the scoop pail, §7.12), 5 hand pump (locked until you own it, §7.18: the pump while you carry it, your free hand once it stands on the wall; the sack-fill bar sits on this slot). Switch with 1/2/3/4/5 or the mouse wheel. Can't take the mug out with sand in hand; the sand tool is refused while you hold more sand than it can carry.
+  sandbag-wall icon; dimmed while the wall stands in the water), 5 the bailing scoop (§7.12; unlocked together with the wall, a big grey tin jug) until you own the hand pump (§7.18), then the hand pump while you carry it and your free hand once it stands on the wall (the sack-fill bar sits on this slot). Switch with 1/2/3/4/5 or the mouse wheel. Can't take the mug out with sand in hand; the sand tool is refused while you hold more sand than it can carry.
 - Hands: E scoops at the hourglass, click throws. Mug: E fills at the pond, click drinks (F removed).
 - Hand poses: relaxed, pinching a heap of grains (size grows with carried sand, grains trickle), mug grip.
   Animations: walk bob, switch (drop and raise), throw flick with a spray of grains, drink (lift and tilt).
@@ -265,7 +265,7 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   tool's `toolCarry`, slot 3 is refused (hotbar shake); scooping fills only up to the held item's limit; the carry counter "x / max" shows
   that limit. **With the sand sack (shop tool step 2+, `carryLook` 'sack') it is its own store:** two pools, the sack (`sand.sack`, up to `carryMax` 20; slot 1 scoops into it and throws from it) and the right-hand tool's load (`sand.carried`, up to `toolCarry`; slot 3). With sand in the sack you may switch to any other slot (mug, tool, wall, pump): the sack keeps its sand and keeps hanging in the left fist (hidden only while the two-handed shovel is out, since that uses the left hand; the sand stays in it). Sand on the tool still blocks switching away ('handFull'). Scoop at the hourglass with slot 1 fills the sack, with slot 3 the tool; a throw uses the held pool; F at the workbench banks the held pool (the sack when something else is out); passing out empties both; saves store both (`sand.sack`, old saves load it as 0; buying the sack mid-carry moves loose sand into it). The HUD counter shows the held pool ('x / max'; for slots other than 1 and 3 the sack's), slot 1's number badge the sack's sand, slot 3's the tool's load. Old saves: the tool moves to its new step and Carry upgrades are refunded as banked sand.
 - **Boots:** wade 0.6 → 1.2 → 2 → 3 m out from land (5, 18, 45); each level also adds walking/sprint speed (`speedMult` 1 → 1.08 → 1.16 → 1.24; wading gets half the bonus, swimming none). Each level has a `bootsLook` ('bare' | 'sandals' | 'rubber' | 'waders'), drawn on your legs (`render/legs.js`):
-  bare feet with toes, sandals (brown straps and sole), yellow rubber boots to mid-shin, tall dark-green waders up to the hip. When you look down
+  bare feet (smooth rounded shoes-shaped feet, no separate toe bumps), sandals (brown straps and sole), yellow rubber boots to mid-shin, tall dark-green waders up to the hip. When you look down
   past about 35-40 degrees you see your body: a broad blue shirt whose hem runs across the view when you look steeply down (the shirt fills the
   bottom of the screen, never showing its top), long charcoal pants (tucked into the rubber boots; green wader bib with the waders), almost upright legs and
   the feet just ahead. The legs swing a little as you walk (more when you run), the torso only bobs a hair, and the whole body is hidden while swimming or passed out.
@@ -305,16 +305,16 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   on the wall top, only where the water is shallower than 1.5 m. **While any seawater is still inside, no sand goes in or on the
   wall at all** (ring red): not inside, not on the wall top, and not just outside where the throw's spread would reach over it —
   pump it dry first (`canBuildAt(hf, dir, wall, radius)`).
-- **Scooping (the pail):** the wall comes with a **scoop pail** (free, no purchase). Slot 4, once the wall stands, holds the pail
-  (until you own the hand pump, §7.18: then the pail is gone for good). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
+- **Scooping (the bailing scoop):** the wall comes with a **bailing scoop** (free, no purchase). It lives in slot 5 from the moment you own the wall
+  (until you own the hand pump, §7.18: then the scoop is gone for good and slot 5 is the pump). Looking at the water inside (a ray of up to 4.5 m meets the surface inside the octagon),
   E scoops `SCOOP_SIPS` = 4 sips of **seawater** (as much as the wall has left) into the pail (capacity 4; `game/pail.js`). F at the
   evaporator (or its hopper) pours the pail in (§7.17). Hints `E — scoop seawater`, `F — pour seawater in`. The drinking **mug is fresh
   water only**: the pond fills it, hold-click drinks it; it never takes seawater (`surv.mugSalt` is gone; an old save with a salty
-  mug loads with an empty mug). The pail is a hotbar icon with four dots (grey-green when full); in the hand it is a tin pail
-  with a wire handle and grey-green water, with dip and pour animations.
-- **Slot 4 resolves by state** (`game/inventory.js`, `held(inv)`): wall not placed -> `wall`; wall placed and no pump owned -> `pail`; wall placed
-  and pump owned -> `wall` (dimmed icon, E near the wall picks it up). **Slot 5** (the pump, locked until owned): `pump` while you carry it, `hand`
-  (your empty hand) once it stands on the wall. An old save's leftover pail water is dropped.
+  mug loads with an empty mug). The scoop is a hotbar icon with four dots (grey-green when full); in the hand it is a big grey tin jug (taller and wider than the clay mug, which is brown)
+  with a pouring lip and a loop handle on the side, grey-green water inside, with dip and pour animations. (The sand-tool Bucket in slot 3 stays a bucket.)
+- **Slots 4 and 5** (`game/inventory.js`, `held(inv)`): slot 4 is always `wall` (dimmed icon once placed; E near the wall picks it up). **Slot 5**
+  (locked until you own the wall): `pail` (the bailing scoop) until you own the pump, then `pump` while you carry it, `hand`
+  (your empty hand) once it stands on the wall. Nothing about slots is saved (it derives from what you own), so old saves load fine; an old save's leftover pail water is dropped once you own the pump.
 - **Drawing:** the ocean sphere's shader discards fragments inside the octagon while any water has been taken out, a small
   octagonal water disc is drawn at the current inner level (hidden when empty); the bags hide the seam. The ocean sphere is a
   faceted mesh (160 x 120 segments) whose triangles sag up to about 19 cm below sea level, so the disc's vertices are laid on the
@@ -393,6 +393,10 @@ things, the shop cards, and small counters only.
   greyed price when you can't afford it (buying shakes the coin counter), a tick and "Owned" colouring once bought. The last
   workbench step (Toy shovel) and the mug are shown as the base of each ladder. Pointer lock and pause behave exactly like the
   workbench (the cursor is freed; E, Esc or the Close button leave; the world keeps running, you don't move or get thirsty).
+  **The shop is live:** after every sell or buy the whole screen redraws at once (purse, Sell rows, card states) and stays in step while the furnace pays out;
+  the HUD coin counter and the hotbar keep updating behind the see-through board, `applyStats()` runs on every buy so boots, net, tool and mug looks change immediately.
+  **HUD animations:** the toast and coin-pop CSS animations drop their trigger classes on `animationend` (and when the HUD is hidden), because a finished
+  animation restarts when its element goes display:none -> shown, which replayed "+ Shell" and the coin bounce after Esc / Continue.
 - **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50.
 - **Sand tools:** bought in order after the workbench ladder is at its last step (Toy shovel): Shovel (carry 10, throw 8) →
   Sand sack (carry 20, throw 8, the money-bag sack look in your left fist) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
@@ -405,7 +409,7 @@ things, the shop cards, and small counters only.
   [800, 90], [1800, 150] (coins, sand), needs the step before it on its own ladder; the header purse shows coins and banked sand.
   `upgrades.shop.furnace` = `{size, speed, money}` (0..5); an old numeric `furnace` is ignored.
 - **Hand pump** (a real placed device; needs the sandbag wall, `upgrades.shop.pump` 0 or 1):
-  - **Slots 4 and 5:** slot 4 = the wall (dimmed once placed; the pail while the wall stands and you have no pump; the pail is gone for good once you own the pump). Slot 5 = the pump: padlock until owned, then the pump while you carry it, your free hand (`hand`, hotbar icon: a hand under a red lever, with the sack bar) once it stands. With no wall placed you can hold the pump but not place it (no ghost; click is refused with the shake). E with slot 4 or 5 out near the wall picks the wall up (same rules, `pickupBlock`).
+  - **Slots 4 and 5:** slot 4 = the wall (dimmed once placed). Slot 5 = the bailing scoop from owning the wall (padlock before), until you own the pump (the scoop is gone for good), then the pump while you carry it, your free hand (`hand`, hotbar icon: a hand under a red lever, with the sack bar) once it stands. With no wall placed you can hold the pump but not place it (no ghost; click is refused with the shake). E with slot 4 or 5 out near the wall picks the wall up (same rules, `pickupBlock`).
   - **Placing:** with the pump out a ghost shows on the wall top at the point of the outline nearest to where you look (within
     `PUMP_PLACE_REACH` = 5 m of you; `pumpSpot`, green = valid); click places it exactly there (too far, or no wall top: the hotbar shakes).
     The ghost is only valid where the pump's whole footprint (foot, lever grip `PUMP_BACK` = 0.9 m, spout and sack `PUMP_FWD` = 0.6 m along

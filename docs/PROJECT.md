@@ -36,7 +36,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A red health bar (heart icon) appears above the water bar when hurt; deep water drains it (a full bar lasts 10 s) and it refills fast on land. Red vignette when low, blue-green tint while swimming.
   - At 0 health you pass out ("You were dragged under…") and wake at home, losing carried sand and 25% of your coins. Thirst keeps draining while you swim.
 - **Hands and hotbar:**
-  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it; once it stands, the scoop pail until you own the hand pump), slot 5 the hand pump (locked until you own it; the pump while you carry it, your free hand once it stands on the wall). The carry limit follows what you hold: the sand tool only its own capacity (a sack doesn't add to it), your hands the sack's. Once you own the sand sack it is its own store: sand in it stays when you switch to the mug/wall/pump (it keeps hanging in the left hand; hidden while the two-handed shovel is out), and the tool has its own separate load. The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
+  - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it), slot 5 the bailing scoop (a big grey tin jug with a handle and a pouring lip; unlocked with the wall) until you own the hand pump, then the pump while you carry it and your free hand once it stands on the wall (the scoop is gone once the pump replaces bailing). The carry limit follows what you hold: the sand tool only its own capacity (a sack doesn't add to it), your hands the sack's. Once you own the sand sack it is its own store: sand in it stays when you switch to the mug/wall/pump (it keeps hanging in the left hand; hidden while the two-handed shovel is out), and the tool has its own separate load. The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
   - Animations for scooping, throwing, drinking and filling the mug.
   - The hotbar uses drawn icons, plus a carry counter ("5 / 8").
 - **Workbench (skill tree):**
@@ -47,10 +47,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build, but while any water is still in the wall no sand goes in it or on it (pump it dry first). Aim into (or at the top of) a drained wall and the ring becomes an octagon matching its inside: thrown sand then goes only inside, lowest spots first, keeping the shape. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
-  - The wall comes with a **scoop pail**: E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
+  - The wall comes with a **bailing scoop** (slot 5): E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
 - **The evaporator and money (money loop, slice B):**
   - A brick evaporator with a boiling tank and a chimney stands in the work yard on the home island (25 m from the hourglass). It is solid.
-  - F near it (or its funnel-shaped hopper) with the pail out pours it all in (only what fits goes in).
+  - F near it (or its funnel-shaped hopper) with the scoop out pours it all in (only what fits goes in).
   - At the start the tank holds 30 sips, boils 0.5 sips/s and each sip pays 1 coin; the shop's furnace ladders improve all three (and change how it looks). Steam puffs from the chimney and the fire glows while it boils; it keeps boiling in the menus and while the game is closed (up to 12 h).
   - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near.
 - **The shop and the hand pump (money loop, slice C):**
@@ -110,7 +110,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Boots | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
 | Net | bare hands (carry 1 find) → Small net (3) → Fishing net (6) → Big net (10) | 30, 80, 160 coins (shop) |
-| Pump | scoop pail (free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall); foot, motor, double and giant pumps come later | 50 coins (shop) |
+| Pump | bailing scoop (slot 5, free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall); foot, motor, double and giant pumps come later | 50 coins (shop) |
 | Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
 | Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
@@ -120,9 +120,9 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Key | Action |
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
-| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall (then the scoop pail; with the hand pump: the pump, then your free hand) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (pail out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf |
-| F | put the sand you hold into the workbench · pour the pail into the evaporator or its hopper · empty the carried pump's sack into it |
+| 1 / 2 / 3 / 4 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf |
+| F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it |
 | Click | throw sand · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
 | Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
@@ -158,7 +158,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/upgrades.js` | Skill-tree ladders, costs, buying, banking sand, fixing up old saves; the future shop tools |
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
-| `game/pail.js` | The scoop pail: scoop seawater (4 sips), pour into the evaporator, save data |
+| `game/pail.js` | The bailing scoop (file keeps the old name `pail`): scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
 | `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
 | `game/pump.js` | The placed hand pump's rules: placement spot, pumping into the sack, pick-up, pouring the sack, save data |
@@ -186,7 +186,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
 | `render/shelf.js` | The trophy shelf: seven spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
-| `render/hands.js` | First-person hands, tools, mugs, pail, carried pump sack, left hand, sack, all hand animations |
+| `render/hands.js` | First-person hands, tools, mugs, bailing scoop, carried pump sack, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
