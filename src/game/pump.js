@@ -15,13 +15,15 @@ const clampStep = (n) => Math.max(1, Math.min(PUMPS.length, Number.isInteger(n) 
 /** The ladder entry (config PUMPS) of the pump you own. */
 export const pumpSpec = (pump) => PUMPS[clampStep(pump.step) - 1];
 export const isMotor = (pump) => pumpSpec(pump).kind === 'motor';
+/** How much fuel this pump's tank holds (0 for hand and foot pumps). */
+export const fuelMax = (pump) => pumpSpec(pump).fuel || 0;
 /** Bring the pump to ladder step `step` (a new pump replaces the old one where it stands: the sack's water stays, clamped to the new sack;
  *  the fuel stays only in a motor). */
 export function setPumpStep(pump, step) {
   pump.step = clampStep(step);
   const spec = pumpSpec(pump);
   pump.sack = Math.min(pump.sack, spec.tank);
-  pump.fuel = spec.kind === 'motor' ? Math.min(pump.fuel || 0, PUMP_FUEL.tank) : 0;
+  pump.fuel = spec.kind === 'motor' ? Math.min(pump.fuel || 0, spec.fuel) : 0;
   if (spec.kind !== 'motor') pump.running = false;
 }
 
@@ -148,15 +150,15 @@ export function pumpTick(pump, w, dt) {
 /** null when fuel can go into the motor's tank (placed motor, room in it, `have` fuel in your can), else why not: 'none' (not a motor / not placed) | 'full' | 'empty'. */
 export function fuelBlock(pump, have) {
   if (!isMotor(pump) || !pump.placed) return 'none';
-  if (pump.fuel >= PUMP_FUEL.tank - 1e-9) return 'full';
+  if (pump.fuel >= fuelMax(pump) - 1e-9) return 'full';
   if (!(have > 1e-9)) return 'empty';
   return null;
 }
-/** F next to the motor: pours fuel from the can (`cauldron.can`) into the tank, up to PUMP_FUEL.tank. Only fuel goes in (never sand). Returns {ok, added}. */
+/** F next to the motor: pours fuel from the can (`cauldron.can`) into the tank, up to its tank (`fuelMax`). Only fuel goes in (never sand). Returns {ok, added}. */
 export function addFuel(pump, cauldron) {
   const block = fuelBlock(pump, cauldron.can);
   if (block) return { ok: false, reason: block, added: 0 };
-  const added = Math.min(cauldron.can, PUMP_FUEL.tank - pump.fuel);
+  const added = Math.min(cauldron.can, fuelMax(pump) - pump.fuel);
   cauldron.can -= added; pump.fuel += added;
   if (cauldron.can < 1e-9) cauldron.can = 0;
   return { ok: added > 0, added };
@@ -190,7 +192,7 @@ export function pumpFromSave(d, step = 1) {
   const spec = pumpSpec(p);
   const sack = fin(d.sack) ? d.sack : fin(d.tank) ? d.tank : 0;
   p.sack = Math.max(0, Math.min(spec.tank, sack));
-  if (spec.kind === 'motor' && fin(d.fuel)) p.fuel = Math.max(0, Math.min(PUMP_FUEL.tank, d.fuel));
+  if (spec.kind === 'motor' && fin(d.fuel)) p.fuel = Math.max(0, Math.min(spec.fuel, d.fuel));
   const pl = d.placed;
   if (pl && fin(pl.x) && fin(pl.y) && fin(pl.n) && Math.hypot(pl.x, pl.y) < 60) p.placed = { x: pl.x, y: pl.y, n: pl.n };
   return p;

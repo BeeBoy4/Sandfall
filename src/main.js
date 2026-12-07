@@ -35,7 +35,7 @@ import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, CAULDRON_DIR, groundDistance }
 import { createShop } from './render/shop.js';
 import { createShopScreen } from './ui/shop.js';
 import { buyItem } from './game/shop.js';
-import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, addFuel, fuelBlock } from './game/pump.js';
+import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from './game/pump.js';
 import { newPail, scoopBlock, scoopSeawater, pourBlock as pailPourBlock, pourPail } from './game/pail.js';
 import { newCauldron, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
 import { createCauldron } from './render/cauldron.js';
@@ -49,7 +49,7 @@ import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, di
 import { createWallView } from './render/wall.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
-import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, SCOOP_SIPS, PUMP_FUEL, PUMP_PLACE_REACH, FUEL } from './config.js';
+import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -102,7 +102,7 @@ let furnaceReady = false; // the evaporator is created further down; applyStats(
 /** The pump you own: its step (a new one replaces the old where it stands, the sack's water kept), its model and the look in your hand. */
 function syncPump() {
   if (stats.pumpStep >= 1) setPumpStep(pump, stats.pumpStep);
-  inv.motor = !!stats.cauldronOn; pumpStation.setStep(pump.step); hands.setPumpKind(pumpSpec(pump).kind);
+  inv.motor = !!stats.cauldronOn; pumpStation.setStep(pump.step); hands.setPumpKind(pumpSpec(pump).look);
 }
 /** The cauldron's upgrades: its size (model and solid circle) and a pot that now asks for more forgets its stirring progress. */
 function syncCauldronView() {
@@ -365,12 +365,12 @@ function fuelPool() { const a = poolNow(), b = a === 'sack' ? 'carried' : 'sack'
 const pumpStroke = { on: false, lever: 0 };
 /** The placed pump's picture (handle, pedal, engine, smoke, sack, hose) and what it asks of the hand and the camera. */
 function updatePumpView(dt, pumping) {
-  pumpStation.update(dt, { w: heightfield.wall, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, pumping, running: pump.running, fuel: pump.fuel / PUMP_FUEL.tank });
+  pumpStation.update(dt, { w: heightfield.wall, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, pumping, running: pump.running, fuel: fuelMax(pump) ? pump.fuel / fuelMax(pump) : 0 });
   const st = pumpStation.stroke(); pumpStroke.on = st.on; pumpStroke.lever = st.lever; stompDepth = st.stomp;
 }
 /** The hotbar from the current state: slots, counts, icons. Also runs while the shop or workbench is open, so what you buy shows at once. */
 function updateHotbar() {
-  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).kind, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: PUMP_FUEL.tank, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
+  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).look, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: fuelMax(pump) || 10, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
     glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
 }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
@@ -623,7 +623,7 @@ function frame(now) {
     else if (canScoop) hintText = 'E — scoop seawater';
     else if (nearPumpNow) {
       hintText = 'E — pick up the pump';
-      if (isMotor(pump)) { if (!fuelBlock(pump, cauldron.can)) hintText = `F — add fuel (${Math.ceil(pump.fuel - 1e-6)}/${PUMP_FUEL.tank}) · ${hintText}`; }
+      if (isMotor(pump)) { if (!fuelBlock(pump, cauldron.can)) hintText = `F — add fuel (${Math.ceil(pump.fuel - 1e-6)}/${fuelMax(pump)}) · ${hintText}`; }
       else if (handHeld && !pumpBlock(pump, wall)) hintText = `Hold click — pump · ${hintText}`;
     }
     else if ((pailHeld || pumpHeld || handHeld || canHeld || wallHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';

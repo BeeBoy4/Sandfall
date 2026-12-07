@@ -190,7 +190,7 @@ test('frozen bag columns: the wall top stays at WALL_TOP over bags after filling
 
 // ---- the pump ladder (design §7.20) ----
 import { PUMPS, PUMP_FUEL, PUMP_STEPS_FOR_SALE } from '../src/config.js';
-import { setPumpStep, pumpSpec, isMotor, addFuel, fuelBlock } from '../src/game/pump.js';
+import { setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from '../src/game/pump.js';
 import { SHOP_ITEMS, itemState, buyItem } from '../src/game/shop.js';
 import { newUpgrades, statsFor, sanitizeUpgrades } from '../src/game/upgrades.js';
 import { serialize, deserialize } from '../src/game/save.js';
@@ -200,12 +200,14 @@ import { spawnState } from '../src/player/controller.js';
 const stepPump = (w, step) => { const p = placedPump(w); setPumpStep(p, step); return p; };
 const item = (id) => SHOP_ITEMS.find((i) => i.id === id);
 
-test('the ladder: Hand 50, Foot 120, Motor 320 for sale; Double 750 and Giant 1800 are in the data but "soon"', () => {
+test('the ladder: Hand 50, Foot 120, Motor 320 for sale; Double 750 for sale too; Giant 1800 is in the data but "soon"', () => {
   expect(PUMPS.map((p) => [p.name, p.price, p.rate, p.tank])).toEqual([['Hand pump', 50, 2.5, 20], ['Foot pump', 120, 5, 40], ['Motor pump', 320, 8, 80], ['Double motor pump', 750, 16, 160], ['Giant pump', 1800, 40, 400]]);
   expect(PUMPS.map((p) => p.kind)).toEqual(['hand', 'foot', 'motor', 'motor', 'motor']);
-  expect(PUMP_STEPS_FOR_SALE).toBe(3);
-  expect(SHOP_ITEMS.filter((i) => i.group === 'pump').map((i) => [i.id, i.step, i.price, !!i.soon])).toEqual([['pump', 1, 50, false], ['foot', 2, 120, false], ['motor', 3, 320, false], ['motor2', 4, 750, true], ['giant', 5, 1800, true]]);
-  expect(PUMP_FUEL).toEqual({ tank: 10, sipsPerFuel: 8 });
+  expect(PUMP_STEPS_FOR_SALE).toBe(4);
+  expect(PUMPS.map((p) => p.fuel || 0)).toEqual([0, 0, 10, 20, 40]); // the motor's fuel tank (per step)
+  expect(PUMPS.map((p) => p.look)).toEqual(['hand', 'foot', 'motor', 'motor2', 'motor2']);
+  expect(SHOP_ITEMS.filter((i) => i.group === 'pump').map((i) => [i.id, i.step, i.price, !!i.soon])).toEqual([['pump', 1, 50, false], ['foot', 2, 120, false], ['motor', 3, 320, false], ['motor2', 4, 750, false], ['giant', 5, 1800, true]]);
+  expect(PUMP_FUEL).toEqual({ sipsPerFuel: 8 });
 });
 
 test('each pump needs the one before it (and the wall); soon steps cannot be bought', () => {
@@ -218,8 +220,10 @@ test('each pump needs the one before it (and the wall); soon steps cannot be bou
   expect(buyItem(up, w, 'foot').ok).toBe(true); expect(w.money).toBe(4830); expect(up.shop.pump).toBe(2);
   expect(itemState(up, w.money, item('pump'))).toBe('owned'); expect(buyItem(up, w, 'pump').reason).toBe('owned');
   expect(buyItem(up, w, 'motor').ok).toBe(true); expect(w.money).toBe(4510); expect(up.shop.pump).toBe(3);
-  expect(buyItem(up, w, 'motor2').reason).toBe('soon'); expect(buyItem(up, w, 'giant').reason).toBe('soon'); expect(up.shop.pump).toBe(3);
-  expect(statsFor(up).pumpStep).toBe(3);
+  expect(buyItem(up, w, 'giant').reason).toBe('soon'); expect(itemState(up, w.money, item('motor2'))).toBe('ready');
+  expect(buyItem(up, w, 'motor2').ok).toBe(true); expect(w.money).toBe(3760); expect(up.shop.pump).toBe(4);
+  expect(buyItem(up, w, 'giant').reason).toBe('soon'); expect(itemState(up, w.money, item('giant'))).toBe('soon'); expect(up.shop.pump).toBe(4);
+  expect(statsFor(up).pumpStep).toBe(4); expect(statsFor(up).cauldronOn).toBe(true);
 });
 
 test('buying a new pump replaces the old one in place: the sack keeps its water (clamped), the spot stays', () => {
@@ -290,7 +294,7 @@ test('save and load: the pump step comes back with the upgrades; an old save wit
   const o = deserialize(JSON.stringify(old), new Heightfield());
   expect(o.upgrades.shop.pump).toBe(1); expect(o.pump).toMatchObject({ step: 1, sack: 12, fuel: 0 }); expect(statsFor(o.upgrades).pumpStep).toBe(1);
   // steps that are not for sale yet, or a pump without the wall, are not loaded
-  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { pump: 5 } }).shop.pump).toBe(3);
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { pump: 5 } }).shop.pump).toBe(4);
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { pump: 2 } }).shop.pump).toBe(0);
 });
 
@@ -304,4 +308,33 @@ test('placement footprint follows the pump: the ghost of a motor keeps its (long
   expect(s.valid).toBe(true);
   const seen = []; pumpSpot(w, eye, new THREE.Vector3(0, -1, 0), pos, 5, (d) => { seen.push(d); return WALL_TOP; }, spec);
   expect(seen.length).toBeGreaterThan(0);
+});
+
+test('the double motor pump: 16 sips/s, sack 160, tank 20 fuel, burns 2 fuel/s, swaps in place, prompts and saves', () => {
+  const w = wallAt(), p = placedPump(w), spot = { ...p.placed };
+  setPumpStep(p, 3); p.sack = 50; p.fuel = 9;
+  setPumpStep(p, 4);
+  expect(p.sack).toBe(50); expect(p.fuel).toBe(9); expect(p.placed).toEqual(spot); expect(isMotor(p)).toBe(true); // swapped in place
+  expect(pumpSpec(p)).toMatchObject({ rate: 16, tank: 160, fuel: 20, look: 'motor2' }); expect(fuelMax(p)).toBe(20); expect(fuelMax(newPump(3))).toBe(10);
+  // the tank takes 20: F adds up to it
+  const c = { can: 40 };
+  expect(fuelBlock(p, c.can)).toBe(null); expect(addFuel(p, c).added).toBe(11); expect(p.fuel).toBe(20); expect(c.can).toBe(29);
+  expect(fuelBlock(p, c.can)).toBe('full'); expect(addFuel(p, c).reason).toBe('full');
+  // 16 sips a second, 2 fuel a second
+  w.water = 40; p.sack = 0;
+  expect(pumpTick(p, w, 1)).toBeCloseTo(16); expect(p.sack).toBeCloseTo(16); expect(p.fuel).toBeCloseTo(18); expect(p.running).toBe(true);
+  // a full tank fills the 160 sack (20 fuel x 8 sips) when the wall has the water
+  const q = newPump(4); q.placed = { x: 0, y: 0, n: 0 }; q.fuel = 20; const big = { water: 1000 };
+  let got = 0; for (let i = 0; i < 12; i++) got += pumpTick(q, big, 1);
+  expect(got).toBeCloseTo(160); expect(q.sack).toBe(160); expect(q.fuel).toBeCloseTo(0); expect(q.running).toBe(false);
+  // going down a step clamps the fuel to the smaller tank; the sack to the smaller sack
+  const r = newPump(4); r.fuel = 18; r.sack = 150; setPumpStep(r, 3); expect(r.fuel).toBe(10); expect(r.sack).toBe(80);
+  // save round trip clamps fuel to 20 and sack to 160
+  expect(pumpFromSave({ sack: 999, fuel: 99 }, 4)).toMatchObject({ step: 4, sack: 160, fuel: 20 });
+  expect(pumpFromSave({ sack: 150, fuel: 15.5 }, 4)).toMatchObject({ sack: 150, fuel: 15.5 });
+  expect(pumpFromSave({ sack: 150, fuel: 15.5 }, 3)).toMatchObject({ sack: 80, fuel: 10 });
+  const hf = new Heightfield(), player = spawnState(hf), up = newUpgrades(); up.levels.tool = 4; up.levels.wall = 1; up.shop.pump = 4;
+  const str = serialize({ heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { water: 50, mugSips: 3 }, upgrades: up, wallet: { money: 12 }, pump: { ...newPump(4), sack: 120, fuel: 17.5 } });
+  const l = deserialize(str, new Heightfield());
+  expect(l.upgrades.shop.pump).toBe(4); expect(l.pump).toMatchObject({ step: 4, sack: 120, fuel: 17.5, placed: null });
 });

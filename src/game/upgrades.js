@@ -84,7 +84,7 @@ export const SHOP_TOOLS = [
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
 export function newUpgrades() {
-  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump; 4 and 5 are in config PUMPS but not for sale yet);
+  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump, 4 double motor pump; 5 (giant) is in config PUMPS but not for sale yet);
   // net = treasure net steps owned (0..3, TREASURE.net in config.js: how many finds the bag holds); furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js); cauldron = the four fuel cauldron ladders { size, recipe, can: 0..3, stir: 0..1 } (FUEL.upgrades)
   return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0, net: 0, furnace: { size: 0, speed: 0, money: 0 }, cauldron: { size: 0, recipe: 0, can: 0, stir: 0 } } };
 }

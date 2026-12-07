@@ -426,25 +426,26 @@ things, the shop cards, and small counters only.
   - **Picking up:** E near the pump takes it with its sack (the pump can be placed again). Carried, the sack shows in your fist, the
     hotbar slot shows a bar for the sack. F at the evaporator or hopper dumps the sack (`F - empty the sack`).
   - `render/pumpView.js` and the nozzle in the hands are gone.
-- **More pumps:** the pump ladder (§7.20) continues with the foot pump and the motor pump; double and giant come later.
-- **Not yet:** the double and giant pumps, wall upgrades, the suit.
+- **More pumps:** the pump ladder (§7.20) continues with the foot pump, the motor pump and the double motor pump; the giant pump comes later (with bigger walls).
+- **Not yet:** the giant pump, wall upgrades, the suit.
 
 ### 7.20 Pump ladder (money loop, slice E)
 The pump column of the shop is a ladder; each pump **replaces** the one before it. The numbers are the `PUMPS` table in `config.js`
-(plus `PUMP_FUEL`); what you own is `upgrades.shop.pump` = 0..5 (an old save's 1 is still the hand pump; steps 4 and 5 are in the data but
-not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
+(plus `PUMP_FUEL`); what you own is `upgrades.shop.pump` = 0..5 (an old save's 1 is still the hand pump; step 5 is in the data but
+not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 4 for now). Each entry has `kind` (hand / foot / motor: the rules), `look` (which
+model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size of its fuel tank (motor 10, double 20, giant 40 later).
 
 | step | pump | price | how it works | sips/s | sack |
 |---|---|---|---|---|---|
 | 1 | Hand pump | 50 | hold click next to it, a lever | 2.5 | 20 |
 | 2 | Foot pump | 120 | hold click: you stomp a pedal, a bellows pumps; the hands stay free | 5 | 40 (a whole wall in one trip) |
 | 3 | Motor pump | 320 | runs by itself while it has fuel; **burns cauldron fuel** (§7.21) | 8 | 80 |
-| 4 | Double motor pump | 750 | later (two hoses, same fuel per sip) | 16 | 160 |
+| 4 | Double motor pump | 750 | like the motor (same fuel per sip, so **2 fuel/s**), two engines, two hoses; tank 20 fuel = a full 160 sack | 16 | 160 |
 | 5 | Giant pump | 1800 | later | 40 | 400 |
 
-- **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor,
-  with Double and Giant shown locked with "soon" (`itemState` = `'soon'`, `buyItem` refuses). Cards read `x sips / s · sack y`, motors add
-  `· burns fuel`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
+- **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor -> Double,
+  with the Giant shown locked with "soon" (`itemState` = `'soon'`, `buyItem` refuses). Cards read `x sips / s · sack y`, motors add
+  `· burns fuel · tank N`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
   place (same spot, `setPumpStep` keeps the sack's water, clamped to the new sack; fuel is kept only by motors), if you carry it the carried
   one becomes the new one. Slot 5 stays: the pump while you carry it; once it stands, your free hand (for every pump; a placed motor needs none). **The fuel can has its own slot 6** (see below and §7.21; the slot icon shows the kind you own).
 - **Footprint:** the same rule as the hand pump (the whole footprint on the wall top, `pumpSpot(..., spec)`), with the reach `back` / `fwd`
@@ -457,17 +458,25 @@ not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 3 for now).
 - **Motor pump:** needs no click. `pumpTick` runs every frame the game runs (`tickPump` in `main.js`, also while the shop or the workbench is
   open; a paused game never gets there, and the menu time is not caught up): it pumps `rate` sips/s while it is placed, has fuel, the sack has
   room and the wall holds water, and burns `PUMP_FUEL.sipsPerFuel` = 8 sips per fuel (1 fuel = 8 sips; it only pumps what its fuel lasts for).
-  The fuel tank holds `PUMP_FUEL.tank` = 10 fuel (80 sips = a whole sack). **Only fuel goes in** (made in the cauldron, §7.21; sand no longer
-  works): **F** next to the placed motor pours fuel from your fuel can into the tank, up to 10, hint `F - add fuel (x/10) · E - pick up the
+  The fuel tank holds `PUMPS[step].fuel` (`fuelMax(pump)` in `pump.js`): 10 fuel for the motor (80 sips = a whole sack), 20 for the double (160 sips = a whole sack). **Only fuel goes in** (made in the cauldron, §7.21; sand no longer
+  works): **F** next to the placed motor pours fuel from your fuel can into the tank, up to its size, hint `F - add fuel (x/10) (x/20 for the double) · E - pick up the
   pump` (the F part only while the can has fuel and the tank has room; the `E` part always). E picks it up, the fuel stays in it; a carried
   motor does not run. F at the evaporator or hopper dumps the sack, as for every pump. `pump.running` (not saved) says it pumps now.
   Model: an orange engine block on a dark frame with a red pull-cord starter (the cord is pulled out and back when it starts), a spinning
   flywheel and a small pulley on the pump head, a glass fuel tank on top whose amber level shows the fuel, an exhaust pipe with a muffler
   that puffs 5 reused grey low-poly puffs (rise, grow, fade over 1.5 s; none allocated per frame), a slight vibration while running, a pump
   head with the spout and the biggest sack.
+  **Double motor pump** (`look: 'motor2'`, `buildMotor2`): the same parts twice, reused from the motor (`buildEngine`): two orange engines (scaled 0.8)
+  side by side across the wall top on one longer, wider steel frame with side rails, a flywheel each on the outer sides, two exhaust pipes that
+  each puff smoke (5 puffs per exhaust: 10 sprites in all, the single motor uses 5), one shared bigger amber fuel tank on a saddle over both
+  engines, a wide pump head with two intake stubs (**two hoses** run from them into the water, the second shorter and ending a little to the
+  side of the first), one spout and a bigger sack. Footprint on the wall top: `back` 0.85 / `fwd` 0.78 along the wall and about 0.62 m across it,
+  inside the wall's 0.7 m top (the full size fits, so it is not scaled down). A wall holds only ~40 sips, so it drains it in about 2.5 s:
+  that is the reward. Buying it from the motor swaps it in place (sack kept and clamped to 160, fuel kept and clamped to 20); everything keyed
+  to "you own the motor" (the cauldron, slot 6) is `pumpStep >= 3` and keeps working.
 - **Hotbar slot 5:** the sack bar (blue, `sackSips / tank`) as before; a carried motor adds a thin amber fuel bar above it. The carried pump has
-  its own picture per kind (hand pump; wooden pedal on a bellows; orange engine with a hopper), and the free-hand icon its own small
-  decoration (lever / pedal / engine).
+  its own picture per kind (hand pump; wooden pedal on a bellows; orange engine with a hopper; two engines with one amber tank), and the free-hand icon its own small
+  decoration (lever / pedal / engine / two engines). The amber fuel bar is scaled to the pump's own tank.
 - **In the hand:** carried (every pump step), you hold **only the pump**, by its handle in the right hand: the hand pump by its barrel, the foot
   and motor pumps by a steel carrying bail over the frame. It is the same model as the placed pump (`buildPumpModel` in `pumpStation.js`, scaled
   to ~0.15, lifted toward the middle of the view so it is readable level and clear of the legs looking down) and its small canvas sack hangs from the

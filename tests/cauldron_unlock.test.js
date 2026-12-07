@@ -1,6 +1,6 @@
 // The cauldron appears only with the motor pump (§7.21), and the fuel can has its own slot 6 once you own the motor pump (§7.20).
 import { test, expect } from 'vitest';
-import { PUMP_FUEL, FUEL } from '../src/config.js';
+import { PUMPS, FUEL } from '../src/config.js';
 import { newUpgrades, statsFor } from '../src/game/upgrades.js';
 import { buyItem, itemState, shopItem } from '../src/game/shop.js';
 import { newInventory, held, slot5, selectSlot, cycleSlot, unlocked, actionBlock } from '../src/game/inventory.js';
@@ -63,7 +63,7 @@ test('filling the can at the cauldron and pouring into the motor respect the can
   expect(isMotor(p)).toBe(true);
   c.fuel = 30; expect(takeFuel(c, cs).taken).toBe(cs.canMax); expect(c.can).toBe(cs.canMax); expect(c.fuel).toBe(30 - cs.canMax);
   expect(takeBlock(c, cs)).toBe('full');
-  p.fuel = 6; expect(addFuel(p, c).added).toBe(PUMP_FUEL.tank - 6); expect(p.fuel).toBe(PUMP_FUEL.tank); expect(c.can).toBeCloseTo(cs.canMax - 4);
+  p.fuel = 6; expect(addFuel(p, c).added).toBe(PUMPS[2].fuel - 6); expect(p.fuel).toBe(PUMPS[2].fuel); expect(c.can).toBeCloseTo(cs.canMax - 4);
   expect(fuelBlock(p, c.can)).toBe('full');
   p.fuel = 0; c.can = 3; addFuel(p, c); expect(p.fuel).toBe(3); expect(c.can).toBe(0); expect(fuelBlock(p, c.can)).toBe('empty');
   const hand = newPump(1); hand.placed = { x: 0, y: 0, n: 0 }; expect(fuelBlock(hand, 5)).toBe('none');

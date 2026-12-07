@@ -398,7 +398,7 @@ function buildPail() {
 /** The pump you carry (slot 5, not yet placed): only the pump, held by its handle in the fist (the same model as the placed one, small), with its
  *  canvas water sack hanging from the spout. Hand pump: the fist is round the barrel; foot and motor pump: round a steel carrying bail over the
  *  frame. `group`'s origin is the grip; setFill(0..1): the sack hangs limp when empty, round and heavy (tinted with the water) when full. */
-const CARRY = { hand: { s: 0.12, k: 0.9 }, foot: { s: 0.112, k: 1.0 }, motor: { s: 0.105, k: 1.1 } }; // model scale (the placed pump is ~0.5 m), sack size
+const CARRY = { hand: { s: 0.12, k: 0.9 }, foot: { s: 0.112, k: 1.0 }, motor: { s: 0.105, k: 1.1 }, motor2: { s: 0.098, k: 1.25 } }; // model scale (the placed pump is ~0.5 m), sack size
 function buildCarriedPump(kind) {
   const { group: model, spout } = buildPumpModel(kind), c = CARRY[kind] || CARRY.hand;
   const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); inner.add(model);
@@ -406,7 +406,7 @@ function buildCarriedPump(kind) {
   let grip;
   if (kind === 'hand') grip = new THREE.Vector3(0.0, 0.3, 0); // the barrel
   else {
-    const box = new THREE.Box3().setFromObject(model), cx = (box.min.x + box.max.x) / 2 + (kind === 'motor' ? 0.02 : 0), top = box.max.y + 0.07, z0 = 0.2, bot = 0.04;
+    const box = new THREE.Box3().setFromObject(model), cx = (box.min.x + box.max.x) / 2 + (kind === 'motor' ? 0.02 : kind === 'motor2' ? 0.03 : 0), top = box.max.y + 0.07, z0 = kind === 'motor2' ? 0.35 : 0.2, bot = 0.04;
     const rod = (x0, y0, z0_, x1, y1, z1, r = 0.014) => { const a = new THREE.Vector3(x0, y0, z0_), b = new THREE.Vector3(x1, y1, z1), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6), steel); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); model.add(m); };
     for (const z of [-z0, z0]) rod(cx, bot, z, cx, top, z);
     rod(cx, top, -z0, cx, top, z0, 0.02);
@@ -539,7 +539,7 @@ export function createHands() {
   }
 
   const pail = buildPail(); pail.group.visible = false; rig.add(pail.group); // slot 5 until you own the pump: the bailing scoop
-  const pumpsHeld = { hand: buildCarriedPump('hand'), foot: buildCarriedPump('foot'), motor: buildCarriedPump('motor') }; // slot 5 while you carry a pump (of the kind you own)
+  const pumpsHeld = { hand: buildCarriedPump('hand'), foot: buildCarriedPump('foot'), motor: buildCarriedPump('motor'), motor2: buildCarriedPump('motor2') }; // slot 5 while you carry a pump (of the kind you own)
   for (const k in pumpsHeld) { pumpsHeld[k].group.visible = false; scene.add(pumpsHeld[k].group); }
   let sackHeld = pumpsHeld.hand, pumpKind = 'hand';
   const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 6, once you own the motor pump
@@ -620,7 +620,7 @@ export function createHands() {
     },
     /** Working the placed pump's handle (hold click next to it): the fist goes up and down with the handle (lever -1 top .. 1 bottom). */
     setPumpStroke(on, lever = 0) { stroke.on = on; stroke.lever = lever; },
-    /** Which pump you carry in slot 5: 'hand' | 'foot' | 'motor' (its look in the fist). */
+    /** Which pump you carry in slot 5: 'hand' | 'foot' | 'motor' | 'motor2' (its look in the fist). */
     setPumpKind(kind) { pumpKind = kind; sackHeld = pumpsHeld[kind] || pumpsHeld.hand; },
     /** Holding the mouse button with the mug out: lift it to your mouth and keep it there. */
     setDrinking(on) { drinking = on; },
