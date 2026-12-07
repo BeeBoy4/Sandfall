@@ -48,20 +48,26 @@ export function pourBlock(c, have, cs = BASE) {
   return p.sand + p.drink + p.sea > EPS ? null : 'empty';
 }
 
+/** The seawater `src` could give: the cupped hands, the pail, the carried pump's sack, or none (see pourIn). */
+export function seaAvailable(src) {
+  return src.seaFrom === 'hands' ? src.handSea.sips : src.seaFrom === 'pail' ? src.pail.sips : src.seaFrom === 'pump' ? src.pump.sack : 0;
+}
+
 /** F: pour in what is missing, taking it from your sources. `src`:
  *    sand: the pool object (`sand`) and `sandKey` the pool to take from ('sack' / 'carried', see main.js fuelPool),
  *    surv: the survival state (its mugSips are the drinking water),
- *    seaFrom: 'pail' (the bailing scoop, before you own a pump) | 'pump' (the pump you carry) | null, with `pail` / `pump` objects (their sips / sack).
+ *    seaFrom: 'hands' (water cupped in your hands, `handSea`) | 'pail' (the bailing scoop, before you own a pump) | 'pump' (the pump you carry) | null, with `pail` / `pump` objects (their sips / sack).
  *  Returns { ok, added: { sand, drink, sea }, reason }. */
 export function pourIn(c, src, cs = BASE) {
-  const have = { sand: src.sand[src.sandKey] || 0, drink: src.surv.mugSips || 0, sea: src.seaFrom === 'pail' ? src.pail.sips : src.seaFrom === 'pump' ? src.pump.sack : 0 };
+  const have = { sand: src.sand[src.sandKey] || 0, drink: src.surv.mugSips || 0, sea: seaAvailable(src) };
   const reason = pourBlock(c, have, cs);
   if (reason) return { ok: false, reason, added: { sand: 0, drink: 0, sea: 0 } };
   const p = pourPlan(c, have, cs);
   c.sand += p.sand; c.drink += p.drink; c.sea += p.sea;
   src.sand[src.sandKey] = Math.max(0, have.sand - p.sand); if (src.sand[src.sandKey] < EPS) src.sand[src.sandKey] = 0;
   src.surv.mugSips = Math.max(0, have.drink - p.drink); if (src.surv.mugSips < EPS) src.surv.mugSips = 0;
-  if (src.seaFrom === 'pail') { src.pail.sips = Math.max(0, have.sea - p.sea); if (src.pail.sips < EPS) src.pail.sips = 0; }
+  if (src.seaFrom === 'hands') { src.handSea.sips = Math.max(0, have.sea - p.sea); if (src.handSea.sips < EPS) src.handSea.sips = 0; }
+  else if (src.seaFrom === 'pail') { src.pail.sips = Math.max(0, have.sea - p.sea); if (src.pail.sips < EPS) src.pail.sips = 0; }
   else if (src.seaFrom === 'pump') { src.pump.sack = Math.max(0, have.sea - p.sea); if (src.pump.sack < EPS) src.pump.sack = 0; }
   return { ok: true, added: p };
 }

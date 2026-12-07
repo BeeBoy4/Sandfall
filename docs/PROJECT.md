@@ -127,8 +127,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 / 5 / 6 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) / fuel can (once you own the motor pump) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
-| F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater) · next to a placed motor pump: pour in fuel from your can (also a click with the fuel can out) |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
+| F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater from your cupped hands / the scoop / the pump) · next to a placed motor pump: pour in fuel from your can (also a click with the fuel can out) |
 | Click | throw sand · hold at a full cauldron to stir · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
 | Esc | pause (the whole world freezes) · continue with a click anywhere, Enter or Space |
@@ -165,6 +165,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/inventory.js` | Hotbar rules: one item at a time, locked slots (tool, wall), what each item can do |
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
 | `game/pail.js` | The bailing scoop (file keeps the old name `pail`): scoop seawater (4 sips), pour into the evaporator, save data |
+| `game/handwater.js` | Seawater cupped in the bare hands (1 sip, transient): scoop rules and block reasons, open-sea aim test, spill |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
 | `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
 | `game/cauldron.js` | The fuel cauldron's rules: upgrade stats (`cauldronStats`), recipe, self-stirring, pouring what is missing, stirring, taking fuel into the can, prompt text, save data |

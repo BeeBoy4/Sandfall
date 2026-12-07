@@ -1,6 +1,6 @@
 // Hotbar: what's in your hand. Six slots with our own drawn icons (no emoji), the selected one highlighted.
 import { SLOTS } from '../game/inventory.js';
-import { MUG_SIPS, PUMP_TANK, SCOOP_SIPS } from '../config.js';
+import { MUG_SIPS, PUMP_TANK, SCOOP_SIPS, HAND_SEA } from '../config.js';
 import { TREASURE_ICONS } from './treasureIcons.js';
 
 const ICONS = {
@@ -109,10 +109,10 @@ export function createHotbar() {
     #hotbar.shake .slot.sel { animation: hb-shake .3s; }
     @keyframes hb-shake { 25% { transform: translate(-3px,-4px); } 75% { transform: translate(3px,-4px); } }
   </style>` + SLOTS.map((s) => `<div class="slot ${s.id === 'tool' || s.id === 'wall' || s.id === 'pump' || s.id === 'can' ? 'locked' : ''}" data-id="${s.id}"><span class="key">${s.key}</span><span class="icon">${ICONS[s.id]}</span>${
-    s.id === 'hands' || s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span>` : s.id === 'can' ? '<span class="fuelbar"><i></i></span><span class="canfuel"></span>' : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
+    s.id === 'hands' ? `<span class="count"></span><span class="sips salt handsips" style="display:none">${'<b></b>'.repeat(HAND_SEA)}</span>` : s.id === 'tool' ? '<span class="count"></span>' : s.id === 'pump' ? `<span class="sips salt pailsips" style="display:none">${'<b></b>'.repeat(SCOOP_SIPS)}</span><span class="pumpbar"><i></i></span><span class="fuelbar"><i></i></span>` : s.id === 'can' ? '<span class="fuelbar"><i></i></span><span class="canfuel"></span>' : s.id === 'mug' ? `<span class="sips mugsips">${'<b></b>'.repeat(MUG_SIPS)}</span>` : ''}</div>`).join('');
   document.body.append(el);
   const slots = [...el.querySelectorAll('.slot')];
-  const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.mugsips'), pailBox = el.querySelector('.pailsips');
+  const counts = [...el.querySelectorAll('.count')], sipBox = el.querySelector('.mugsips'), pailBox = el.querySelector('.pailsips'), handBox = el.querySelector('.handsips');
   const toolSlot = el.querySelector('[data-id="tool"]'), wallSlot = el.querySelector('[data-id="wall"]'), pumpSlot = el.querySelector('[data-id="pump"]'), canSlot = el.querySelector('[data-id="can"]');
   const handSlot = el.querySelector('[data-id="hands"] .icon'), mugSlot = el.querySelector('[data-id="mug"] .icon'), mugSlotEl = el.querySelector('[data-id="mug"]');
   // carry counter, left of the slots: what you carry sand in, and how full it is
@@ -125,7 +125,7 @@ export function createHotbar() {
   el.append(treasBox);
   let canShown = null, toolShown = null, wallShown = null, pumpShown = null, gloveShown = null, mugShown = null, carryShown = null;
   let sips = [...sipBox.querySelectorAll('b')];
-  const pailDots = [...pailBox.querySelectorAll('b')];
+  const pailDots = [...pailBox.querySelectorAll('b')], handDots = [...handBox.querySelectorAll('b')];
   /** Rows of dots: one row up to 5 sips, two rows beyond (never wider than 4 dots, so there is a clear margin to the slot border). */
   const cols = (n) => (n > 5 ? Math.ceil(n / 2) : n);
   /** A dot per sip; a half-drunk sip shows as a fainter dot. */
@@ -137,7 +137,7 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, motor = false, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2, bag = 0, bagMax = 1 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, motor = false, pailSips = 0, handSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2, bag = 0, bagMax = 1 }) {
       treasBox.querySelector('.n').textContent = `${bag} / ${bagMax}`; treasBox.classList.toggle('full', bag >= bagMax);
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
@@ -170,6 +170,7 @@ export function createHotbar() {
         pailBox.style.display = pumpLook === 'pail' ? '' : 'none';
       }
       if (pumpLook === 'pail') fillDots(pailDots, pailSips);
+      handBox.style.display = handSips > 0 ? '' : 'none'; fillDots(handDots, handSips); // seawater cupped in your hands
       if (pump) pumpSlot.querySelector('.pumpbar i').style.width = `${Math.max(0, Math.min(1, sackSips / sackMax)) * 100}%`;
       // a motor pump carried shows its own fuel as a thin amber bar over the sack bar
       pumpSlot.classList.toggle('hasfuel', pump && fuel >= 0);

@@ -64,6 +64,7 @@ const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 // Finger curl poses: [base joint, middle joint] per finger (index, middle, ring, pinky), thumb [swing, curl].
 // both hands together (palms up) are drawn a little smaller than the one-hand rig (designer request)
 const PAIR_SCALE = 0.88;
+const SEAWATER_HAND = new THREE.MeshLambertMaterial({ color: '#4aa0c4', emissive: '#14506e', transparent: true, opacity: 0.93, side: THREE.DoubleSide }); // a little brighter than the pail's grey-green so it reads as water in the palms
 const POSES = {
   relaxed: { fingers: [[0.35, 0.35], [0.4, 0.4], [0.45, 0.45], [0.5, 0.5]], thumb: [0.25, 0.2] },
   pinch: { fingers: [[0.95, 0.75], [1.05, 0.7], [1.4, 1.3], [1.5, 1.35]], thumb: [0.95, 0.35] },
@@ -516,6 +517,8 @@ export function createHands() {
   const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.054, 0.7, 8), SLEEVE);
   armL.rotation.x = Math.PI / 2; armL.scale.set(1, 1, 0.62); armL.position.z = 0.085 + 0.35; armL.visible = false; L.hand.add(armL);
   leftRig.visible = false;
+  const handWater = new THREE.Mesh(new THREE.CircleGeometry(0.062, 28), SEAWATER_HAND); // the water in your cupped hands
+  handWater.rotation.x = -Math.PI / 2; handWater.visible = false; scene.add(handWater);
   const heapL = new THREE.InstancedMesh(grainGeo, SAND, GRAINS);
   heapL.frustumCulled = false; leftRig.add(heapL);
   const curL = JSON.parse(JSON.stringify(POSES.relaxed));
@@ -636,7 +639,7 @@ export function createHands() {
     /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, sackSips = 0, sackMax = 20, canFill = 0 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, handSips = 0, sackSips = 0, sackMax = 20, canFill = 0 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -656,7 +659,7 @@ export function createHands() {
       // "Both hands": two palms-up hands cupped together like a bowl (the one-hand look keeps the pinch)
       // (designer) the cupped pair only while you carry sand (also during the scoop that picks it up and the throw that lets go of it);
       // empty-handed you have the normal single right hand. The change dips the hands out of view and back, like a slot switch.
-      const wantPair = (carryLook === 'both' || carryLook === 'pockets') && shown === 'hands' && (carried > 0 || scoopT < 1 || throwT < 1);
+      const wantPair = shown === 'hands' && (handSips > 0 || ((carryLook === 'both' || carryLook === 'pockets') && (carried > 0 || scoopT < 1 || throwT < 1))); // (water in the cupped hands always uses the pair)
       if (shown !== 'hands') { pairActive = false; pairPending = false; }
       else if (wantPair === pairActive) pairPending = false;
       else {
@@ -945,6 +948,7 @@ export function createHands() {
       }
       // --- left hand ---
       leftRig.visible = pairHands || !!bag;
+      if (!pairHands) handWater.visible = false;
       heapL.visible = false;
       if (bag) bag.bag.visible = true;
       armL.visible = false;
@@ -960,6 +964,13 @@ export function createHands() {
         _v.set(0, 0, -0.05).applyMatrix4(leftRig.matrixWorld);
         _mc.add(_v).multiplyScalar(0.5);
         const fill = Math.min(1, carried / Math.max(1, carryMax));
+        // water cupped in both hands: a small round pool of seawater lying in the cup, with a gentle ripple
+        handWater.visible = handSips > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
+        if (handWater.visible) {
+          handWater.position.copy(_mc).sub(scene.position); handWater.position.y += 0.022; handWater.position.z += 0.012;
+          const rip = 1 + Math.sin(bobT * 2.3) * 0.03;
+          handWater.scale.set(rip, 0.8 * rip, 1);
+        }
         const moundOn = carried > 0 && !(throwT < 1 && throwT >= 0.35) && !(scoopT < 0.45);
         heap.visible = moundOn; heapL.visible = moundOn;
         if (moundOn) {

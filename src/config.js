@@ -108,6 +108,7 @@ export const PUMP_RATE = PUMPS[0].rate; // sips pumped per second with the hand 
 export const PUMP_TANK = PUMPS[0].tank; // sips the hand pump's water sack holds (step 1)
 // Scoop pail (comes free with the wall): one scoop of seawater from inside the wall
 export const SCOOP_SIPS = 4; // the pail holds exactly one scoop
+export const HAND_SEA = 1; // sips of seawater your two cupped hands hold (slot 1, no sand in them): the way to the cauldron's sea once the pump has retired the pail
 // The furnace: three separate ladders of 5 steps each (shop, column "Furnace"). Level 0 of each is what you start with. Every step
 // costs coins AND sand (the sand banked at the workbench, `upgrades.bank`) and needs the step before it on the same ladder.
 export const FURNACE = {

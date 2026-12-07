@@ -37,7 +37,8 @@ import { createShopScreen } from './ui/shop.js';
 import { buyItem } from './game/shop.js';
 import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from './game/pump.js';
 import { newPail, scoopBlock, scoopSeawater, pourBlock as pailPourBlock, pourPail } from './game/pail.js';
-import { newCauldron, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
+import { newHandSea, aimedAtOpenSea, scoopHandSea, scoopHandBlock, spillHandSea } from './game/handwater.js';
+import { newCauldron, seaAvailable, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
 import { createCauldron } from './render/cauldron.js';
 import { setObstacleRadius, setObstacleEnabled } from './world/collision.js';
 import { createPumpStation } from './render/pumpStation.js';
@@ -158,6 +159,7 @@ const evap = newEvaporator();
 const wallet = { money: 0 };
 const pump = newPump(); // the hand pump: its water sack, and where it stands on the wall (null while you carry it)
 const pail = newPail(); // the scoop pail: seawater from inside the wall
+const handSea = newHandSea(); // seawater cupped in your hands (slot 1, transient)
 const cauldron = newCauldron(); // the fuel cauldron's pot and your fuel can (design §7.21)
 const shopStall = createShop(scene, heightfield);
 const pumpStation = createPumpStation(scene, heightfield);
@@ -242,7 +244,7 @@ function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.inWater = null; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
-  Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); Object.assign(cauldron, l.cauldron); Object.assign(treasure, l.treasure); wallet.money = l.money;
+  Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); spillHandSea(handSea); Object.assign(cauldron, l.cauldron); Object.assign(treasure, l.treasure); wallet.money = l.money;
   shelf.sync(treasure.shelf);
   applyStats(); // also sets the evaporator's level from the furnace steps you own, before it boils for the time you were away
   // It kept boiling while the page was closed, but not while you sat in the menu of this same page (the game was frozen).
@@ -309,7 +311,7 @@ function debugFinds(kinds) {
   const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
   treasure.finds.push(...fs); return fs;
 }
-window.__debug = { cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0, stompDepth = 0; // stompDepth: 0..1, how far the foot pump's pedal is pressed (the eye dips a little)
 const _camUp = new THREE.Vector3();
@@ -361,7 +363,7 @@ function tickPump(dt) {
   if (pumpTick(pump, wall, dt) > 0) wallView.setWater(wall);
 }
 /** Which sand pool goes into the cauldron: the one you hold, else the other one. */
-function cauldronSources() { return { sand, sandKey: fuelPool(), surv, pail, pump, seaFrom: inv.pump ? (pump.placed ? null : 'pump') : 'pail' }; }
+function cauldronSources() { return { sand, sandKey: fuelPool(), surv, pail, pump, handSea, seaFrom: held(inv) === 'hands' && handSea.sips > 0 ? 'hands' : inv.pump ? (pump.placed ? null : 'pump') : 'pail' }; }
 function fuelPool() { const a = poolNow(), b = a === 'sack' ? 'carried' : 'sack'; return (sand[a] || 0) > 0 || !((sand[b] || 0) > 0) ? a : b; }
 const pumpStroke = { on: false, lever: 0 };
 /** The placed pump's picture (handle, pedal, engine, smoke, sack, hose) and what it asks of the hand and the camera. */
@@ -371,7 +373,7 @@ function updatePumpView(dt, pumping) {
 }
 /** The hotbar from the current state: slots, counts, icons. Also runs while the shop or workbench is open, so what you buy shows at once. */
 function updateHotbar() {
-  hotbar.update({ slot: inv.slot, bag: treasure.bag.length, bagMax: stats.bagMax, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).look, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: fuelMax(pump) || 10, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
+  hotbar.update({ slot: inv.slot, bag: treasure.bag.length, bagMax: stats.bagMax, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).look, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: fuelMax(pump) || 10, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, handSips: handSea.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
     glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
 }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
@@ -464,6 +466,7 @@ function frame(now) {
       if (!r.ok) refuse(r.reason);
       hands.setHeld(held(inv));
     }
+    if (held(inv) !== 'hands' || swimming) spillHandSea(handSea); // the water in your hands runs out when you put them to something else or swim
     const wall = heightfield.wall;
     if (!wall) pump.placed = null; // the pump stands on the wall
     inv.wallPlaced = !!wall; inv.pumpPlaced = !!pump.placed; inv.motor = !!stats.cauldronOn;
@@ -476,6 +479,11 @@ function frame(now) {
     // the pail scoops seawater from the water inside the wall (the mug never does)
     const atWater = pailHeld && !swimming && !!wall && aimedAtInnerWater(wall, camera.position, _view);
     const canScoop = atWater && !scoopBlock(pail, wall);
+    // bare hands (slot 1): scoop seawater from inside the wall or, at the water's edge, from the open sea just ahead
+    const handsOut = held(inv) === 'hands';
+    const handSource = handsOut && !swimming ? (wall && aimedAtInnerWater(wall, camera.position, _view) ? 'wall' : aimedAtOpenSea(camera.position, _view, (d) => heightfield.groundHeight(d)) ? 'sea' : null) : null;
+    const handScoopCtx = { swimming, sand: handSand(), source: handSource, wall };
+    const canHandScoop = !!handSource && !scoopHandBlock(handSea, handScoopCtx);
     const nearPumpNow = !swimming && !!wall && nearPump(wall, pump, player.pos);
     // the placed hand pump: slot 5 out (your free hand), standing next to it, hold the click: the handle goes up and down, the water goes into its sack
     if (handHeld && nearPumpNow && inp.fireHeld && !isMotor(pump) && !pumpBlock(pump, wall)) {
@@ -527,6 +535,10 @@ function frame(now) {
         // the pail at the water inside the wall: scoop up one scoop of seawater
         const r = scoopSeawater(pail, wall);
         if (r.ok) { hands.scoopWater(); wallView.setWater(wall); save(); } else refuse();
+      } else if (canHandScoop) {
+        // bare hands at seawater: cup one scoop
+        const r = scoopHandSea(handSea, handScoopCtx);
+        if (r.ok) { hands.scoopSand(); if (handSource === 'wall') wallView.setWater(wall); } else refuse();
       } else if (nearPumpNow) {
         // pick the hand pump up, sack and all
         pickUpPump(pump); pumpStation.setPlaced(wall, null); hands.throwFlick(); save();
@@ -540,8 +552,10 @@ function frame(now) {
         }
       } else if (atWater) {
         refuse(); // the pail is full
+      } else if (handSource && !nearGlass) {
+        refuse(); // water in sight but the hands can't take it (sand in them, or already holding a scoop)
       } else if (nearGlass) {
-        const b = actionBlock(inv, 'scoop');
+        const b = handSea.sips > 0 ? 'handFull' : actionBlock(inv, 'scoop'); // water in your cupped hands: no sand until it is spilled or poured
         if (b) refuse(b);
         else { const k = poolNow(), before = sand[k]; scoop(sand, player.pos, carryLimit(stats, held(inv)), k); if (sand[k] > before) hands.scoopSand(); }
       } else if (atPond) {
@@ -592,7 +606,9 @@ function frame(now) {
     const fillWall = wallThrow(heightfield, target, wall); // drained wall: the throw fills its inside
     const canBuild = fillWall || canBuildAt(heightfield, target, wall, throwPower()[1]);
     if (inp.throw && swimming) refuse();
-    else if (inp.throw && holdsSand(held(inv))) {
+    else if (inp.throw && handSea.sips > 0) { // spill the water: a small splash just ahead
+      spillHandSea(handSea); hands.throwFlick(); throwFx.splash(camera.position.clone().addScaledVector(_view, 1.6));
+    } else if (inp.throw && holdsSand(held(inv))) {
       if (poolAmount() > 0 && !canBuild) refuse(); // too deep: sand stays in your hand (the ring is red)
       else if (poolAmount() > 0) {
         const land = target.clone().multiplyScalar(PLANET_RADIUS + Math.max(0, heightfield.groundHeight(target)));
@@ -618,10 +634,11 @@ function frame(now) {
     else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) hintText = `E — take ${kindOf(shelfTakeKind).name}`;
     else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;
     else if (findNow || shelfTakeKind) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
-    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: src.seaFrom === 'pail' ? pail.sips : src.seaFrom === 'pump' ? pump.sack : 0 }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
+    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: seaAvailable(src) }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
+    else if (canHandScoop) hintText = 'E — scoop water';
     else if (nearPumpNow) {
       hintText = 'E — pick up the pump';
       if (isMotor(pump)) { if (!fuelBlock(pump, cauldron.can)) hintText = `F — add fuel (${Math.ceil(pump.fuel - 1e-6)}/${fuelMax(pump)}) · ${hintText}`; }
@@ -644,7 +661,7 @@ function frame(now) {
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });
   updatePumpView(dt, pumping);
   hands.setPumpStroke(pumpStroke.on, pumpStroke.lever);
-  hands.update(dt, { carried: handSand(), bagAmount: hasSack(stats) ? sand.sack : sand.carried, bagMax: stats.carryMax, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, canFill: cauldron.can / stats.cauldron.canMax, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), toolMax: stats.toolCarry, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
+  hands.update(dt, { carried: handSand(), bagAmount: hasSack(stats) ? sand.sack : sand.carried, bagMax: stats.carryMax, mugSips: surv.mugSips, wallPlaced: !!heightfield.wall, pailSips: pail.sips, pailMax: SCOOP_SIPS, handSips: handSea.sips, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, canFill: cauldron.can / stats.cauldron.canMax, mugMax: stats.mugSips, toolAmount: stats.toolAmount, carryMax: carryLimit(stats, held(inv)), toolMax: stats.toolCarry, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint });
   renderAll(!surv.passedOut && !hands.isHidden());
   signalReady();
   fpsAcc += dt; fpsN++;

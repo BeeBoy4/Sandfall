@@ -521,6 +521,15 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
   up first). Nothing is poured into a pot that holds finished fuel or a complete batch (refused).
 - **Prompt** (short, what is in it): `F — add sand 2/5 · water 0/1 · sea 0/5` (`Needs …` when F could add nothing now), complete `Hold click — stir`,
   stirred part-way `Hold click — stir (46%)`, stirring `Stirring… 46%`, done `E — fill the can (x/10) · fuel ready 10`.
+- **Water in your cupped hands (`game/handwater.js`, `HAND_SEA` = 1 sip):** the pump retires the bailing scoop, and a motor pump needs fuel before it can pump, so the
+  cauldron's sea has to come another way. **Slot 1 (bare hands) with no sand in them: E at seawater scoops `HAND_SEA` sip into both hands** (hint `E — scoop water`,
+  after the higher-priority hints). Valid water: the inside of the wall (the same test as the pail, `aimedAtInnerWater`; the sip comes out of the enclosure) or the
+  open sea when you look down at its surface within 3.2 m (`aimedAtOpenSea`: the view ray reaches sea level within reach over a sea floor below 0; endless).
+  Not while swimming. Blocked (refuse shake): sand in the hands, hands already full. With water in the hands the cupped pair pose shows (`pairHands` in
+  `render/hands.js`, whatever the carry look) with a small round blue-green pool in the cup (not sand grains); the hotbar slot 1 shows one grey-green sip dot.
+  Scooping sand with water in the hands is blocked (`handFull`). A click spills it (small splash, `throwFx.splash`); switching slot, swimming or loading a game empties
+  the hands: the water is transient and not saved. **F at the cauldron pours it in as `sea`** (`seaFrom: 'hands'` in `cauldronSources()`, preferred while slot 1 is out
+  and the hands hold water; `seaAvailable` / `pourIn` in `cauldron.js` read `src.handSea.sips`); pail and pump sources are unchanged. A full batch of sea (5 sips) is five scoops.
 - **Stirring:** once all three are in, **hold click** within range (any slot or bare hands; the click does nothing else meanwhile: no sand
   throw, no drinking). `stirTick` adds dt / `FUEL.stirTime` (3 s); progress is kept when you let go. At 100% the ingredients are gone and the pot
   holds 10 fuel.
