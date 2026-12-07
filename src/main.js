@@ -371,7 +371,7 @@ function updatePumpView(dt, pumping) {
 }
 /** The hotbar from the current state: slots, counts, icons. Also runs while the shop or workbench is open, so what you buy shows at once. */
 function updateHotbar() {
-  hotbar.update({ slot: inv.slot, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).look, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: fuelMax(pump) || 10, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
+  hotbar.update({ slot: inv.slot, bag: treasure.bag.length, bagMax: stats.bagMax, carried: poolAmount(), sack: sand.sack || 0, sackOwned: hasSack(stats), toolLoad: sand.carried, mugSips: surv.mugSips, wall: stats.wall, wallPlaced: !!heightfield.wall, pump: inv.pump, pumpKind: pumpSpec(pump).look, pumpPlaced: inv.pumpPlaced, sackSips: pump.sack, sackMax: pumpSpec(pump).tank, fuel: isMotor(pump) ? pump.fuel : -1, fuelMax: fuelMax(pump) || 10, motor: inv.motor, can: cauldron.can, canMax: stats.cauldron.canMax, pailSips: pail.sips, mugMax: stats.mugSips, tool: stats.tool, toolOut: held(inv) === 'tool',
     glove: stats.glove, mug: stats.mugLook, carry: stats.carryLook, carryMax: hasSack(stats) ? stats.carryMax : carryLimit(stats, held(inv)) });
 }
 let last = performance.now(), fpsAcc = 0, fpsN = 0;

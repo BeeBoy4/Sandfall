@@ -38,7 +38,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Hands and hotbar:**
   - First-person hands, holding one thing at a time: slot 1 hands, slot 2 mug, slot 3 sand tool (locked until you make one), slot 4 the sandbag wall (locked until you buy it), slot 5 the bailing scoop (a big grey tin jug with a handle and a pouring lip; unlocked with the wall) until you own the hand pump, then the pump while you carry it (only the pump in your hand, by its handle, its sack hanging on it) and, once it stands on the wall, your free hand (every pump; a placed motor needs no hand) (the scoop is gone once the pump replaces bailing), slot 6 the fuel can, a red jerrycan (padlock until you own the motor pump, carried or placed; its fuel is the amber bar on the slot). The carry limit follows what you hold: the sand tool only its own capacity (a sack doesn't add to it), your hands the sack's. Once you own the sand sack it is its own store: sand in it stays when you switch to the mug/wall/pump (it keeps hanging in the left hand; hidden while the two-handed shovel is out), and the tool has its own separate load. The cupped pair of hands shows only while you carry sand; otherwise one relaxed hand.
   - Animations for scooping, throwing, drinking and filling the mug.
-  - The hotbar uses drawn icons, plus a carry counter ("5 / 8").
+  - The hotbar uses drawn icons, centred on screen, with the sand carry counter ("5 / 8") on its left and the treasure counter (a chest, finds in the bag / net size) on its right.
 - **Workbench (skill tree):**
   - F puts the sand you're holding into the bench; E opens the upgrade screen.
   - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
@@ -204,7 +204,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/floatLabel.js` | A reusable floating icon-and-text label that follows a point in the world |
 | `ui/benchLabel.js`, `ui/evapLabel.js` | The floating sand counter at the workbench and the tank level at the evaporator |
 | `ui/hud.js`, `ui/hud.css` | Coin counter, water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
-| `ui/hotbar.js` | Hotbar slots (four), icons, sip dots (grey-green for seawater), carry counter |
+| `ui/hotbar.js` | Hotbar slots (six, centred), icons, sip dots (grey-green for seawater), sand carry counter (left), treasure counter (right) |
 | `ui/skillTree.js` | The workbench upgrade screen (only what the bench sells; finished branches show "Fully upgraded") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |

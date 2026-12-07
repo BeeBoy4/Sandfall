@@ -1,6 +1,7 @@
 // Hotbar: what's in your hand. Six slots with our own drawn icons (no emoji), the selected one highlighted.
 import { SLOTS } from '../game/inventory.js';
 import { MUG_SIPS, PUMP_TANK, SCOOP_SIPS } from '../config.js';
+import { TREASURE_ICONS } from './treasureIcons.js';
 
 const ICONS = {
   // work glove, palm facing us, fingers up
@@ -77,9 +78,12 @@ export function createHotbar() {
       border: 2px solid rgba(255,255,255,.18); display: grid; place-items: center; transition: transform .12s, border-color .12s; }
     #hotbar .slot svg { width: 36px; height: 36px; }
     #hotbar .slot .icon { display: grid; place-items: center; }
-    #hotbar .carry { align-self: center; display: flex; align-items: center; gap: 4px; margin-right: 6px; padding: 4px 9px 4px 5px;
+    /* the two counters sit outside the slot row (absolute), so the six slots stay centred on screen: sand on the left, treasure on the right */
+    #hotbar .carry, #hotbar .treas { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; display: flex; align-items: center; gap: 4px; padding: 4px 9px 4px 5px;
       border-radius: 10px; background: rgba(30,45,50,.55); color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 2px #000; }
-    #hotbar .carry svg { width: 28px; height: 28px; }
+    #hotbar .carry { right: 100%; margin-right: 14px; } #hotbar .treas { left: 100%; margin-left: 14px; }
+    #hotbar .carry svg, #hotbar .treas svg { width: 28px; height: 28px; }
+    #hotbar .treas.full .n { color: #ffd24a; }
     #hotbar .slot.sel { border-color: #ffe08a; transform: translateY(-4px); background: rgba(30,45,50,.72); }
     #hotbar .slot.locked { opacity: .5; }
     #hotbar .slot.placed .icon { opacity: .35; filter: grayscale(.6); }
@@ -115,6 +119,10 @@ export function createHotbar() {
   const carryBox = document.createElement('div');
   carryBox.className = 'carry'; carryBox.innerHTML = '<span class="icon"></span><span class="n"></span>';
   el.prepend(carryBox);
+  // treasure counter, right of the slots: finds in your bag / what the net holds
+  const treasBox = document.createElement('div');
+  treasBox.className = 'treas'; treasBox.innerHTML = `<span class="icon">${TREASURE_ICONS.chest}</span><span class="n"></span>`;
+  el.append(treasBox);
   let canShown = null, toolShown = null, wallShown = null, pumpShown = null, gloveShown = null, mugShown = null, carryShown = null;
   let sips = [...sipBox.querySelectorAll('b')];
   const pailDots = [...pailBox.querySelectorAll('b')];
@@ -129,7 +137,8 @@ export function createHotbar() {
   sipBox.style.setProperty('--cols', String(cols(MUG_SIPS)));
   let shakeTimer = 0;
   return {
-    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, motor = false, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2 }) {
+    update({ slot, carried, mugSips, wall = null, wallPlaced = false, pump = false, pumpKind = 'hand', pumpPlaced = false, sackSips = 0, sackMax = PUMP_TANK, fuel = -1, fuelMax = 10, can = 0, canMax = 10, motor = false, pailSips = 0, sack = 0, sackOwned = false, toolLoad = 0, mugMax = MUG_SIPS, tool = null, toolOut = false, glove = true, mug = 'mug', carry = 'one', carryMax = 2, bag = 0, bagMax = 1 }) {
+      treasBox.querySelector('.n').textContent = `${bag} / ${bagMax}`; treasBox.classList.toggle('full', bag >= bagMax);
       if (glove !== gloveShown) { gloveShown = glove; handSlot.innerHTML = glove ? ICONS.hands : HAND_BARE; }
       if (mug !== mugShown) { mugShown = mug; mugSlot.innerHTML = MUG_ICONS[mug] || ICONS.mug; }
       // the counter only ever shows the SACK once you own it (sack sand / sack max, whatever is in your hand); the tool's load is the badge on slot 3.
