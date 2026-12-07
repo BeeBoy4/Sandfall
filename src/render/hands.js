@@ -12,7 +12,7 @@ const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs
 const CAN_SCALE = [1, 1.12, 1.25, 1.4]; // the held can grows with the Fuel can upgrade
 const CAN_RIG = { x: 0.2, y: -0.06, z: -0.5, rx: 0.6, ry: 0.7, rz: 0 }; // the wrist for the fuel can: palm down, back of the hand up
 const CAN_HOLD = new THREE.Vector3(0, 0, 0); // the can hangs from the fist's grip: lift it into view
-const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.8; // how the carried pump / fuel can are turned toward the camera
+const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.22; // how the carried pump / fuel can are turned toward the camera
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
@@ -430,7 +430,7 @@ function buildCarriedPump(kind) {
 /** The fuel can (slot 6, once you own the motor pump): a small red jerrycan held by the handle on its top, the X pressing on its side,
  *  a spout with a black cap, and a little amber gauge strip on the front showing how much fuel is in it. The grip (handle middle) is the origin. */
 function buildFuelCan() {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.72); // designer: bigger again (was 0.44, then 0.62)
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.scale.setScalar(0.9); // designer: bigger again (was 0.44, 0.62, 0.72)
   const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
   const RED = lam('#cf3b2a'), RED_D = lam('#9c2417'), BLACK = lam('#25292d'), AMBER = new THREE.MeshBasicMaterial({ color: '#f0a020' });
   const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
@@ -864,7 +864,7 @@ export function createHands() {
         const pour = throwT < 1 ? Math.sin(throwT * Math.PI) : 0, dip = fillT < 1 ? bell(fillT, 0.35, 0.65) : 0; // tip it over the tank / lower it into the pot
         // the handle runs along the fist's grip axis (the hand's x, across the curled fingers), the can hangs from it
         hand.getWorldQuaternion(_qa); _G.set(1, 0, 0).applyQuaternion(_qa); _G.y = 0; _G.normalize();
-        _e.set(0.05 + Math.sin(bobT * 0.7) * 0.02 + 0.3 * pour, Math.atan2(-_G.z, _G.x) + CAN_YAW, -0.05 - 1.0 * pour - 0.1 * dip, 'YXZ');
+        _e.set(0.05 + Math.sin(bobT * 0.7) * 0.02 + 0.3 * pour, CAN_YAW, -0.05 - 1.0 * pour - 0.1 * dip, 'YXZ');
         canHeld.group.quaternion.setFromEuler(_e);
         canHeld.group.scale.setScalar(CAN_SCALE[canLevel] || 1);
         canHeld.group.position.copy(_tipA).add(_v.copy(CAN_HOLD).applyQuaternion(_qa));
