@@ -59,7 +59,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
   - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. See spec §7.20.
-  - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as a red pill on slot 5). Spec §7.21.
+  - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as a red pill on slot 5). Four shop upgrades (coins + banked sand) improve it: bigger pot (10 → 80 fuel a batch, the model grows), better recipe (sand per 10 fuel 5 → 2), bigger can (10 → 80) and a self-stirring paddle (a crank beside the pot; it stirs by itself, also while you are away). Spec §7.21.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -115,6 +115,10 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Pump | bailing scoop (slot 5, free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall) → foot pump (5, sack 40) → motor pump (8, sack 80, burns sand); double and giant pumps come later | 50 / 120 / 320 coins (shop) |
 | Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
 | Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
+| Cauldron: bigger pot | fuel per batch 10 → 20 → 40 → 80 (drink, sea scale) | 150/20, 400/50, 1000/100 |
+| Cauldron: better recipe | sand per 10 fuel 5 → 4 → 3 → 2 | 120/15, 300/40, 700/80 |
+| Cauldron: bigger can | 10 → 20 → 40 → 80 fuel | 80/10, 200/30, 500/60 |
+| Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
 | Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips); stone, metal and giant come with the money shop | 20 |
 
@@ -163,7 +167,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/pail.js` | The bailing scoop (file keeps the old name `pail`): scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
 | `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
-| `game/cauldron.js` | The fuel cauldron's rules: recipe, pouring what is missing, stirring, taking fuel into the can, prompt text, save data |
+| `game/cauldron.js` | The fuel cauldron's rules: upgrade stats (`cauldronStats`), recipe, self-stirring, pouring what is missing, stirring, taking fuel into the can, prompt text, save data |
 | `game/pump.js` | The placed pumps' rules (hand, foot, motor ladder): placement spot, pumping into the sack, motor fuel (from the can), pick-up, pouring the sack, save data |
 | `game/wall.js` | The sandbag wall: octagon maths, placement rules, draining, seawater scooping, `fillBand` (the ring turns to sand on pick-up), save data |
 | `game/save.js` | Save format v2 (only changed cells, health, last safe spot), loading, converting v1 saves; never loads into water |

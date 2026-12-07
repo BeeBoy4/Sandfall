@@ -1,7 +1,7 @@
 // The shop screen (design §7.18), styled like the workbench skill tree: wooden board, one column per ladder, cards with
 // drawn icons, a coin price and a Buy button. A card is greyed with a padlock when the step before it (or the wall) is missing,
 // shows "Owned" once bought. No instructions: the cards say it all.
-import { SHOP_ITEMS, itemState, furnaceText, bagCounts, bagValue } from '../game/shop.js';
+import { SHOP_ITEMS, itemState, furnaceText, cauldronText, bagCounts, bagValue } from '../game/shop.js';
 import { kindOf } from '../game/treasure.js';
 import { TREASURE_ICONS } from './treasureIcons.js';
 import { BRANCHES } from '../game/upgrades.js';
@@ -18,11 +18,16 @@ const COINI = `<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="12" fill="#f7
 const SAND = `<svg class="sand" viewBox="0 0 16 16"><path d="M1.500 14c1-4 3.500-8 6.500-8s5.500 4 6.500 8z" fill="#e9cf8f" stroke="#a8884a" stroke-width="1.200" stroke-linejoin="round"/></svg>`;
 // the treasure net: a round hoop with a woven bag hanging under it and a wooden handle
 const NETI = `<svg viewBox="0 0 32 32"><path d="M15 15L26 29" stroke="#8a5a30" stroke-width="3" stroke-linecap="round"/><path d="M6 10c0 11 4 17 8 17s8-6 8-17z" fill="#e6d3a0" fill-opacity=".35" stroke="#a8884a" stroke-width="1.200" stroke-linejoin="round"/><path d="M8 14h12M9 19h10M11 24h6M10 10l2 16M14 10v17M18 10l-2 16" fill="none" stroke="#a8884a" stroke-width="1"/><ellipse cx="14" cy="10" rx="9" ry="3.200" fill="none" stroke="#8a5a30" stroke-width="2.200"/></svg>`;
-const ICONS = { net: NETI, shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, foot: FOOT_PUMP_ICON, motor: MOTOR_PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
+// the cauldron ladders: a bigger pot with arrows, a recipe scroll (sand heap with an arrow), a red jerrycan, a paddle with a circular arrow
+const CA_SIZE = `<svg viewBox="0 0 32 32"><path d="M3 15h14c.8 7-2 12-7 12S2.200 22 3 15z" fill="#33383d" stroke="#14171a" stroke-width="1.200" stroke-linejoin="round"/><ellipse cx="10" cy="15" rx="7" ry="2" fill="#4d5a61" stroke="#14171a" stroke-width="1"/><path d="M17 22h11M24 18l4 4-4 4" fill="none" stroke="#f7c948" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 12V4M19 7l3-3 3 3" fill="none" stroke="#f7c948" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CA_RECIPE = `<svg viewBox="0 0 32 32"><path d="M6 4h17a2 2 0 0 1 2 2v19a3 3 0 0 0 3 3H10a4 4 0 0 1-4-4z" fill="#f1e2b8" stroke="#8a6a3a" stroke-width="1.300" stroke-linejoin="round"/><path d="M6 24a3 3 0 0 0 3 3" fill="none" stroke="#8a6a3a" stroke-width="1.300"/><path d="M10 11h11M10 15h8" stroke="#a8884a" stroke-width="1.400" stroke-linecap="round"/><path d="M9 25c1-3 2.500-5 4.500-5s3.500 2 4.500 5z" fill="#e9cf8f" stroke="#a8884a" stroke-width="1"/><path d="M20 22h6M24 19l3 3-3 3" fill="none" stroke="#3a7a3a" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CA_CAN = `<svg viewBox="0 0 32 32"><path d="M7 9h14l4 4v15H7z" fill="#c23a26" stroke="#5e1a10" stroke-width="1.400" stroke-linejoin="round"/><path d="M10 9V5h8v4M18 5l6-1" fill="none" stroke="#5e1a10" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 14h8M11 22h10" stroke="#e8715c" stroke-width="1.600" stroke-linecap="round"/><path d="M15 15l-3 6h5l-2 5" fill="none" stroke="#ffe27a" stroke-width="1.500" stroke-linejoin="round"/><path d="M26 17v10" stroke="#5e1a10" stroke-width="1.600" stroke-linecap="round"/></svg>`;
+const CA_STIR = `<svg viewBox="0 0 32 32"><path d="M20 3L12 25" stroke="#b98a50" stroke-width="3" stroke-linecap="round"/><path d="M8 22l7 3-1.500 5-7-3z" fill="#b98a50" stroke="#7c5528" stroke-width="1.200" stroke-linejoin="round"/><path d="M26 14a8 8 0 1 1-4-6.500" fill="none" stroke="#6ecb8a" stroke-width="2.200" stroke-linecap="round"/><path d="M23.500 4.500l-2 4 4.500.500" fill="none" stroke="#6ecb8a" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICONS = { ca_size: CA_SIZE, ca_recipe: CA_RECIPE, ca_can: CA_CAN, ca_stir: CA_STIR, net: NETI, shovel: TOOL_ICONS.shovel, sack: CARRY_ICONS.sack, bucket: TOOL_ICONS.bucket, pump: PUMP_ICON, foot: FOOT_PUMP_ICON, motor: MOTOR_PUMP_ICON, toyShovel: TOOL_ICONS.toyShovel, size: POT, speed: FLAMEI, money: COINI };
 const HANDS_ICON = `<svg viewBox="0 0 32 32"><path d="M8 26V13a2 2 0 0 1 4 0v-3a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v10c0 4-3 6-7 6h-3c-3 0-6-2-6-6z" fill="#e2b088" stroke="#8a5a38" stroke-width="1.400" stroke-linejoin="round"/></svg>`;
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.group === 'furnace' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ' · burns sand' : ''}`);
+const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ' · burns sand' : ''}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
@@ -32,7 +37,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     #shopscreen { position: fixed; inset: 0; display: none; place-items: center; z-index: 9; background: rgba(25,35,30,.45);
       font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
     #shopscreen .board { background: linear-gradient(180deg, #a8774a, #8a5d34); border: 4px solid #5e3c1e; border-radius: 16px;
-      padding: 0 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(900px, 96vw); max-height: 94vh; overflow: auto; }
+      padding: 0 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(960px, 96vw); max-height: 94vh; overflow: auto; }
     #shopscreen .awning { height: 26px; margin: 0 -22px 14px; background: repeating-linear-gradient(90deg, #d9473a 0 34px, #f4ead2 34px 68px);
       border-radius: 10px 10px 0 0; box-shadow: 0 4px 0 rgba(0,0,0,.18); }
     #shopscreen header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
@@ -69,6 +74,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     @keyframes sh-pop { 40% { transform: scale(1.06); } }
         #shopscreen .col.wide { grid-column: 1 / -1; }
     #shopscreen .ladders { display: grid; grid-template-columns: repeat(3, minmax(170px, 1fr)); gap: 10px; width: 100%; }
+    #shopscreen .ladders.four { grid-template-columns: repeat(4, minmax(150px, 1fr)); }
     #shopscreen .ladders h4 { margin: 0 0 6px; font-size: 14px; text-align: center; opacity: .9; }
     #shopscreen .sandp { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; }
     #shopscreen .sand { width: 14px; height: 14px; }
@@ -88,7 +94,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     #shopscreen button.sellall { font-family: inherit; font-weight: 700; font-size: 14px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
     #shopscreen button.sellall .coin { width: 15px; height: 15px; }
     @media (max-width: 760px) { #shopscreen .trows { grid-template-columns: 1fr; } }
-    @media (max-width: 760px) { #shopscreen .ladders { grid-template-columns: 1fr; } }
+    @media (max-width: 760px) { #shopscreen .ladders, #shopscreen .ladders.four { grid-template-columns: 1fr; } }
     @media (max-width: 800px) { #shopscreen .cols { grid-template-columns: repeat(2, minmax(190px, 1fr)); } }
     @media (max-width: 520px) { #shopscreen .cols { grid-template-columns: 1fr; } }
   </style>
@@ -118,7 +124,8 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     cols.innerHTML = `<div class="col"><h3>Sand tools</h3><div class="nodes">${base(last.name, 'toy', ICONS.toyShovel, 'from the workbench')}${SHOP_ITEMS.filter((i) => i.group === 'tool').map(card).join('')}</div></div>
       <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>
       <div class="col"><h3>Net</h3><div class="nodes">${base('Bare hands', 'net', HANDS_ICON, `carry ${TREASURE.bagStart} find`)}${SHOP_ITEMS.filter((i) => i.group === 'net').map(card).join('')}</div></div>
-      <div class="col wide"><h3>Furnace</h3><div class="ladders">${['size', 'speed', 'money'].map((l) => `<div><h4>${{ size: 'Pot size', speed: 'Fire speed', money: 'Coins per sip' }[l]}</h4><div class="nodes">${base('Start', l, ICONS[l], furnaceText(l, 0))}${SHOP_ITEMS.filter((i) => i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>`;
+      <div class="col wide"><h3>Furnace</h3><div class="ladders">${['size', 'speed', 'money'].map((l) => `<div><h4>${{ size: 'Pot size', speed: 'Fire speed', money: 'Coins per sip' }[l]}</h4><div class="nodes">${base('Start', l, ICONS[l], furnaceText(l, 0))}${SHOP_ITEMS.filter((i) => i.group === 'furnace' && i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>
+      <div class="col wide"><h3>Cauldron</h3><div class="ladders four">${['size', 'recipe', 'can', 'stir'].map((l) => `<div><h4>${{ size: 'Pot size', recipe: 'Recipe', can: 'Fuel can', stir: 'Paddle' }[l]}</h4><div class="nodes">${base('Start', l, ICONS['ca_' + l], cauldronText(l, 0))}${SHOP_ITEMS.filter((i) => i.group === 'cauldron' && i.ladder === l).map(card).join('')}</div></div>`).join('')}</div></div>`;
     // the treasure you carry: one row per kind (with how many), a Sell button each and Sell all
     const counts = treasure ? bagCounts(treasure) : [];
     if (counts.length) {

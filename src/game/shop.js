@@ -1,11 +1,12 @@
 // The shop (design §7.18): things bought with money. Pure rules, no DOM.
 //   Sand tools continue the workbench ladder (Shovel → Sand sack → Bucket, in order, after the Toy shovel);
 //   the pump ladder (Hand pump → Foot pump → Motor pump, then Double motor pump and Giant pump marked 'soon') needs the sandbag wall for its first step
-//   and each step the one before it; a new pump replaces the old one; the furnace has three ladders (size, speed, money) of 5 steps,
+//   and each step the one before it; a new pump replaces the old one; the furnace has three ladders (size, speed, money) of 5 steps and the fuel cauldron four (pot size, recipe, can: 3 steps; self-stirring paddle: 1),
 //   each step bought in order on its own ladder and paid in coins AND sand (the workbench's bank, `up.bank`).
 //   the treasure net has 3 steps (Small net, Fishing net, Big net: how many finds the bag holds, TREASURE.net), each needing the one before.
 // What you own is kept in `up.shop` ({ tool: 0..3, pump: 0..5, net: 0..3, furnace: { size, speed, money } }, see upgrades.js); money is `wallet.money`.
-import { SHOP_PRICES, FURNACE, FURNACE_MAX, TREASURE, PUMPS } from '../config.js';
+import { SHOP_PRICES, FURNACE, FURNACE_MAX, TREASURE, PUMPS, FUEL } from '../config.js';
+import { cauldronStats } from './cauldron.js';
 import { SHOP_TOOLS, BRANCHES } from './upgrades.js';
 import { sellOne, sellAll, bagCounts, bagValue } from './treasure.js';
 
@@ -28,13 +29,28 @@ for (const ladder of ['size', 'speed', 'money']) {
     SHOP_ITEMS.push({ id: ladder + step, group: 'furnace', ladder, step, name: `${LADDER_NAME[ladder]} ${step}`, price, sand, icon: ladder, stat: LADDER_STAT[ladder](FURNACE[ladder][step]) });
   }
 }
+// the fuel cauldron (§7.21): ids pot1..3, recipe1..3, can1..3, paddle1 (group 'cauldron'; `ladder` is size | recipe | can | stir)
+const CA_NAME = { size: 'Bigger pot', recipe: 'Better recipe', can: 'Bigger can', stir: 'Self-stirring paddle' };
+const CA_ID = { size: 'pot', recipe: 'recipe', can: 'can', stir: 'paddle' };
+const CA_STAT = {
+  size: (s) => `${s.batch} fuel a batch`, recipe: (s) => `${s.recipe.sand / (s.batch / 10)} sand per 10 fuel`,
+  can: (s) => `can holds ${s.canMax}`, stir: (s) => (s.auto ? 'stirs by itself' : 'you stir by hand'),
+};
+for (const ladder of Object.keys(CA_ID)) {
+  FUEL.upgrades[ladder].forEach(([price, sand], i) => {
+    const step = i + 1;
+    SHOP_ITEMS.push({ id: CA_ID[ladder] + step, group: 'cauldron', ladder, step, name: ladder === 'stir' ? CA_NAME[ladder] : `${CA_NAME[ladder]} ${step}`, price, sand, icon: 'ca_' + ladder, stat: CA_STAT[ladder](cauldronStats({ [ladder]: step })) });
+  });
+}
+/** What a cauldron ladder gives at a level (0 = the start), as the text on a card. */
+export const cauldronText = (ladder, level) => CA_STAT[ladder](cauldronStats({ [ladder]: level }));
 /** What the three ladders give at a level, as the text on a card. */
 export const furnaceText = (ladder, level) => LADDER_STAT[ladder](FURNACE[ladder][level]);
 export const shopItem = (id) => SHOP_ITEMS.find((i) => i.id === id) || null;
 
 /** How many steps of an item's ladder you own. */
 export function ownedSteps(up, item) {
-  if (item.group === 'furnace') return up.shop?.furnace?.[item.ladder] || 0;
+  if (item.group === 'furnace' || item.group === 'cauldron') return up.shop?.[item.group]?.[item.ladder] || 0;
   return up.shop?.[item.group] || 0;
 }
 export function owns(up, item) { return ownedSteps(up, item) >= item.step; }
@@ -42,7 +58,7 @@ export function owns(up, item) { return ownedSteps(up, item) >= item.step; }
 /** Can this be bought yet? true when the step before it is owned. */
 export function unlocked(up, item) {
   if (item.group === 'tool') return item.step === 1 ? up.levels.tool >= LAST_BENCH_TOOL : (up.shop?.tool || 0) >= item.step - 1;
-  if (item.group === 'furnace' || item.group === 'net') return ownedSteps(up, item) >= item.step - 1; // each step needs the one before on its own ladder
+  if (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net') return ownedSteps(up, item) >= item.step - 1; // each step needs the one before on its own ladder
   return item.step === 1 ? up.levels.wall >= 1 : ownedSteps(up, item) >= item.step - 1 && up.levels.wall >= 1; // the first pump needs the sandbag wall, each next one the pump before it
 }
 
@@ -63,7 +79,7 @@ export function buyItem(up, wallet, id) {
   if (st !== 'ready') return { ok: false, reason: st };
   wallet.money -= item.price;
   if (item.sand) up.bank = Math.max(0, up.bank - item.sand);
-  if (item.group === 'furnace') up.shop.furnace[item.ladder] = item.step; else up.shop[item.group] = item.step;
+  if (item.group === 'furnace' || item.group === 'cauldron') { if (!up.shop[item.group]) up.shop[item.group] = {}; up.shop[item.group][item.ladder] = item.step; } else up.shop[item.group] = item.step;
   return { ok: true };
 }
 

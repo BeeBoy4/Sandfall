@@ -408,6 +408,7 @@ things, the shop cards, and small counters only.
   coins **and** sand (the sand banked at the workbench, `upgrades.bank`), `FURNACE.prices` = [60, 10], [150, 25], [350, 50],
   [800, 90], [1800, 150] (coins, sand), needs the step before it on its own ladder; the header purse shows coins and banked sand.
   `upgrades.shop.furnace` = `{size, speed, money}` (0..5); an old numeric `furnace` is ignored.
+- **Cauldron column:** four ladders (Bigger pot, Better recipe, Bigger can, Self-stirring paddle), coins and banked sand like the furnace, `upgrades.shop.cauldron`; see §7.21.
 - **Hand pump** (a real placed device; needs the sandbag wall, `upgrades.shop.pump` 0 or 1):
   - **Slots 4 and 5:** slot 4 = the wall (dimmed once placed). Slot 5 = the bailing scoop from owning the wall (padlock before), until you own the pump (the scoop is gone for good), then the pump while you carry it, your free hand (`hand`, hotbar icon: a hand under a red lever, with the sack bar) once it stands. With no wall placed you can hold the pump but not place it (no ghost; click is refused with the shake). E with slot 4 or 5 out near the wall picks the wall up (same rules, `pickupBlock`).
   - **Placing:** with the pump out a ghost shows on the wall top at the point of the outline nearest to where you look (within
@@ -500,7 +501,33 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
 - **Motor:** F next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 8 sips.
 - **Saving:** `cauldron` = `{ sand, drink, sea, stir, fuel, can }`, every number clamped to the recipe / can size on load; no `cauldron` in an older
   save loads an empty pot and can; a motor's old sand fuel (`pump.fuel`) becomes fuel 1:1.
-- **Tests:** `tests/cauldron.test.js` (recipe, only what is missing from the right sources, stirring only when complete, batch 10, E fills the can
+- **Cauldron upgrades (shop column "Cauldron", `FUEL.upgrades` in `config.js`):** four ladders, bought with **coins + banked sand** exactly like the
+  Furnace (each step needs the step before it on its own ladder, ladders are independent; ids `pot1..3`, `recipe1..3`, `can1..3`, `paddle1`).
+  Stored as `upgrades.shop.cauldron = { size, recipe, can, stir }` (0..3, 0..3, 0..3, 0..1; old saves: zeros; clamped on load). The derived numbers
+  are `cauldronStats(levels)` in `game/cauldron.js` (also `statsFor(up).cauldron`): `{ batch, recipe: { sand, drink, sea }, canMax, auto, scale }`; every
+  rule function takes it as its last argument (default = the start values), so the pot, prompts, can and save clamping all follow it.
+
+  | ladder | effect | steps (coins, sand) |
+  |---|---|---|
+  | Bigger pot | fuel per batch 10, 20, 40, 80 (1 drink + 5 sea per 10 fuel scale with it); model x1, 1.15, 1.3, 1.45 | [150, 20], [400, 50], [1000, 100] |
+  | Better recipe | sand per 10 fuel 5, 4, 3, 2 (batch sand = per10 x batch/10; e.g. size 3 + recipe 3 = 16 sand, 8 drink, 40 sea for 80 fuel) | [120, 15], [300, 40], [700, 80] |
+  | Bigger can | fuel can holds 10, 20, 40, 80 | [80, 10], [200, 30], [500, 60] |
+  | Self-stirring paddle | once all ingredients are in, the pot stirs itself (same 3 s) | [250, 40] |
+
+  - A bigger pot while a partial batch is in: everything in the pot stays, the recipe just asks for more (`syncCauldron` forgets stirring progress
+    when the pot is no longer complete); finished fuel in the pot is never touched.
+  - **Self-stirring:** `autoStirTick` runs every frame the game runs (`tickCauldron` in `main.js`, next to the motor pump), near you or not, only when
+    the pot is complete and holds no fuel; a paused game never gets there, so menu time is not caught up (nor the time the page was closed). Holding
+    click yourself meanwhile does not stir faster (the hand stirs only when the paddle is not already turning).
+  - **Look:** the model grows with Pot size (`render/cauldron.js` `setScale`; the solid circle grows with it, 0.75 m x scale, `setObstacleRadius` in
+    `collision.js`; fully grown 1.09 m, `FUEL.range` stays 2.0 m so you can still stand against it in range; `collision.test.js` checks it stays
+    clear of every other circle). With the paddle a wooden post with a gear and a crank handle stands beside the pot and turns with the paddle while it stirs.
+  - **Prompts / HUD:** the numbers use the pot's recipe (`F — add sand 2/8 · water 0/4 · sea 0/20`, `E — fill the can (0/80) · fuel ready 80`); the can pill on
+    slot 5 counts up to the can's size.
+  - **Shop UI:** a "Cauldron" section under Furnace: four small ladders (Pot size, Recipe, Fuel can, Paddle), each with a "Start" card and its steps, icons
+    drawn as SVG (bigger pot, recipe scroll, red jerrycan, paddle with a circular arrow), cost shows coins + sand.
+- **Tests:** `tests/cauldron_upgrades.test.js` (each ladder's numbers, buying order and costs in coins and sand, self-stirring with and without the
+  paddle / incomplete, partial batch kept across a size upgrade, prompts, save round trip, clamping and old saves); `tests/cauldron.test.js` (recipe, only what is missing from the right sources, stirring only when complete, batch 10, E fills the can
   up to 10, motor takes only fuel and burn rate, prompt, save round trip and old save), `tests/collision.test.js` (the obstacle count, 5 m spacing).
 
 ## 8. Build stages (each playable)

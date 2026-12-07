@@ -100,3 +100,10 @@ test('the fuel cauldron: solid, on dry land, 5 m clear of every other station ci
   expect(groundDistance(CAULDRON_DIR, EVAPORATOR_DIR)).toBeGreaterThan(FUEL.range + EVAP_RANGE + 0.5); expect(groundDistance(CAULDRON_DIR, SHOP_DIR)).toBeGreaterThan(FUEL.range + SHOP_RANGE + 0.5);
   for (const [m, phi] of PALM_SPOTS) expect(groundDistance(CAULDRON_DIR, dirFromPole(m, phi))).toBeGreaterThan(10);
 });
+
+test('the fully grown cauldron (Pot size 3, x1.45) is still reachable and clear of every other solid and use circle', () => {
+  const r = 0.75 * Math.max(...FUEL.scaleSteps);
+  expect(r + 0.35).toBeLessThan(FUEL.range - 0.5); // you can stand against it and still be in range
+  for (const o of OBSTACLES) if (o.dir !== CAULDRON_DIR) expect(groundDistance(CAULDRON_DIR, o.dir)).toBeGreaterThan(r + o.radius + 1);
+  for (const [d, range] of [[WORKBENCH_DIR, 2.6], [EVAPORATOR_DIR, EVAP_RANGE], [SHOP_DIR, SHOP_RANGE], [SHELF_DIR, TREASURE.shelfRange]]) expect(groundDistance(CAULDRON_DIR, d)).toBeGreaterThan(FUEL.range + range + 0.5);
+});

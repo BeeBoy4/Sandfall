@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import { placeOnPlanet } from './place.js';
 import { CAULDRON_DIR, CAULDRON_SPOT } from '../world/landmarks.js';
-import { FUEL } from '../config.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
 const IRON = lam('#25292d'), IRON_L = lam('#454c52'), LOG = lam('#6b4524'), STONE = lam('#8f8b84'), STONE_D = lam('#6f6b66'), WOOD = lam('#b98a50'), WOOD_D = lam('#7c5528');
@@ -17,7 +16,8 @@ const BUBBLES = 7;
 
 export function createCauldron(scene, heightfield) {
   const g = new THREE.Group();
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
+  const body = new THREE.Group(); g.add(body); // everything below grows with the Pot size upgrade (body.scale)
+  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
   // ring of stones and crossed logs
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2; add(new THREE.IcosahedronGeometry(0.12, 0), i % 2 ? STONE : STONE_D, Math.cos(a) * 0.62, 0.07, Math.sin(a) * 0.62); }
   for (const a of [0.3, 1.4, 2.5]) {
@@ -39,11 +39,21 @@ export function createCauldron(scene, heightfield) {
   const liqMat = new THREE.MeshPhongMaterial({ color: SEA_C.clone(), shininess: 5, specular: new THREE.Color('#222222') });
   const liquid = add(new THREE.CircleGeometry(1, 20), liqMat, 0, LEVEL_LO, 0, -Math.PI / 2); liquid.visible = false;
   // the big wooden paddle: a long handle with a flat blade; it leans on the rim, and circles in the liquid while you stir
-  const pivot = new THREE.Group(); g.add(pivot);
+  const pivot = new THREE.Group(); body.add(pivot);
   const arm = new THREE.Group(); pivot.add(arm);
   add(new THREE.CylinderGeometry(0.028, 0.03, 1.0, 7), WOOD, 0, 0.33, 0, 0, 0, 0, arm);
   add(new THREE.SphereGeometry(0.036, 6, 5), WOOD_D, 0, 0.84, 0, 0, 0, 0, arm);
   add(new THREE.BoxGeometry(0.2, 0.34, 0.035), WOOD, 0, -0.34, 0, 0, 0, 0, arm);
+  // the self-stirring paddle (shop): a wooden post beside the pot with a gear and a crank handle that turn while it stirs (hidden until bought)
+  const crankSet = new THREE.Group(); crankSet.visible = false; body.add(crankSet);
+  add(new THREE.CylinderGeometry(0.045, 0.055, 1.25, 7), WOOD_D, -0.85, 0.62, 0.05, 0, 0, 0, crankSet);
+  add(new THREE.BoxGeometry(0.08, 0.08, 0.5), WOOD_D, -0.85, 1.2, 0.27, 0, 0, 0, crankSet); // a brace out to the pot's side
+  const gear = new THREE.Group(); gear.position.set(-0.85, 1.0, 0.13); crankSet.add(gear);
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14), WOOD, 0, 0, 0, Math.PI / 2, 0, 0, gear);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; add(new THREE.BoxGeometry(0.075, 0.075, 0.055), WOOD, Math.cos(a) * 0.22, Math.sin(a) * 0.22, 0, 0, 0, a, gear); }
+  add(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 6), IRON_L, 0.12, 0, 0.1, Math.PI / 2, 0, 0, gear); // the crank handle on the gear's face
+  add(new THREE.SphereGeometry(0.04, 6, 5), WOOD_D, 0.12, 0, 0.2, 0, 0, 0, gear);
+  add(new THREE.SphereGeometry(0.035, 6, 5), IRON_L, 0, 0, 0.03, 0, 0, 0, gear);
   // bubbles on the surface while stirring (a small fixed pool)
   const bubMat = new THREE.MeshBasicMaterial({ color: '#e9d7ad', transparent: true, opacity: 0.8 });
   const bubs = Array.from({ length: BUBBLES }, (_, i) => ({ m: add(new THREE.SphereGeometry(0.03, 6, 4), bubMat, 0, 0, 0), ph: i * 0.9 })); for (const b of bubs) b.m.visible = false;
@@ -59,10 +69,12 @@ export function createCauldron(scene, heightfield) {
   };
   return {
     group: g,
-    /** The state of the pot (game/cauldron.js): the liquid's level and colour. */
-    setState(c) {
-      const r = FUEL.recipe, total = r.sand + r.drink + r.sea;
-      if (c.fuel > 1e-6) { setLevel(0.62 + 0.33 * c.fuel / FUEL.batch); liqMat.color.copy(AMBER_C); liqMat.shininess = 90; liqMat.specular.set('#ffd9a0'); return; }
+    /** The size of the pot (its upgrade) and whether the crank stands beside it. */
+    setScale(k, crank) { body.scale.setScalar(k); crankSet.visible = !!crank; },
+    /** The state of the pot (game/cauldron.js, `cs` = cauldronStats): the liquid's level and colour. */
+    setState(c, cs) {
+      const r = cs.recipe, total = r.sand + r.drink + r.sea;
+      if (c.fuel > 1e-6) { setLevel(0.62 + 0.33 * c.fuel / cs.batch); liqMat.color.copy(AMBER_C); liqMat.shininess = 90; liqMat.specular.set('#ffd9a0'); return; }
       liqMat.shininess = 5; liqMat.specular.set('#222222');
       const mix = c.sand + c.sea + c.drink * 0.5 > 1e-6 ? c.sea / (c.sand + c.sea + 1e-9) : 0; // 0 sandy .. 1 blue
       col.copy(SAND_C).lerp(SEA_C, mix);
@@ -75,6 +87,7 @@ export function createCauldron(scene, heightfield) {
       clock += dt;
       stirK += ((stirring ? 1 : 0) - stirK) * Math.min(1, dt * 6);
       stirAng += dt * 5.5 * stirK;
+      gear.rotation.z = -stirAng; // the crank turns with the paddle
       // paddle: idle leans on the rim; stirring stands nearly upright in the middle and circles
       const r = 0.2 * stirK;
       pivot.position.set(Math.cos(stirAng) * r + 0.3 * (1 - stirK), level - 0.06, Math.sin(stirAng) * r);

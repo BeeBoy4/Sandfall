@@ -89,6 +89,18 @@ export const FUEL = {
   stirTime: 3, // seconds of holding click at the cauldron to stir a complete batch
   canMax: 10, // fuel the jerrycan holds
   range: 2.0, // metres from the cauldron's centre where F / E / click work
+  // the four cauldron upgrades (shop column "Cauldron", §7.21): level 0 = what you start with (recipe / batch / canMax above)
+  batchSteps: [10, 20, 40, 80], // Pot size: fuel per batch (drink 1 and sea 5 per 10 fuel scale with it)
+  sandPer10: [5, 4, 3, 2], // Recipe: sand per 10 fuel
+  canSteps: [10, 20, 40, 80], // Fuel can: how much the jerrycan holds
+  scaleSteps: [1, 1.15, 1.3, 1.45], // Pot size: how much bigger the cauldron model (and its collision circle) is
+  // [coins, sand banked at the workbench] per step, each ladder in order
+  upgrades: {
+    size: [[150, 20], [400, 50], [1000, 100]],
+    recipe: [[120, 15], [300, 40], [700, 80]],
+    can: [[80, 10], [200, 30], [500, 60]],
+    stir: [[250, 40]], // self-stirring paddle: stirs by itself once everything is in
+  },
 };
 export const PUMP_RATE = PUMPS[0].rate; // sips pumped per second with the hand pump (step 1)
 export const PUMP_TANK = PUMPS[0].tank; // sips the hand pump's water sack holds (step 1)

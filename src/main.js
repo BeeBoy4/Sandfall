@@ -37,8 +37,9 @@ import { createShopScreen } from './ui/shop.js';
 import { buyItem } from './game/shop.js';
 import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, addFuel, fuelBlock } from './game/pump.js';
 import { newPail, scoopBlock, scoopSeawater, pourBlock as pailPourBlock, pourPail } from './game/pail.js';
-import { newCauldron, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
+import { newCauldron, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
 import { createCauldron } from './render/cauldron.js';
+import { setObstacleRadius } from './world/collision.js';
 import { createPumpStation } from './render/pumpStation.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
@@ -103,12 +104,14 @@ function syncPump() {
   if (stats.pumpStep >= 1) setPumpStep(pump, stats.pumpStep);
   pumpStation.setStep(pump.step); hands.setPumpKind(pumpSpec(pump).kind);
 }
+/** The cauldron's upgrades: its size (model and solid circle) and a pot that now asks for more forgets its stirring progress. */
+function syncCauldronView() { syncCauldron(cauldron, stats.cauldron); cauldronView.setScale(stats.cauldron.scale, stats.cauldron.auto); setObstacleRadius(CAULDRON_DIR, 0.75 * stats.cauldron.scale); }
 function applyStats() {
   stats = statsFor(upgrades);
   heightfield.wadeDist = stats.wadeDist; player.speedMult = stats.speedMult ?? 1;
   inv.tool = stats.tool; hands.setTool(stats.tool);
   inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall;
-  if (furnaceReady) { syncFurnace(); syncPump(); }
+  if (furnaceReady) { syncFurnace(); syncPump(); syncCauldronView(); }
   hands.setLook({ glove: stats.glove, carry: stats.carryLook, mug: stats.mugLook }); // what you bought shows on you
   legs.setLook(stats.bootsLook); legs.setNet(stats.netLevel);
   if (!inv.tool && held(inv) === 'tool') { inv.slot = 0; hands.setHeld('hands'); }
@@ -157,7 +160,7 @@ const cauldronView = createCauldron(scene, heightfield);
 const evaporator = createEvaporator(scene, heightfield);
 /** The furnace ladder you own (shop): the evaporator's rate, coins per sip and tank size, and its look. */
 function syncFurnace() { evap.levels = { ...stats.furnace }; evaporator.setLevels(evap.levels); }
-furnaceReady = true; syncFurnace(); syncPump();
+furnaceReady = true; syncFurnace(); syncPump(); syncCauldronView();
 const evapLabel = createEvapLabel();
 const _evapPt = new THREE.Vector3(), _hopperPt = new THREE.Vector3(), _pourPt = new THREE.Vector3();
 /** Where the water leaves your hand (a point just ahead of and below the camera), for the pour stream. */
@@ -340,6 +343,12 @@ function renderAll(withHands) {
   renderer.autoClear = true;
 }
 
+/** The self-stirring paddle's work, every frame the game runs (near you or not; a paused game never gets here, so menu time is not caught up). */
+let autoStirring = false;
+function tickCauldron(dt) {
+  const r = autoStirTick(cauldron, dt, stats.cauldron); autoStirring = r.active;
+  if (r.done) save();
+}
 /** A motor pump's work, every frame the game runs: it pumps while it has fuel, a dry wall or a full sack stops it. */
 function tickPump(dt) {
   const wall = heightfield.wall;
@@ -390,7 +399,7 @@ function frame(now) {
   }
   shopStall.update(dt);
   tickBoiling(dt);
-  tickPump(dt); // a motor pump runs by itself (also while the shop or the workbench is open); a paused game never gets here
+  tickCauldron(dt); tickPump(dt); // a motor pump runs by itself (also while the shop or the workbench is open); a paused game never gets here
   if (benchOpen || shopOpen) {
     updateBenchLabel(false); updateEvapLabel(false);
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.
@@ -432,9 +441,9 @@ function frame(now) {
     const nearShop = groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE;
     const nearCauldron = !swimming && groundDistance(player.pos, CAULDRON_DIR) <= FUEL.range;
     // hold click next to a complete cauldron: stir (whatever is in your hand; the click does nothing else meanwhile)
-    const stirring = nearCauldron && !!inp.fireHeld && !stirBlock(cauldron);
-    if (stirring) { inp.throw = false; if (stirTick(cauldron, dt)) { hands.throwFlick(); save(); } }
-    cauldronView.setState(cauldron); cauldronView.update(dt, stirring);
+    const stirring = nearCauldron && !!inp.fireHeld && !stirBlock(cauldron, stats.cauldron);
+    if (stirring) { inp.throw = false; if (!autoStirring && stirTick(cauldron, dt, stats.cauldron)) { hands.throwFlick(); save(); } }
+    cauldronView.setState(cauldron, stats.cauldron); cauldronView.update(dt, stirring || autoStirring);
     const findNow = swimming ? null : findInReach(treasure, heightfield, player.pos, player.forward, field.list); // a find you could pick up (uncovered, in reach)
     // the trophy shelf: aim at a filled spot to take it back, at an empty one (or just stand at the shelf) to put a find there
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -492,7 +501,7 @@ function frame(now) {
     if (inp.interact && !swimming) {
       if (nearBench) openBench();
       else if (nearShop) openShop();
-      else if (nearCauldron) { if (takeFuel(cauldron).ok) { hands.scoopWater(); save(); } else refuse(); }
+      else if (nearCauldron) { if (takeFuel(cauldron, stats.cauldron).ok) { hands.scoopWater(); save(); } else refuse(); }
       else if (findNow && !bagFull(treasure, stats.bagMax)) {
         // into the treasure bag (a full bag leaves it lying there)
         const kind = pickUp(treasure, findNow, stats.bagMax);
@@ -551,7 +560,7 @@ function frame(now) {
     }
     // F at the cauldron: pour in what the batch still lacks (sand from the pool you hold else the other, a mug sip, seawater from the scoop / the pump you carry)
     if (inp.deposit && nearCauldron && !nearBench && !nearHopper) {
-      if (pourIn(cauldron, cauldronSources()).ok) { hands.throwFlick(); save(); } else refuse();
+      if (pourIn(cauldron, cauldronSources(), stats.cauldron).ok) { hands.throwFlick(); save(); } else refuse();
     }
     // F next to a placed motor pump: pour fuel from your can into its tank
     if (inp.deposit && nearPumpNow && isMotor(pump) && !nearBench && !nearHopper && !nearCauldron && !swimming) {
@@ -604,7 +613,7 @@ function frame(now) {
     else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) hintText = `E — take ${kindOf(shelfTakeKind).name}`;
     else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;
     else if (findNow || shelfTakeKind) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
-    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: src.seaFrom === 'pail' ? pail.sips : src.seaFrom === 'pump' ? pump.sack : 0 }), stirring); }
+    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: src.seaFrom === 'pail' ? pail.sips : src.seaFrom === 'pump' ? pump.sack : 0 }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';

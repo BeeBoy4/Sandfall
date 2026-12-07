@@ -1,6 +1,7 @@
 // Workbench upgrades (the skill tree). Pure rules, no DOM. For now upgrades are paid with sand delivered to the
 // bench (the "bank"); money from the steam loop replaces that later.
-import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER, FURNACE_MAX, TREASURE, PUMPS, PUMP_STEPS_FOR_SALE } from '../config.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER, FURNACE_MAX, TREASURE, PUMPS, PUMP_STEPS_FOR_SALE, FUEL } from '../config.js';
+import { cauldronStats } from './cauldron.js';
 
 /** Each branch: levels[0] is what you start with; costs[i] buys levels[i + 1]. */
 export const BRANCHES = [
@@ -84,8 +85,8 @@ const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
 export function newUpgrades() {
   // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump; 4 and 5 are in config PUMPS but not for sale yet);
-  // net = treasure net steps owned (0..3, TREASURE.net in config.js: how many finds the bag holds); furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js)
-  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0, net: 0, furnace: { size: 0, speed: 0, money: 0 } } };
+  // net = treasure net steps owned (0..3, TREASURE.net in config.js: how many finds the bag holds); furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js); cauldron = the four fuel cauldron ladders { size, recipe, can: 0..3, stir: 0..1 } (FUEL.upgrades)
+  return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0, net: 0, furnace: { size: 0, speed: 0, money: 0 }, cauldron: { size: 0, recipe: 0, can: 0, stir: 0 } } };
 }
 
 /** The numbers the game uses, from the current levels. */
@@ -102,6 +103,8 @@ export function statsFor(up) {
   s.netLevel = Math.max(0, Math.min(TREASURE.net.length, up.shop?.net || 0));
   s.bagMax = s.netLevel > 0 ? TREASURE.net[s.netLevel - 1].capacity : TREASURE.bagStart; // how many treasure finds you can carry
   s.furnace = { size: up.shop?.furnace?.size || 0, speed: up.shop?.furnace?.speed || 0, money: up.shop?.furnace?.money || 0 };
+  s.cauldronLevels = { size: 0, recipe: 0, can: 0, stir: 0, ...up.shop?.cauldron };
+  s.cauldron = cauldronStats(up.shop?.cauldron); // { batch, recipe, canMax, auto, scale }: what the fuel cauldron does now
   return s;
 }
 
@@ -163,6 +166,9 @@ export function sanitizeUpgrades(d) {
     if (Number.isInteger(d.shop.net)) up.shop.net = Math.max(0, Math.min(TREASURE.net.length, d.shop.net)); // (older saves: no net)
     if (d.shop.furnace && typeof d.shop.furnace === 'object') { // (an older single-number furnace is ignored)
       for (const k of ['size', 'speed', 'money']) if (Number.isInteger(d.shop.furnace[k])) up.shop.furnace[k] = Math.max(0, Math.min(FURNACE_MAX, d.shop.furnace[k]));
+    }
+    if (d.shop.cauldron && typeof d.shop.cauldron === 'object') { // (older saves: all zero)
+      for (const k of Object.keys(up.shop.cauldron)) if (Number.isInteger(d.shop.cauldron[k])) up.shop.cauldron[k] = Math.max(0, Math.min(FUEL.upgrades[k].length, d.shop.cauldron[k]));
     }
   }
   return up;

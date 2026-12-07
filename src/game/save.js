@@ -7,7 +7,7 @@ import { sanitizeUpgrades } from './upgrades.js';
 import { wallToSave, wallFromSave } from './wall.js';
 import { evapToSave, evapFromSave } from './evaporator.js';
 import { pumpToSave, pumpFromSave } from './pump.js';
-import { cauldronToSave, cauldronFromSave } from './cauldron.js';
+import { cauldronToSave, cauldronFromSave, cauldronStats } from './cauldron.js';
 import { pailToSave, pailFromSave } from './pail.js';
 import { treasureToSave, treasureFromSave } from './treasure.js';
 
@@ -96,7 +96,7 @@ export function deserialize(str, heightfield) {
     evap: ev.evap, evapAt: ev.at, // evapAt: when it was saved, to boil for the time you were away
     pump: pumpL, // older saves: { tank } becomes the sack's contents, not placed; none: empty
     pail: pailFromSave(d.pail), // older saves: empty pail
-    cauldron: cauldronFromSave(d.cauldron), // older saves: an empty cauldron and can (a motor's sand fuel simply counts as fuel, 1:1)
+    cauldron: cauldronFromSave(d.cauldron, cauldronStats(up.shop.cauldron)), // older saves: an empty cauldron and can (a motor's sand fuel simply counts as fuel, 1:1)
     treasure,
     wall, // also already set on the heightfield; null when none was saved
   };
