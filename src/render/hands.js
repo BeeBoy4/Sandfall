@@ -1048,6 +1048,7 @@ export function createHands() {
         applyPoseTo(L, curL, POSES.fistAcross, Math.min(1, dt * 14));
       }
       if (bag && !leftRig.visible) bag.bag.visible = false;
+      if (bag && pairHands) bag.bag.visible = false; // both hands busy (water cupped in them): no sack or pouch hanging in the left hand
 
       // particles: fall under gravity in camera space, fade by dropping off-screen
       for (let i = 0; i < PMAX; i++) {
