@@ -161,11 +161,11 @@ test('boots: each level adds walking speed (level 0 = 1x, +8% per level)', () =>
 
 // ---- the stations (§7.22): the workbench outside the hut, the wall bench and the closet inside it, one shared sand bank ----
 test('which columns belong to which station', () => {
-  expect(STATIONS.bench.columns).toEqual(['crack', 'tool', 'mug', 'wall', 'key']); // no boots, no suit
+  expect(STATIONS.bench.columns).toEqual(['crack', 'tool', 'mug', 'wall']); // no boots, no suit; the Hut key is a buy row, not a column
   expect(STATIONS.wallbench.columns).toEqual(['wall']);
   expect(STATIONS.closet.columns).toEqual(['boots', 'suit']);
   const all = Object.values(STATIONS).flatMap((st) => st.columns);
-  for (const b of BRANCHES) expect(all).toContain(b.id); // every branch is sold somewhere
+  for (const b of BRANCHES) if (b.id !== 'key') expect(all).toContain(b.id); // every branch is sold somewhere (the key has its own buy row)
 });
 test('the wall is split: the sandbag wall at the workbench, the later walls at the wall bench', () => {
   expect(stationLevels('wall', 'bench')).toEqual([0, 1]);

@@ -22,7 +22,7 @@ const ICONS = {
 };
 const GRAIN = `<svg class="grain" viewBox="0 0 16 16"><path d="M2 13c2-6 4-9 6-9s4 3 6 9z" fill="#f1d79a" stroke="#8a6a35" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 
-export function createSkillTree({ onBuy, onClose }) {
+export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
   const el = document.createElement('div');
   el.id = 'skilltree';
   el.innerHTML = `<style>
@@ -35,7 +35,7 @@ export function createSkillTree({ onBuy, onClose }) {
     #skilltree .bank { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; background: rgba(0,0,0,.22);
       padding: 6px 12px; border-radius: 10px; }
     #skilltree .grain { width: 18px; height: 18px; }
-    #skilltree .msg { min-height: 20px; margin: -4px 0 10px; color: #fff3c4; font-size: 15px; }
+    #skilltree .msg { min-height: 16px; margin: -6px 0 6px; color: #fff3c4; font-size: 15px; }
     #skilltree .cols { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(122px, 1fr)); gap: 12px; }
     #skilltree .col { background: rgba(0,0,0,.18); border-radius: 12px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; }
     #skilltree .col h3 { margin: 4px 0 2px; font-size: 16px; }
@@ -57,7 +57,16 @@ export function createSkillTree({ onBuy, onClose }) {
     #skilltree .cost { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-weight: 700; font-size: 13px; }
     #skilltree .cost .grain { width: 13px; height: 13px; }
     #skilltree .poor .cost { color: #ffb38a; }
-    #skilltree footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; opacity: .9; gap: 12px; }
+    #skilltree .keyrow { display: grid; grid-template-columns: 36px 1fr auto auto; align-items: center; column-gap: 10px; margin-top: 8px; max-width: 420px;
+      background: rgba(0,0,0,.18); border-radius: 9px; padding: 5px 10px; font-size: 13px; }
+    #skilltree .keyrow svg { width: 32px; height: 32px; }
+    #skilltree .keyrow small { display: block; font-size: 12px; opacity: .85; }
+    #skilltree .keyrow .cost { margin: 0; }
+    #skilltree .keyrow.poor .cost { color: #ffb38a; }
+    #skilltree button.buy { font-family: inherit; font-weight: 700; font-size: 13px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+    #skilltree button.buy:hover { background: #ffd052; }
+    #skilltree button.buy:disabled { background: rgba(255,255,255,.18); color: #ffd9c2; cursor: not-allowed; }
+    #skilltree footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; opacity: .9; gap: 12px; }
     #skilltree .close { font-family: inherit; font-weight: 700; font-size: 15px; color: #3a2a10; background: #ffe08a; border: none;
       border-radius: 9px; padding: 8px 16px; cursor: pointer; }
     #skilltree.shake .bank { animation: st-shake .3s; }
@@ -67,11 +76,12 @@ export function createSkillTree({ onBuy, onClose }) {
     <header><h2>Workbench</h2><div class="bank">${GRAIN}<span class="n">0</span>&nbsp;sand</div></header>
     <div class="msg"></div>
     <div class="cols"></div>
+    <div class="keyrow" style="display:none"></div>
     <footer><span class="hint">Bring sand here to pay for upgrades: press F at the bench to put in the sand you're holding.</span>
       <button class="close">Back to work (E)</button></footer>
   </div>`;
   document.body.append(el);
-  const cols = el.querySelector('.cols'), bankN = el.querySelector('.bank .n'), msg = el.querySelector('.msg');
+  const cols = el.querySelector('.cols'), bankN = el.querySelector('.bank .n'), msg = el.querySelector('.msg'), keyRow = el.querySelector('.keyrow');
   el.querySelector('.close').onclick = () => onClose();
   let up = null, msgTimer = 0, station = 'bench';
   const title = el.querySelector('h2'), hint = el.querySelector('.hint');
@@ -97,6 +107,14 @@ export function createSkillTree({ onBuy, onClose }) {
       const now = cost === null ? '&#10003; Fully upgraded' : owned === idx.length ? '&#10003; All bought here' : b.levels[lvl + 1].soon ? 'Coming soon' : `Level ${owned + 1} of ${idx.length}`;
       return `<div class="col">${ICONS[b.id]}<h3>${b.title}</h3><div class="now">${now}</div><div class="nodes">${nodes}</div></div>`;
     }).join('');
+    const offer = station === 'bench' && keyOffer();
+    keyRow.style.display = offer ? 'grid' : 'none';
+    if (offer) {
+      const kc = nextCost(up, 'key'), poor = up.bank + 1e-9 < kc;
+      keyRow.className = `keyrow ${poor ? 'poor' : ''}`;
+      keyRow.innerHTML = `${ICONS.key}<div><b>Hut key</b><small>opens the shop hut</small></div><div class="cost">${GRAIN}${kc}</div><button class="buy" ${poor ? 'disabled' : ''}>${poor ? `need ${kc}` : 'Buy'}</button>`;
+      keyRow.querySelector('button').onclick = () => onBuy('key');
+    }
     cols.querySelectorAll('button.node').forEach((btn) => { btn.onclick = () => onBuy(btn.dataset.b); });
   }
   function say(text) {

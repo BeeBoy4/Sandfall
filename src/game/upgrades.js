@@ -114,7 +114,7 @@ const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 /** The stations that sell upgrades, each with its own menu (all pay from the one sand bank that F fills at the outside workbench):
  *  the workbench outside the hut, and the wall bench and the closet inside it (§7.22). `columns` are branch ids, in order. */
 export const STATIONS = {
-  bench: { title: 'Workbench', columns: ['crack', 'tool', 'mug', 'wall', 'key'] },
+  bench: { title: 'Workbench', columns: ['crack', 'tool', 'mug', 'wall'] }, // the Hut key is a small buy row at the bottom of this menu (skillTree.js), not a column
   wallbench: { title: 'Wall bench', columns: ['wall'] },
   closet: { title: 'Closet', columns: ['boots', 'suit'] },
 };

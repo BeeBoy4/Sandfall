@@ -33,7 +33,7 @@ import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit, hasSack, poolKey } from './game/upgrades.js';
 import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, WALLBENCH_DIR, CLOSET_DIR, CAULDRON_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
 import { createHut } from './render/hut.js';
-import { newHut, giveKey, unlock, doorPrompt } from './game/hut.js';
+import { newHut, giveKey, keyOffer, unlock, doorPrompt } from './game/hut.js';
 import { createShopScreen } from './ui/shop.js';
 import { buyItem } from './game/shop.js';
 import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from './game/pump.js';
@@ -194,6 +194,7 @@ const skillTree = createSkillTree({
     if (r.ok) { if (id === 'key') giveKey(hut); applyStats(); save(); }
     skillTree.result(r, id);
   },
+  keyOffer: () => keyOffer(upgrades, hut),
   onClose: () => closeBench(),
 });
 /** Open a station's menu: 'bench' (the workbench outside), 'wallbench' or 'closet' (inside the hut). */
@@ -315,7 +316,7 @@ function debugFinds(kinds) {
   const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
   treasure.finds.push(...fs); return fs;
 }
-window.__debug = { hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { skillTree, openBench, hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0, stompDepth = 0; // stompDepth: 0..1, how far the foot pump's pedal is pressed (the eye dips a little)
 const _camUp = new THREE.Vector3();

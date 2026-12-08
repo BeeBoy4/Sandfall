@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { newHut, giveKey, unlockBlock, unlock, doorPrompt, hasShopPurchase, hutToSave, hutFromSave } from '../src/game/hut.js';
+import { newHut, giveKey, unlockBlock, unlock, doorPrompt, hasShopPurchase, keyOffer, hutToSave, hutFromSave } from '../src/game/hut.js';
 import { BRANCHES, newUpgrades, buy, nextCost, statsFor, sanitizeUpgrades } from '../src/game/upgrades.js';
 import { HUT_KEY_PRICE } from '../src/config.js';
 import { serialize, deserialize } from '../src/game/save.js';
@@ -98,4 +98,13 @@ test('sanitizeUpgrades keeps the key level and clamps it', () => {
   const d = newUpgrades(); d.levels.key = 1;
   expect(sanitizeUpgrades(d).levels.key).toBe(1);
   d.levels.key = 9; expect(sanitizeUpgrades(d).levels.key).toBe(1);
+});
+
+test('the workbench offers the Hut key as a buy row until you own it or the hut is open', () => {
+  const up = newUpgrades(), hut = newHut();
+  expect(keyOffer(up, hut)).toBe(true);
+  up.bank = HUT_KEY_PRICE; expect(buy(up, 'key').ok).toBe(true); giveKey(hut);
+  expect(keyOffer(up, hut)).toBe(false); // bought: the row is gone
+  unlock(hut); expect(keyOffer(up, hut)).toBe(false);
+  expect(keyOffer(newUpgrades(), { key: false, unlocked: true })).toBe(false); // hut already open
 });

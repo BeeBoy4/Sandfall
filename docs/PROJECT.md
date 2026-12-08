@@ -40,7 +40,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Animations for scooping, throwing, drinking and filling the mug.
   - The hotbar uses drawn icons, centred on screen, with the sand carry counter ("5 / 8") on its left and the treasure counter (a chest, finds in the bag / net size) on its right.
 - **Workbench (skill tree):**
-  - F puts the sand you're holding into the bench; E opens the upgrade screen. Its columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall) and Hut key.
+  - F puts the sand you're holding into the bench; E opens the upgrade screen. Its columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall). Below the columns sits a small buy row for the **Hut key** (key icon, 60 sand, Buy button; greyed "need 60" when short); once bought (or the hut is open) the row disappears.
   - Inside the shop hut two more stations pay from the **same sand bank** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the later walls Stone, Metal, Giant octagon: shown as "Soon", not buyable yet) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
   - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
   - See §4 for the ladders.
@@ -121,7 +121,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Cauldron: bigger can | 10 → 20 → 40 → 80 fuel | 80/10, 200/30, 500/60 |
 | Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
-| Hut key | no key → Hut key (opens the shop hut's chained door; gates nothing else) | 60 sand |
+| Hut key (buy row, not a column) | no key → Hut key (opens the shop hut's chained door; gates nothing else) | 60 sand |
 | Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips in shallow water, more when deeper); stone, metal and giant come with the money shop | 20 |
 
 ## 5. Controls

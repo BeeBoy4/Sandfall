@@ -10,6 +10,11 @@ export function giveKey(hut) {
   return true;
 }
 
+/** Does the workbench still offer the Hut key (its small buy row)? Not once you own it, carry it, or the hut is open. */
+export function keyOffer(up, hut) {
+  return !hut.unlocked && !hut.key && !((up?.levels?.key || 0) >= 1);
+}
+
 /** Why the door can't be unlocked right now: 'open' (already unlocked) or 'nokey', or null when it can. */
 export function unlockBlock(hut) {
   if (hut.unlocked) return 'open';
