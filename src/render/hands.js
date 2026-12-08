@@ -786,7 +786,7 @@ export function createHands() {
         // the pail hangs from the fist by its wire; scooping dips it down and forward and tips it in, pouring tips it over,
         
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
-        if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.08 * k; z -= 0.06 * k; x -= 0.03 * k; pailPitch += 0.55 * k; }
+        if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.07 * k; z -= 0.15 * k; x -= 0.02 * k; pailPitch -= 1.5 * k; } // dip it forward and down, rim tipped away into the water (not toward you, that reads as drinking)
         if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.05 * k; pailPitch += 1.0 * k; }
       }
       if (shown === 'hand' && stroke.on) {
