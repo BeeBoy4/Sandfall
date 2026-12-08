@@ -73,23 +73,30 @@ export function createHut(scene, heightfield) {
   S.box(2 * DH + 0.5, 0.1, 0.6, C.stone, 0, 0.0, D + 0.2);
   // windows: frame, sill; the back one has open shutters
   const GLASS = new THREE.MeshLambertMaterial({ color: '#bfe6f2', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }), panes = [];
-  function windowFrame(axis, fixed, hole, depth) {
-    const cx = (hole.a0 + hole.a1) / 2, cy = (hole.y0 + hole.y1) / 2, w = hole.a1 - hole.a0, h = hole.y1 - hole.y0, f = 0.07;
-    const at = (a, y, ww, hh, d = depth) => (axis === 'x' ? S.box(ww, hh, d, C.dark, a, y, fixed) : S.box(d, hh, ww, C.dark, fixed, y, a));
-    at(cx, hole.y1 + f / 2, w + 2 * f, f); at(cx, hole.y0 - f / 2, w + 2 * f, f);
-    at(hole.a0 - f / 2, cy, f, h); at(hole.a1 + f / 2, cy, f, h);
-    at(cx, cy, w, 0.03, 0.02); at(cx, cy, 0.03, h, 0.02); // a thin cross
-    // the sill: the same on every window, a ledge that runs the full width of the frame, inside and out, flush with the lower frame bar
-    const sy = hole.y0 - f - 0.02, sd = 0.12, wall = T / 2 + 0.03;
-    for (const side of [-1, 1]) (axis === 'x' ? S.box(w + 2 * f + 0.16, 0.05, sd, C.wood1, cx, sy, fixed + side * (wall + sd / 2 - 0.03)) : S.box(sd, 0.05, w + 2 * f + 0.16, C.wood1, fixed + side * (wall + sd / 2 - 0.03), sy, cx));
-    // a glass pane in the middle of the wall (see-through, but the window is closed)
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), GLASS);
+  function windowFrame(axis, fixed, hole, outward) {
+    // ONE frame lining the opening: four jambs INSIDE the hole, as deep as the wall (a hair proud of both faces); planks are cut at the hole edges, so nothing overlaps.
+    const cx = (hole.a0 + hole.a1) / 2, cy = (hole.y0 + hole.y1) / 2, w = hole.a1 - hole.a0, h = hole.y1 - hole.y0, f = 0.07, d = T + 0.04;
+    const at = (a, y, ww, hh, dd, col = C.dark, off = 0) => (axis === 'x' ? S.box(ww, hh, dd, col, a, y, fixed + off) : S.box(dd, hh, ww, col, fixed + off, y, a));
+    at(cx, hole.y1 - f / 2, w, f, d); at(cx, hole.y0 + f / 2, w, f, d); // top and bottom jambs
+    at(hole.a0 + f / 2, cy, f, h - 2 * f, d); at(hole.a1 - f / 2, cy, f, h - 2 * f, d); // left and right jambs
+    // one mullion cross in the glass plane, running into the jambs
+    at(cx, cy, w - 2 * f + 0.02, 0.035, 0.035); at(cx, cy, 0.035, h - 2 * f + 0.02, 0.035);
+    // the sill: one ledge under the bottom jamb, sticking out on the outside (and a short one inside)
+    const sb = 0.05, wall = T / 2 + 0.02;
+    for (const [side, out] of [[outward, 0.12], [-outward, 0.05]]) at(cx, hole.y0 - sb / 2, w + 0.16, sb, out + wall, C.wood1, side * (out + wall) / 2);
+    // a glass pane in the middle of the wall thickness, inside the jambs
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * f, h - 2 * f), GLASS);
     if (axis === 'x') pane.position.set(cx, cy, fixed); else { pane.rotation.y = Math.PI / 2; pane.position.set(fixed, cy, cx); }
     panes.push(pane);
   }
-  windowFrame('x', -D + T / 2, winBack, T + 0.06);
-  windowFrame('z', -(W - T / 2), winLeft, T + 0.06); windowFrame('z', W - T / 2, winRight, T + 0.06);
-  for (const sx of [-1, 1]) S.box(0.78, 0.95, 0.04, C.dark, sx * 1.15, (WIN_Y0 + WIN_Y1) / 2, -D - 0.12, 0, sx * 1.1, 0); // open shutters on the back
+  windowFrame('x', -D + T / 2, winBack, -1);
+  windowFrame('z', -(W - T / 2), winLeft, -1); windowFrame('z', W - T / 2, winRight, 1);
+  // open shutters on the back, hinged on the outer edge of the frame, swung out away from the wall
+  for (const sx of [-1, 1]) {
+    const hx = sx * (0.8 + 0.04), hz = -D - 0.06, len = 0.78, ang = 0.4, dx = sx * Math.cos(ang), dz = -Math.sin(ang);
+    S.box(len, 0.95, 0.04, C.dark, hx + dx * len / 2, (WIN_Y0 + WIN_Y1) / 2, hz + dz * len / 2, 0, sx * ang, 0);
+    for (const hy of [WIN_Y0 + 0.2, WIN_Y1 - 0.2]) S.box(0.08, 0.1, 0.08, C.dark, hx, hy, hz + 0.02);
+  }
   for (const p of panes) g.add(p);
   // floor of planks along z
   { const nx = 12, w = (2 * (W - T)) / nx; for (let i = 0; i < nx; i++) S.box(w, 0.2, 2 * (D - T) + 0.1, i % 2 ? C.floor2 : C.floor1, -(W - T) + w * (i + 0.5), -0.05, 0); }
