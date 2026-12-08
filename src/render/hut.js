@@ -31,12 +31,19 @@ export function createHut(scene, heightfield) {
   function planks(axis, fixed, a0, a1, y0, y1, thick, holes = []) {
     const n = Math.max(1, Math.round((a1 - a0) / 0.29)), w = (a1 - a0) / n;
     for (let i = 0; i < n; i++) {
-      const c = a0 + w * (i + 0.5), col = i % 2 ? C.wood2 : C.wood1;
-      let segs = [[y0, y1]];
-      for (const h of holes) if (c > h.a0 && c < h.a1) segs = segs.flatMap(([s0, s1]) => { const o = []; if (h.y0 > s0) o.push([s0, Math.min(h.y0, s1)]); if (h.y1 < s1) o.push([Math.max(h.y1, s0), s1]); return o; });
-      for (const [s0, s1] of segs) {
-        if (axis === 'x') S.box(w, s1 - s0, thick, col, c, (s0 + s1) / 2, fixed);
-        else S.box(thick, s1 - s0, w, col, fixed, (s0 + s1) / 2, c);
+      const col = i % 2 ? C.wood2 : C.wood1;
+      // cut the plank exactly at the window edges (a plank half in the hole is split, never left sticking into it or leaving a gap round the frame)
+      const cuts = [a0 + w * i, a0 + w * (i + 1)];
+      for (const h of holes) for (const e of [h.a0, h.a1]) if (e > cuts[0] + 1e-4 && e < cuts[cuts.length - 1] - 1e-4) cuts.push(e);
+      cuts.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < cuts.length; k++) {
+        const c = (cuts[k] + cuts[k + 1]) / 2, ww = cuts[k + 1] - cuts[k];
+        let segs = [[y0, y1]];
+        for (const h of holes) if (c > h.a0 && c < h.a1) segs = segs.flatMap(([s0, s1]) => { const o = []; if (h.y0 > s0) o.push([s0, Math.min(h.y0, s1)]); if (h.y1 < s1) o.push([Math.max(h.y1, s0), s1]); return o; });
+        for (const [s0, s1] of segs) {
+          if (axis === 'x') S.box(ww, s1 - s0, thick, col, c, (s0 + s1) / 2, fixed);
+          else S.box(thick, s1 - s0, ww, col, fixed, (s0 + s1) / 2, c);
+        }
       }
     }
   }
@@ -65,17 +72,25 @@ export function createHut(scene, heightfield) {
   S.box(2 * DH + 0.28, 0.16, T + 0.1, C.dark, 0, DOORH + 0.08, D - T / 2);
   S.box(2 * DH + 0.5, 0.1, 0.6, C.stone, 0, 0.0, D + 0.2);
   // windows: frame, sill; the back one has open shutters
+  const GLASS = new THREE.MeshLambertMaterial({ color: '#bfe6f2', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }), panes = [];
   function windowFrame(axis, fixed, hole, depth) {
     const cx = (hole.a0 + hole.a1) / 2, cy = (hole.y0 + hole.y1) / 2, w = hole.a1 - hole.a0, h = hole.y1 - hole.y0, f = 0.07;
     const at = (a, y, ww, hh, d = depth) => (axis === 'x' ? S.box(ww, hh, d, C.dark, a, y, fixed) : S.box(d, hh, ww, C.dark, fixed, y, a));
     at(cx, hole.y1 + f / 2, w + 2 * f, f); at(cx, hole.y0 - f / 2, w + 2 * f, f);
     at(hole.a0 - f / 2, cy, f, h); at(hole.a1 + f / 2, cy, f, h);
     at(cx, cy, w, 0.03, 0.02); at(cx, cy, 0.03, h, 0.02); // a thin cross
+    // the sill: the same on every window, a ledge that runs the full width of the frame, inside and out, flush with the lower frame bar
+    const sy = hole.y0 - f - 0.02, sd = 0.12, wall = T / 2 + 0.03;
+    for (const side of [-1, 1]) (axis === 'x' ? S.box(w + 2 * f + 0.16, 0.05, sd, C.wood1, cx, sy, fixed + side * (wall + sd / 2 - 0.03)) : S.box(sd, 0.05, w + 2 * f + 0.16, C.wood1, fixed + side * (wall + sd / 2 - 0.03), sy, cx));
+    // a glass pane in the middle of the wall (see-through, but the window is closed)
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), GLASS);
+    if (axis === 'x') pane.position.set(cx, cy, fixed); else { pane.rotation.y = Math.PI / 2; pane.position.set(fixed, cy, cx); }
+    panes.push(pane);
   }
   windowFrame('x', -D + T / 2, winBack, T + 0.06);
   windowFrame('z', -(W - T / 2), winLeft, T + 0.06); windowFrame('z', W - T / 2, winRight, T + 0.06);
   for (const sx of [-1, 1]) S.box(0.78, 0.95, 0.04, C.dark, sx * 1.15, (WIN_Y0 + WIN_Y1) / 2, -D - 0.12, 0, sx * 1.1, 0); // open shutters on the back
-  S.box(1.9, 0.06, 0.2, C.dark, 0, WIN_Y0 - 0.1, -D - 0.06);
+  for (const p of panes) g.add(p);
   // floor of planks along z
   { const nx = 12, w = (2 * (W - T)) / nx; for (let i = 0; i < nx; i++) S.box(w, 0.2, 2 * (D - T) + 0.1, i % 2 ? C.floor2 : C.floor1, -(W - T) + w * (i + 0.5), -0.05, 0); }
   // roof: two slopes of coloured boards, a ridge beam, rafters inside

@@ -195,3 +195,22 @@ test('the workbench stands against the hut front wall beside the door, outside, 
   for (const [m, phi] of PALM_SPOTS) expect(groundDistance(HUT_DIR, dirFromPole(m, phi))).toBeGreaterThan(6);
   expect(groundDistance(HUT_DIR, EVAPORATOR_DIR)).toBeGreaterThan(5.5);
 });
+
+test('walking into the shop counter, the back wall and the back corners never gets you behind the counter or out of the hut', () => {
+  const starts = [[0, 1.5], [1.2, -0.5], [-1.2, -0.5], [-2.7, -2.0], [-2.6, -2.7], [2.0, -1.0], [-3.0, 2.2], [0, 2.5]];
+  for (const [sx, sz] of starts) for (let ang = 0; ang < 360; ang += 30) for (const jump of [false, true]) {
+    const d = hutPoint(sx, sz);
+    if (blocked(d, 0)) continue;
+    const s = spawnState(hf); s.pos.copy(d).multiplyScalar(R + hf.groundHeight(d));
+    const to = hutPoint(sx + Math.sin(ang * Math.PI / 180), sz - Math.cos(ang * Math.PI / 180));
+    const f = to.clone().sub(d); f.addScaledVector(d, -f.dot(d)).normalize(); s.forward.copy(f);
+    for (let t = 0; t < 240; t++) {
+      stepPlayer(s, { ...idle, moveZ: 1, sprint: true, jump: jump && t % 20 === 0 }, 1 / 60, hf);
+      const l = hutLocal(s.pos);
+      // never in the strip between the counter's front and the back wall, never through the back / side walls
+      expect(l.z).toBeGreaterThan(-(HUT.hd - HUT.t) + 0.2);
+      expect(Math.abs(l.x)).toBeLessThan(HUT.hw - HUT.t);
+      if (Math.abs(l.x) < HUT.counterHalf) expect(l.z).toBeGreaterThan(HUT.counterZ + 0.5);
+    }
+  }
+});
