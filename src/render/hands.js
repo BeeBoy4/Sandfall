@@ -14,6 +14,7 @@ const CAN_SCALE = [1, 1.12, 1.25, 1.4]; // the held can grows with the Fuel can 
 const CAN_RIG = { x: 0.2, y: -0.06, z: -0.5, rx: 0.6, ry: 0.7, rz: 0 }; // the wrist for the fuel can: palm down, back of the hand up
 const CAN_HOLD = new THREE.Vector3(0, 0, 0); // the can hangs from the fist's grip: lift it into view
 const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.22; // how the carried pump / fuel can are turned toward the camera
+const KEYHOLD = { rx: 0.2, ry: 0.5, rz: 0, bow: new THREE.Vector3(0, 0, 0.0), nudge: new THREE.Vector3(0.004, -0.006, 0.01) }; // key pose in the pinch (window.__keyhold to tune)
 const KEY_CENTRE = new THREE.Vector3(0, -0.005, -0.055); // the middle of the key's shaft (the model lies along -z from its bow)
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
@@ -84,6 +85,8 @@ const POSES = {
   // round the water bottle's body: a looser fist (the bottle is much wider than a mug handle)
   bottle: { fingers: [[0.50, 0.50], [0.55, 0.50], [0.60, 0.50], [0.65, 0.45]], thumb: [0.45, 0.2] },
   // a treasure find resting in a loosely closed hand: the fingers curl up round it from below, the thumb over the top
+  // the Hut key, pinched by its bow between the thumb and the side of the bent index; the other fingers curl loosely below
+  keyPinch: { fingers: [[0.9, 1.0], [1.15, 1.0], [1.25, 1.1], [1.35, 1.1]], thumb: [0.9, 0.3] },
   cradle: { fingers: [[0.78, 0.7], [0.85, 0.72], [0.9, 0.72], [0.95, 0.68]], thumb: [0.7, 0.35] },
 };
 
@@ -685,7 +688,7 @@ export function createHands() {
       else if (carried > 0) target = POSES.pinch;
       const holding = shown === 'hands' && !pairHands && carried <= 0 && (!!findKind || keyHeld); // a treasure find (or the key) rests in the hand
       flyT = Math.min(1, flyT + dt / FIND_FLY); grabT = Math.min(1, grabT + dt / 0.5);
-      if (holding) target = POSES.cradle;
+      if (holding) target = keyHeld ? POSES.keyPinch : POSES.cradle;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
       if (shown === 'hands' && scoopT < 1) target = scoopT < 0.45 ? POSES.reach : POSES.pinch;
       if (pairHands) {
@@ -916,10 +919,12 @@ export function createHands() {
         findMesh.visible = !!findKind && !keyHeld && resting;
         if (keyMesh.visible) {
           rig.updateMatrixWorld(true);
-          _hp.set(0.005, -0.035, -0.05); rig.localToWorld(_hp);
+          // the bow sits at the pinch: between the thumb tip and the side of the index's middle joint
+          thumb.tip.getWorldPosition(_tipA); fingers[0].mid.getWorldPosition(_tipB);
+          _hp.copy(_tipA).add(_tipB).multiplyScalar(0.5);
           if (flying) { const t = ease(flyT); _hp.lerpVectors(flyFrom, _hp, t); _hp.y += 0.06 * Math.sin(t * Math.PI); }
-          keyMesh.rotation.set(0.3, -1.1 + Math.PI, 0.25); // turned 180° (designer): the bow points away, the shaft toward you; gripped at the shaft, held still
-          keyMesh.position.copy(_hp).sub(KEY_CENTRE.clone().applyEuler(keyMesh.rotation));
+          keyMesh.rotation.set(KEYHOLD.rx, KEYHOLD.ry, KEYHOLD.rz); // the shaft points forward, away from the hand, the teeth hang down at the far end
+          keyMesh.position.copy(_hp).add(_v.copy(KEYHOLD.bow).applyEuler(keyMesh.rotation).multiplyScalar(-1)).add(KEYHOLD.nudge);
         }
         if (findMesh.visible) {
           rig.updateMatrixWorld(true);
