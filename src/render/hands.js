@@ -790,7 +790,7 @@ export function createHands() {
         
         x = 0.17; y = REST.y - drop + Math.abs(Math.sin(bobT)) * bobAmp - 0.02; z = -0.37; rx = 0.95; ry = -0.1; rz = -1.4;
         if (fillT < 1) { const k = bell(fillT, 0.35, 0.65); y -= 0.06 * k; z -= 0.16 * k; x -= 0.02 * k; pailPitch -= 1.3 * k; } // the same dip as the mug at the pond: forward and down, rim tipped away into the water
-        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.04 * k; z -= 0.12 * k; pailPitch -= 1.9 * k; } // fling the water AWAY: the cup swings forward and tips its mouth out, away from you
+        if (throwT < 1) { const k = Math.sin(throwT * Math.PI); y += 0.03 * k; z -= 0.07 * k; pailPitch -= 1.1 * k; } // fling the water AWAY: the cup swings forward and tips its mouth out, away from you
       }
       if (shown === 'hand' && stroke.on) {
         // slot 5 with the pump standing on the wall: no pail, just your free hand; the fist rides the handle up and down
