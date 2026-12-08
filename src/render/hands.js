@@ -625,6 +625,7 @@ export function createHands() {
     /** True once the hands are completely out of view (the caller can skip drawing them). */
     isHidden() { return swimK >= 0.995; },
     throwFlick() { throwT = 0; },
+    keyPush() { grabT = 0; }, // putting the key in the lock: just the small dip of the hand, no throw (no sand, no two-hand pose)
     /** The treasure kind in your hand (the last one in the bag), or null for a bare hand. */
     setFind(kind) { setFindKind(kind || null); },
     /** You carry the Hut key (drawn in the empty hand while slot 1 is out and no sand is in it). It slides in from below when you get it. */

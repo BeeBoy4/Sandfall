@@ -526,7 +526,7 @@ function frame(now) {
     }
     if (inp.interact && !swimming) {
       if (nearDoor) {
-        if (unlock(hut).ok) { camera.updateMatrixWorld(); hutView.startUnlock(camera.localToWorld(_keyFrom.set(0.14, -0.16, -0.4))); hands.throwFlick(); save(); } else refuse();
+        if (unlock(hut).ok) { camera.updateMatrixWorld(); hutView.startUnlock(camera.localToWorld(_keyFrom.set(0.14, -0.16, -0.4))); hands.keyPush(); save(); } else refuse();
       }
       else if (nearBench) openBench();
       else if (nearShop) openShop();
