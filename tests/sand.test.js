@@ -227,3 +227,14 @@ test('with the sand sack, scoop and throw work on the sack pool and leave the to
   expect(s.sack).toBe(20); expect(s.carried).toBe(3); expect(s.pile).toBe(80);
   scoop(s, atAngle(2 / R, 1), 20, 'sack'); expect(s.sack).toBe(20); // full: takes no more
 });
+test('throwTarget moves smoothly as the eye walks (no 0.25 m hops from the ray march)', () => {
+  const hf = new Heightfield();
+  const view = (a, e) => { const eye = atAngle(a, 1.7); const up = eye.clone().normalize(); const fwd = new THREE.Vector3(0, -Math.sin(a), Math.cos(a)); return [eye, fwd.multiplyScalar(Math.cos(e)).addScaledVector(up, -Math.sin(e))]; };
+  let prev = null, maxJump = 0;
+  for (let i = 0; i < 100; i++) {
+    const [eye, v] = view(0.06 + i * 0.0001, 0.5), t = throwTarget(eye, v, hf);
+    if (prev) maxJump = Math.max(maxJump, prev.angleTo(t) * R - 0.1); // the eye itself moves 0.1 m per step
+    prev = t;
+  }
+  expect(Math.abs(maxJump)).toBeLessThan(0.05);
+});

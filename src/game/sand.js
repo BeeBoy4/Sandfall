@@ -33,7 +33,16 @@ export function throwTarget(eyePos, viewDir, heightfield) {
   for (let t = 0.25; t <= THROW_RANGE; t += 0.25) {
     _p.copy(eyePos).addScaledVector(v, t);
     const surface = R + Math.max(0, heightfield.groundHeight(_p));
-    if (_p.length() <= surface) return _p.clone().normalize();
+    if (_p.length() <= surface) {
+      // refine inside the last 0.25 m step: the coarse march alone makes the ring hop in 0.25 m jumps while you walk
+      let lo = t - 0.25, hi = t;
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2;
+        _p.copy(eyePos).addScaledVector(v, mid);
+        if (_p.length() <= R + Math.max(0, heightfield.groundHeight(_p))) hi = mid; else lo = mid;
+      }
+      return _p.copy(eyePos).addScaledVector(v, hi).normalize().clone();
+    }
   }
   _up.copy(eyePos).normalize();
   _h.copy(v).addScaledVector(_up, -v.dot(_up));

@@ -735,9 +735,11 @@ export function createHands() {
         x = 0.16; y -= 0.01; z = -0.36; rx = 0.95; ry = -0.1; rz = -1.4;
         mugTilt = 0.35;
         if (fillT < 1) {
-          // dip into the pond: down and forward, rim tipped away so water runs in
+          // dip into the pond: the hand goes out and DOWN toward the water in front (nothing toward the face), and the
+          // mug tips its rim forward and down into it, then comes back: the reverse of the throw (forward and up)
           const k = bell(fillT, 0.35, 0.65);
-          y -= 0.07 * k; z -= 0.05 * k; x -= 0.03 * k; mugTilt = lerp(0.35, -0.7, k);
+          const bt = cup.kind === 'bottle'; // the bottle tips the whole hand, so it needs less tip and less drop to stay on screen
+          y -= (bt ? 0.02 : 0.06) * k; z -= 0.16 * k; x -= 0.02 * k; mugTilt = lerp(0.35, bt ? -0.3 : -0.95, k);
         }
         if (drinkK > 0.001) {
           // at the mouth: tipped further the emptier it is, with a little extra tip on each slurp
@@ -914,9 +916,9 @@ export function createHands() {
         findMesh.visible = !!findKind && !keyHeld && resting;
         if (keyMesh.visible) {
           rig.updateMatrixWorld(true);
-          _hp.set(0.005, -0.035, -0.07); rig.localToWorld(_hp);
+          _hp.set(0.005, -0.035, -0.05); rig.localToWorld(_hp);
           if (flying) { const t = ease(flyT); _hp.lerpVectors(flyFrom, _hp, t); _hp.y += 0.06 * Math.sin(t * Math.PI); }
-          keyMesh.rotation.set(0.3, -1.1, 0.25); // shaft pointing forward-left, the bow toward you; held still
+          keyMesh.rotation.set(0.3, -1.1 + Math.PI, 0.25); // turned 180° (designer): the bow points away, the shaft toward you; gripped at the shaft, held still
           keyMesh.position.copy(_hp).sub(KEY_CENTRE.clone().applyEuler(keyMesh.rotation));
         }
         if (findMesh.visible) {
