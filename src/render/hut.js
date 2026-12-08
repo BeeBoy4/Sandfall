@@ -1,45 +1,21 @@
 // The shop hut: a small low-poly wooden house with a striped awning over its door, a gold coin medallion on the gable and the shop
-// counter inside. Until you unlock it (src/game/hut.js) the door is closed and chained across with a brass padlock; unlocking plays
+// counter, wall bench, closet and trophy shelf inside. Until you unlock it (src/game/hut.js) the door is closed and chained across with a brass padlock; unlocking plays
 // a short animation (the key goes in, the shackle pops, the chains and the lock fall and fade, the door swings open).
 // All the static wood is ONE merged mesh with vertex colours, so the whole hut costs a handful of draw calls.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { placeOnPlanet } from './place.js';
 import { HUT, HUT_DIR, HUT_SPIN, HUT_BENCH_SIDE } from '../world/landmarks.js';
 import { keyGeometry, KEY_MAT } from './keyModel.js';
+import { Batch, C } from './batch.js';
+import { addWallBench, addCloset, closetDoor } from './hutFurniture.js';
 
-const C = {
-  wood1: '#c99660', wood2: '#b8854f', dark: '#6b4524', roof1: '#8a4a2a', roof2: '#79401f', floor1: '#a67b45', floor2: '#94693a',
-  red: '#d9473a', cream: '#f4ead2', gold: '#f2c14e', goldDark: '#b98a1f', metal: '#c4ccd1', burlap: '#c9a36a', pail: '#3f9b6a',
-  sand: '#f1d79a', rope: '#6e5232', iron: '#5f666e', brass: '#d9a638', stone: '#b9a67f', glass: '#9fd3e6',
-};
-
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
-/** A pile of geometries that are merged into one vertex-coloured mesh. */
-class Batch {
-  constructor() { this.list = []; }
-  /** Add a copy of `geo` with one colour, moved to (x,y,z), turned by the Euler angles (rx, ry, rz), optionally scaled. */
-  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, scale = null) {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    g.deleteAttribute('uv');
-    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), scale || _s);
-    g.applyMatrix4(_m);
-    _c.set(color);
-    const n = g.attributes.position.count, arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-    this.list.push(g);
-    return this;
-  }
-  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); }
-  cyl(rt, rb, h, seg, color, x, y, z, rx, ry, rz) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y, z, rx, ry, rz); }
-  mesh(mat) { const m = new THREE.Mesh(mergeGeometries(this.list), mat); m.frustumCulled = true; return m; }
-}
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 const clamp01 = (u) => Math.max(0, Math.min(1, u));
 
 export const DOOR_OPEN = 1.9; // radians the door swings (inward)
+const CLOSET_OPEN = 1.75; // radians the closet's doors swing (outward)
 
 export function createHut(scene, heightfield) {
   const { hw: W, hd: D, t: T, wallH: H, ridgeH: RH, doorHalf: DH, doorH: DOORH } = HUT;
@@ -65,11 +41,13 @@ export function createHut(scene, heightfield) {
     }
   }
   const WIN_Y0 = 1.25, WIN_Y1 = 2.2;
-  const winBack = { a0: -0.8, a1: 0.8, y0: WIN_Y0, y1: WIN_Y1 }, winSide = { a0: -0.95, a1: -0.15, y0: WIN_Y0, y1: WIN_Y1 };
+  const winBack = { a0: -0.8, a1: 0.8, y0: WIN_Y0, y1: WIN_Y1 };
+  // side windows: the left one at the front (the trophy shelf stands further back), the right one above the wall bench
+  const winLeft = { a0: 1.7, a1: 2.5, y0: WIN_Y0, y1: WIN_Y1 }, winRight = { a0: 0.45, a1: 1.35, y0: WIN_Y0, y1: WIN_Y1 };
   // front wall (door gap in the middle), back wall (window), side walls (a window each)
   planks('x', D - T / 2, -W, -DH, -0.5, H, T); planks('x', D - T / 2, DH, W, -0.5, H, T); planks('x', D - T / 2, -DH, DH, DOORH, H, T);
   planks('x', -D + T / 2, -W, W, -0.5, H, T, [winBack]);
-  planks('z', -(W - T / 2), -D + T, D - T, -0.5, H, T, [winSide]); planks('z', W - T / 2, -D + T, D - T, -0.5, H, T, [winSide]);
+  planks('z', -(W - T / 2), -D + T, D - T, -0.5, H, T, [winLeft]); planks('z', W - T / 2, -D + T, D - T, -0.5, H, T, [winRight]);
   // gables (front and back): a triangle from the wall top to the ridge
   const tri = new THREE.Shape(); tri.moveTo(-W, 0); tri.lineTo(W, 0); tri.lineTo(0, RH - H); tri.closePath();
   const triGeo = new THREE.ExtrudeGeometry(tri, { depth: T, bevelEnabled: false });
@@ -95,7 +73,7 @@ export function createHut(scene, heightfield) {
     at(cx, cy, w, 0.03, 0.02); at(cx, cy, 0.03, h, 0.02); // a thin cross
   }
   windowFrame('x', -D + T / 2, winBack, T + 0.06);
-  windowFrame('z', -(W - T / 2), winSide, T + 0.06); windowFrame('z', W - T / 2, winSide, T + 0.06);
+  windowFrame('z', -(W - T / 2), winLeft, T + 0.06); windowFrame('z', W - T / 2, winRight, T + 0.06);
   for (const sx of [-1, 1]) S.box(0.78, 0.95, 0.04, C.dark, sx * 1.15, (WIN_Y0 + WIN_Y1) / 2, -D - 0.12, 0, sx * 1.1, 0); // open shutters on the back
   S.box(1.9, 0.06, 0.2, C.dark, 0, WIN_Y0 - 0.1, -D - 0.06);
   // floor of planks along z
@@ -107,7 +85,7 @@ export function createHut(scene, heightfield) {
     S.box(ws + 0.005, 0.1 + 0.02 * (k % 2), roofLen, k % 2 ? C.roof2 : C.roof1, x, y, 0, 0, 0, -side * a);
   }
   S.box(0.2, 0.2, roofLen + 0.05, C.dark, 0, RH + 0.02, 0, 0, 0, Math.PI / 4);
-  for (const z of [-1.6, -0.55, 0.55, 1.6]) S.box(2 * (W - T) + 0.1, 0.13, 0.13, C.dark, 0, H - 0.06, z); // tie beams
+  for (const z of [-2.4, -1.2, 0, 1.2, 2.4]) S.box(2 * (W - T) + 0.1, 0.13, 0.13, C.dark, 0, H - 0.06, z); // tie beams
   // awning over the door: red / cream stripes sloping down away from the wall, a scalloped valance, two brackets
   { const aw = DH + 0.2, nStr = 8, sw = (2 * aw) / nStr, len = 1.1, tilt = Math.atan2(0.3, len);
     for (let i = 0; i < nStr; i++) {
@@ -129,30 +107,25 @@ export function createHut(scene, heightfield) {
     S.add(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), C.brass, -0.2, 0.95, cz + 0.2); S.cyl(0.012, 0.012, 0.03, 4, C.brass, -0.2, 1.03, cz + 0.2);
     S.box(0.3, 0.04, 0.22, C.cream, 0.15, 0.97, cz + 0.2, 0, 0.3, 0); S.box(0.3, 0.02, 0.22, C.red, 0.15, 0.955, cz + 0.2, 0, 0.3, 0);
   }
-  // back wall shelves either side of the window
-  for (const sx of [-1, 1]) for (const y of [1.3, 1.95]) {
-    S.box(0.95, 0.05, 0.2, C.dark, sx * 1.75, y, -D + T + 0.1);
-    if (y === 1.3) { S.add(new THREE.SphereGeometry(0.15, 7, 5), C.burlap, sx * 1.6, y + 0.16, -D + T + 0.12, 0, 0, 0, new THREE.Vector3(1, 0.9, 0.8)); S.cyl(0.09, 0.09, 0.2, 7, C.glass, sx * 2.0, y + 0.13, -D + T + 0.1); }
-    else { S.cyl(0.08, 0.08, 0.16, 7, C.pail, sx * 1.55, y + 0.11, -D + T + 0.1); S.cyl(0.07, 0.07, 0.14, 7, C.red, sx * 1.8, y + 0.1, -D + T + 0.1); S.box(0.2, 0.12, 0.14, C.wood2, sx * 2.1, y + 0.09, -D + T + 0.1); }
+  // back wall: shelves with sacks and jars left of the counter (the closet stands in the right corner)
+  for (const sx of [-1]) for (const y of [1.3, 1.95]) {
+    S.box(0.95, 0.05, 0.2, C.dark, sx * 2.55, y, -D + T + 0.1);
+    if (y === 1.3) { S.add(new THREE.SphereGeometry(0.15, 7, 5), C.burlap, sx * 2.4, y + 0.16, -D + T + 0.12, 0, 0, 0, new THREE.Vector3(1, 0.9, 0.8)); S.cyl(0.09, 0.09, 0.2, 7, C.glass, sx * 2.8, y + 0.13, -D + T + 0.1); }
+    else { S.cyl(0.08, 0.08, 0.16, 7, C.pail, sx * 2.35, y + 0.11, -D + T + 0.1); S.cyl(0.07, 0.07, 0.14, 7, C.red, sx * 2.6, y + 0.1, -D + T + 0.1); S.box(0.2, 0.12, 0.14, C.wood2, sx * 2.9, y + 0.09, -D + T + 0.1); }
   }
-  // left wall: a shelf unit with sacks and jars (shallow, so you never walk into it)
-  for (const y of [0.55, 1.1, 1.65]) {
-    S.box(0.17, 0.05, 1.5, C.dark, -(W - T) + 0.085, y, 1.0);
-    for (let i = 0; i < 3; i++) {
-      if (y === 1.1) S.add(new THREE.SphereGeometry(0.1, 7, 5), C.burlap, -(W - T) + 0.1, y + 0.1, 0.55 + i * 0.45, 0, 0, 0, new THREE.Vector3(0.8, 0.95, 1));
-      else S.cyl(0.07, 0.07, 0.17, 7, i % 2 ? C.sand : C.pail, -(W - T) + 0.1, y + 0.11, 0.55 + i * 0.45);
-    }
+  // the right wall's tools on pegs hang on the front wall inside, right of the door (a shovel, a broom, a saw)
+  { const z = D - T - 0.04, x0 = 1.9;
+    S.box(1.5, 0.03, 0.03, C.dark, x0 + 0.75, 1.7, z + 0.01);
+    S.box(0.04, 1.3, 0.03, C.wood2, x0 + 0.2, 1.05, z); S.box(0.22, 0.28, 0.02, C.metal, x0 + 0.2, 0.32, z + 0.005);
+    S.box(0.035, 1.2, 0.03, C.wood2, x0 + 0.65, 1.1, z); S.box(0.28, 0.2, 0.04, C.rope, x0 + 0.65, 0.46, z + 0.01);
+    S.box(0.5, 0.1, 0.015, C.metal, x0 + 1.15, 1.35, z + 0.005); S.box(0.12, 0.08, 0.03, C.dark, x0 + 1.42, 1.35, z + 0.005);
   }
-  // right wall: tools on pegs (a shovel, a broom, a saw)
-  { const x = W - T - 0.04;
-    S.box(0.03, 0.03, 1.5, C.dark, x + 0.01, 1.7, 1.0);
-    S.box(0.03, 1.3, 0.04, C.wood2, x, 1.05, 0.55); S.box(0.02, 0.28, 0.22, C.metal, x - 0.005, 0.32, 0.55);
-    S.box(0.03, 1.2, 0.035, C.wood2, x, 1.1, 1.05); S.box(0.04, 0.2, 0.28, C.rope, x - 0.01, 0.46, 1.05);
-    S.box(0.015, 0.1, 0.5, C.metal, x - 0.005, 1.35, 1.5, 0.0, 0, 0.0); S.box(0.03, 0.08, 0.12, C.dark, x - 0.005, 1.35, 1.78);
-  }
+  // the wall bench (right wall) and the closet (back right corner)
+  addWallBench(S); addCloset(S);
   // beams hold a lantern over the middle
   S.cyl(0.006, 0.006, 0.25, 4, C.iron, 0, H - 0.2, -0.3);
   const staticMesh = S.mesh(MAT); g.add(staticMesh);
+  const closetL = closetDoor(-1, MAT), closetR = closetDoor(1, MAT); g.add(closetL, closetR); // the closet's doors swing open while its menu is up
   const L = new Batch(); // the lantern's glow
   L.cyl(0.07, 0.06, 0.16, 6, '#ffd27a', 0, 0, 0); L.cyl(0.085, 0.085, 0.02, 6, C.dark, 0, 0.09, 0); L.cyl(0.07, 0.07, 0.02, 6, C.dark, 0, -0.09, 0);
   const lamp = L.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); lamp.position.set(0, H - 0.43, -0.3); g.add(lamp);
@@ -215,7 +188,7 @@ export function createHut(scene, heightfield) {
   g.updateMatrixWorld(true);
 
   // ---------- state and the unlock animation ----------
-  let phase = 'locked', t = 0, doorAngle = 0, clock = 0;
+  let phase = 'locked', t = 0, doorAngle = 0, clock = 0, closetOpen = false, closetAngle = 0;
   const keyStart = new THREE.Vector3(), keyTilt = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
   const T_KEY = 0.9, T_TURN = 0.5, T_POP = 0.4, T_FALL = T_KEY + T_TURN + T_POP, T_DOOR = T_FALL + 0.55, T_END = T_DOOR + 1.2;
   const fall = chains.map((c, i) => ({ c, y0: c.position.y, x0: c.position.x, tilt: [0.5, 0.35, 0.8][i], spin: [0.4, -0.5, 0.15][i], delay: [0, 0.07, 0.14][i] }));
@@ -267,6 +240,8 @@ export function createHut(scene, heightfield) {
     setUnlocked(on) {
       if (on) { if (phase === 'locked') setOpen(); } else if (phase !== 'locked') resetLocked();
     },
+    /** Open (or close) the closet's doors: while its menu is up. */
+    setClosetOpen(on) { closetOpen = !!on; },
     /** E at the door with the key: `from` is a world point near your hand where the key starts. */
     startUnlock(from) {
       if (phase !== 'locked') return;
@@ -277,6 +252,8 @@ export function createHut(scene, heightfield) {
     },
     update(dt) {
       clock += dt; sign.rotation.y = Math.sin(clock * 1.1) * 0.18;
+      const ct = closetOpen ? CLOSET_OPEN : 0;
+      if (closetAngle !== ct) { closetAngle += Math.sign(ct - closetAngle) * Math.min(Math.abs(ct - closetAngle), dt * 4.5); closetL.rotation.y = -closetAngle; closetR.rotation.y = closetAngle; }
       if (phase !== 'anim') return;
       t += dt;
       if (t >= T_END) { setOpen(); return; }

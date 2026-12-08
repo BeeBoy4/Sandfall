@@ -40,11 +40,12 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - Animations for scooping, throwing, drinking and filling the mug.
   - The hotbar uses drawn icons, centred on screen, with the sand carry counter ("5 / 8") on its left and the treasure counter (a chest, finds in the bag / net size) on its right.
 - **Workbench (skill tree):**
-  - F puts the sand you're holding into the bench; E opens the upgrade screen.
+  - F puts the sand you're holding into the bench; E opens the upgrade screen. Its columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall) and Hut key.
+  - Inside the shop hut two more stations pay from the **same sand bank** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the later walls Stone, Metal, Giant octagon: shown as "Soon", not buyable yet) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
   - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
   - See §4 for the ladders.
 - **The wall (money loop, slice A):**
-  - The workbench sells a **Sandbag wall** for 20 sand. Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
+  - The workbench sells a **Sandbag wall** for 20 sand (the later walls are for the wall bench inside the hut, not built yet). Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build, but while any water is still in the wall no sand goes in it or on it (pump it dry first). Aim into (or at the top of) a drained wall and the ring becomes an octagon matching its inside: thrown sand then goes only inside, lowest spots first, keeping the shape. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
   - The wall comes with a **bailing scoop** (slot 5): E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips near the shore, more the deeper the wall stands: 2x at 1 m, 6x at 3 m), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
@@ -66,7 +67,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Treasure and the trophy shelf (§7.19):**
   - Treasure lies on the whole seabed from the start (never on natural land): shell, bottle with a note, old coins, compass, anchor, treasure chest, golden idol and, only in water about 2.4 m deep or more (roughly 500 m out), the legendary sunken crown (600 coins, about one per 20 drained walls); more and better the deeper the water (a wall-sized patch averages about 0.4 finds at 0.5 m, 2 at 1.4 m, 2.65 at 3 m+). It is generated around you as you walk, the same every time. You only see a find once it is uncovered: inside your wall it fades in over the last half metre of water as you pump and can be picked up once the water is below it; in the open sea it stays hidden. Finds glint with a white star on their middle; picked-up ones never come back.
   - E at a find picks it up into your treasure bag ("E — pick up Compass", a floating "+ Compass (1/3)"). You carry 1 find at first ("Bag full (1/1)"); the shop's Net column sells Small net (30 coins, carry 3), Fishing net (80, 6) and Big net (160, 10), and a rolled net hangs on your belt. The shop has a Treasure section: Sell each kind (5 to 250 coins) or Sell all.
-  - A wooden trophy shelf in the work yard has a spot for each of the eight kinds (the crown has the place of honour on top) (a dark silhouette while empty). Aim at a filled spot: E takes it back into your bag and hand; aim at an empty spot: E puts the find you carry (a kind not yet on display) on the shelf. With slot 1 out your right hand holds the find you picked up last.
+  - A wooden trophy shelf inside the shop hut (left wall) has a spot for each of the eight kinds (the crown has the place of honour on top) (a dark silhouette while empty). Aim at a filled spot: E takes it back into your bag and hand; aim at an empty spot: E puts the find you carry (a kind not yet on display) on the shelf. With slot 1 out your right hand holds the find you picked up last.
 - **Admin view (F3):** colours the ground green (walk), blue (wade), yellow (almost land) or red (water), with the numbers. The number keys toggle layers while it is on: 1 grid, 2 treasure glow (a coloured halo on every nearby find, by rarity, through the ground and water; admin only).
 
 - **Title menu and loading screen:**
@@ -109,7 +110,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|---|
 | Hourglass crack | 8 → 15 → 27 → 45 → 72 → 120 sand/min (the hole and stream grow) | 4, 12, 30, 70, 150 |
 | Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20, 8) → Bucket (24, 12) | 3, 6, 12, 25 sand; then 40, 90, 180 coins |
-| Boots | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
+| Boots (sold at the closet in the hut) | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
 | Net | bare hands (carry 1 find) → Small net (3) → Fishing net (6) → Big net (10) | 30, 80, 160 coins (shop) |
 | Pump | bailing scoop (slot 5, free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall) → foot pump (5, sack 40) → motor pump (8, sack 80, burns fuel, tank 10) → double motor pump (16, sack 160, tank 20); the giant pump comes later | 50 / 120 / 320 / 750 coins (shop) |
@@ -128,7 +129,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 / 5 / 6 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) / fuel can (once you own the motor pump) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the counter inside the hut · at the chained hut door: unlock it with the Hut key (`Locked` without it) · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the counter inside the hut · at the chained hut door: unlock it with the Hut key (`Locked` without it) · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf (inside the hut) · open the wall bench / the closet inside the hut · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
 | F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater from your cupped hands / the scoop / the pump) · next to a placed motor pump: pour in fuel from your can (also a click with the fuel can out) |
 | Click | throw sand · hold at a full cauldron to stir · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
@@ -178,7 +179,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
 | `world/seabed.js` | The natural sea floor: the island and the deepening rings |
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules, the wall hook (`setWall`: wall top is ground, drained inside is dry) |
-| `world/landmarks.js` | Where things are: hourglass, pond, the shop hut and its frame (`HUT`, `hutPoint`, `insideHut`), the workbench (by the hut door), evaporator, shop counter, trophy shelf, palms, pillars |
+| `world/landmarks.js` | Where things are: hourglass, pond, the shop hut and its frame (`HUT`, `hutPoint`, `insideHut`), the workbench (by the hut door), evaporator, the hut's inside stations (`HUT_INSIDE`: counter, closet, wall bench, trophy shelf), palms, pillars |
 | `world/collision.js` | Solid things (circles and wall segments, e.g. the hut) and pushing the player around them; the hut's door blocker |
 | `player/controller.js` | Walking on the sphere, jumping, wading in shallow water, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
@@ -189,6 +190,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/hourglass.js` | The broken hourglass, its growing hole, the sand stream and pile |
 | `render/legs.js` | Your own body, seen when you look down: broad low-poly torso (blue shirt, hem) over long charcoal pants (tucked into rubber boots; wader bib with the waders), bare feet / sandals / rubber boots / waders, walking swing |
 | `render/workbench.js` | The workbench and the sand in its tray |
+| `render/batch.js`, `render/hutFurniture.js` | The hut's palette and merged-mesh helper; the wall bench and the closet (with swinging doors) |
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
 | `render/hut.js` | The shop hut: one merged vertex-coloured mesh (walls, roof, awning, counter, shelves), the medallion, the door, and the chains and padlock with the unlock animation |
 | `render/keyModel.js` | The brass Hut key model (in your hand and in the unlock animation) |
@@ -196,7 +198,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/treasureModels.js` | The eight small low-poly treasure models (one merged mesh each) and their silhouettes |
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
 | `render/cauldron.js` | The fuel cauldron: iron pot on a log fire, paddle, liquid that shows the mix / oil / amber fuel, bubbles |
-| `render/shelf.js` | The trophy shelf: eight spots, models or silhouettes |
+| `render/shelf.js` | The trophy shelf (inside the hut): eight spots, models or silhouettes |
 | `render/ocean.js` | `oceanPoint`: where a direction meets the faceted ocean mesh |
 | `render/hands.js` | First-person hands, tools, mugs, bailing scoop, carried pump sack, left hand, sack, all hand animations |
 | `render/throwFx.js` | The arc of thrown sand, the splash when you fall in |
@@ -209,7 +211,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/benchLabel.js`, `ui/evapLabel.js` | The floating sand counter at the workbench and the tank level at the evaporator |
 | `ui/hud.js`, `ui/hud.css` | Coin counter, water and health bars, red/swim vignettes, key prompts (E / F at things), pass-out fade |
 | `ui/hotbar.js` | Hotbar slots (six, centred), icons, sip dots (grey-green for seawater), sand carry counter (left), treasure counter (right) |
-| `ui/skillTree.js` | The workbench upgrade screen (only what the bench sells; finished branches show "Fully upgraded") |
+| `ui/skillTree.js` | The upgrade screen for the workbench, the wall bench and the closet (only what that station sells; finished branches show "Fully upgraded", unbuilt steps "Soon") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |
 | `ui/treasureIcons.js` | Drawn icons of the eight finds for the shop's Treasure section |

@@ -31,7 +31,7 @@ import { createEvapLabel } from './ui/evapLabel.js';
 import { newEvaporator, tickEvaporator, isBoiling, catchUp, evapStats } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit, hasSack, poolKey } from './game/upgrades.js';
-import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, CAULDRON_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
+import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, WALLBENCH_DIR, CLOSET_DIR, CAULDRON_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
 import { createHut } from './render/hut.js';
 import { newHut, giveKey, unlock, doorPrompt } from './game/hut.js';
 import { createShopScreen } from './ui/shop.js';
@@ -51,7 +51,7 @@ import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, di
 import { createWallView } from './render/wall.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
-import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
+import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, WALLBENCH_RANGE, CLOSET_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -86,7 +86,6 @@ const adminLayers = newAdminLayers(); // admin mode: number keys 1.. toggle thes
 const treasure = newTreasure(); // loose finds, your treasure bag, the shelf, the ids of the seabed finds you took (design §7.19)
 const field = createField(); // the treasure that lies on the seabed around you (generated as you walk, the same every time)
 const treasureView = createTreasureView(scene, heightfield);
-const shelf = createShelf(scene, heightfield);
 function applyAdminLayers() { adminOverlay.setVisible(adminOn && adminLayers.grid); treasureView.setGlows(adminOn && adminLayers.treasure); }
 // Ring showing where thrown sand will land.
 const marker = new THREE.Mesh(new THREE.RingGeometry(THROW_RADIUS * 0.75, THROW_RADIUS, 32), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
@@ -164,6 +163,7 @@ const handSea = newHandSea(); // seawater cupped in your hands (slot 1, transien
 const cauldron = newCauldron(); // the fuel cauldron's pot and your fuel can (design §7.21)
 const hut = newHut(); // the shop hut's lock: whether you carry its key and whether its door is open for good
 const hutView = createHut(scene, heightfield);
+const shelf = createShelf(hutView.group); // the trophy shelf stands inside the hut (§7.22)
 const pumpStation = createPumpStation(scene, heightfield);
 const cauldronView = createCauldron(scene, heightfield);
 const evaporator = createEvaporator(scene, heightfield);
@@ -190,18 +190,19 @@ let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
-    const r = buy(upgrades, id);
+    const r = buy(upgrades, id, skillTree.station); // the menu you opened only sells its own steps; the sand is the one shared bank
     if (r.ok) { if (id === 'key') giveKey(hut); applyStats(); save(); }
     skillTree.result(r, id);
   },
   onClose: () => closeBench(),
 });
-function openBench() {
-  benchOpen = true; skillTree.show(upgrades);
+/** Open a station's menu: 'bench' (the workbench outside), 'wallbench' or 'closet' (inside the hut). */
+function openBench(station = 'bench') {
+  benchOpen = true; skillTree.show(upgrades, station); hutView.setClosetOpen(station === 'closet');
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
 }
 function closeBench() {
-  benchOpen = false; skillTree.hide(); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
+  benchOpen = false; skillTree.hide(); hutView.setClosetOpen(false); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
 }
 
 // --- the shop ---
@@ -454,6 +455,8 @@ function frame(now) {
     const nearHopper = groundDistance(player.pos, evaporator.hopperDir(_hopperPt)) <= HOPPER_RANGE; // F pours at the funnel beside the pot
     evapNear = nearEvap || nearHopper;
     const nearShop = inHut && groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE; // the counter is inside the hut
+    const nearWallBench = inHut && groundDistance(player.pos, WALLBENCH_DIR) <= WALLBENCH_RANGE; // so are the wall bench, the closet and the trophy shelf (their circles never overlap)
+    const nearCloset = inHut && groundDistance(player.pos, CLOSET_DIR) <= CLOSET_RANGE;
     const nearCauldron = !swimming && !!stats.cauldronOn && groundDistance(player.pos, CAULDRON_DIR) <= FUEL.range;
     // hold click next to a complete cauldron: stir (whatever is in your hand; the click does nothing else meanwhile)
     const stirring = nearCauldron && !!inp.fireHeld && !stirBlock(cauldron, stats.cauldron);
@@ -462,7 +465,7 @@ function frame(now) {
     const findNow = swimming ? null : findInReach(treasure, heightfield, player.pos, player.forward, field.list); // a find you could pick up (uncovered, in reach)
     // the trophy shelf: aim at a filled spot to take it back, at an empty one (or just stand at the shelf) to put a find there
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const nearShelf = !swimming && groundDistance(player.pos, SHELF_DIR) <= TREASURE.shelfRange;
+    const nearShelf = !swimming && inHut && groundDistance(player.pos, SHELF_DIR) <= TREASURE.shelfRange;
     const aimSpot = nearShelf ? shelf.aim(camera.position, _view) : null;
     const shelfTakeKind = aimSpot && treasure.shelf.includes(aimSpot) ? aimSpot : null;
     const shelfPutNow = nearShelf && !shelfTakeKind ? shelfPutKind(treasure, aimSpot) : null;
@@ -525,6 +528,8 @@ function frame(now) {
       }
       else if (nearBench) openBench();
       else if (nearShop) openShop();
+      else if (nearWallBench) openBench('wallbench');
+      else if (nearCloset) openBench('closet');
       else if (nearCauldron) { if (takeFuel(cauldron, stats.cauldron).ok) { hands.scoopWater(); save(); } else refuse(); }
       else if (findNow && !bagFull(treasure, stats.bagMax)) {
         // into the treasure bag (a full bag leaves it lying there)
@@ -648,6 +653,8 @@ function frame(now) {
     else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: seaAvailable(src) }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
     else if (nearDoor) hintText = doorPrompt(hut);
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
+    else if (nearWallBench) hintText = 'E — wall bench';
+    else if (nearCloset) hintText = 'E — closet';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
     else if (canHandScoop) hintText = 'E — scoop water';

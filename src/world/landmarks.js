@@ -18,7 +18,7 @@ export const HUT_SPOT = [21.15, 0.5547];
 export const HUT_DIR = dirFromPole(...HUT_SPOT);
 /** The shop hut (a small wooden house, the door on the front = local +z). Local frame: origin at the hut's centre on the
  *  ground, +x to the right of the front, +z the front, +y up. Walls are `t` thick, outer faces at x = ±hw and z = ±hd. */
-export const HUT = { hw: 2.9, hd: 2.3, t: 0.2, wallH: 2.7, ridgeH: 3.85, doorHalf: 0.9, doorH: 2.05, counterZ: -1.65, counterHalf: 1.5 };
+export const HUT = { hw: 3.7, hd: 3.3, t: 0.2, wallH: 2.7, ridgeH: 4.0, doorHalf: 0.9, doorH: 2.05, counterZ: -2.65, counterHalf: 1.5 };
 const _Y = new THREE.Vector3(0, 1, 0);
 /** Orientation of an object standing on the planet at `dir`, turned by `spin` about its own up axis (same as render/place.js). */
 function frameQuat(dir, spin) {
@@ -56,17 +56,26 @@ export const HUT_BENCH_SIDE = hutPoint(2.1, HUT.hd + 0.4).distanceTo(_evap) >= h
 export const WORKBENCH_SPIN = HUT_SPIN;
 export const WORKBENCH_LOCAL = [HUT_BENCH_SIDE * 2.05, HUT.hd + 0.4];
 export const WORKBENCH_DIR = hutPoint(...WORKBENCH_LOCAL);
-/** The shop counter inside the hut, against the back wall: E here opens the shop. */
-export const SHOP_DIR = hutPoint(0, HUT.counterZ);
+/** The inside of the hut (§7.22), hut-local {x, z}: the counter against the back wall, the closet in the back right corner, the wall bench on the right wall, the trophy
+ *  shelf on the left wall. `stand` is the spot in front of each where E works (its range circle is centred there; the circles never overlap); `x`/`z` is the middle of the piece. */
+export const HUT_INSIDE = {
+  counter: { stand: [0, HUT.counterZ + 0.9] },
+  closet: { x: 2.6, z: -2.8, w: 1.4, d: 0.6, stand: [2.5, -1.8] }, // a tall wardrobe against the back wall, doors facing the front
+  wallBench: { x: 3.1, z: 0.9, len: 2.0, d: 0.8, stand: [2.15, 0.9] }, // a long table against the right wall, you stand to its left
+  shelf: { x: -3.22, z: 0.1, rot: Math.PI / 2, scale: 0.9, stand: [-2.15, 0.1] }, // the trophy shelf against the left wall, its front facing +x
+};
+/** The shop counter inside the hut, against the back wall: E in front of it opens the shop. */
+export const SHOP_DIR = hutPoint(...HUT_INSIDE.counter.stand);
+/** The wall bench (the later walls, for sand) and the closet (boots and the suit, for sand) inside the hut: E at the spot in front of them opens their menus. */
+export const WALLBENCH_DIR = hutPoint(...HUT_INSIDE.wallBench.stand);
+export const CLOSET_DIR = hutPoint(...HUT_INSIDE.closet.stand);
+/** The trophy shelf (§7.19), inside the hut against the left wall (the spot in front of it). */
+export const SHELF_DIR = hutPoint(...HUT_INSIDE.shelf.stand);
 /** The spot just outside the closed door where "Locked" / "E — unlock" shows. */
 export const HUT_DOOR_LOCAL = [0, HUT.hd + 0.5];
 export const HUT_DOOR_DIR = hutPoint(...HUT_DOOR_LOCAL);
 export const EVAPORATOR_SPOT = [24.95, 0.3181];
 export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
-/** The trophy shelf (§7.19): left of the workbench, 6 m from it, its front facing the hourglass. */
-export const SHELF_SPOT = [18.61, -0.1077];
-export const SHELF_DIR = dirFromPole(...SHELF_SPOT);
-
 /** The fuel cauldron (§7.21): at the back of the yard, behind the gap between the workbench and the trophy shelf: 5 m or more from every station's circle and 12 m from any palm. */
 export const CAULDRON_SPOT = [23, 0.1];
 export const CAULDRON_DIR = dirFromPole(...CAULDRON_SPOT);

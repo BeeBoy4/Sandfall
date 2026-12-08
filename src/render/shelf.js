@@ -1,8 +1,7 @@
-// The trophy shelf (design §7.19): a wooden three-tier shelf in the work yard with one spot for each of the eight finds (the sunken crown has the place of honour on top). An
+// The trophy shelf (design §7.19): a wooden three-tier shelf inside the shop hut, against its left wall, with one spot for each of the eight finds (the sunken crown has the place of honour on top). An
 // empty spot shows the kind as a dark see-through silhouette on a pale backboard; a displayed find shows its model.
 import * as THREE from 'three';
-import { placeOnPlanet } from './place.js';
-import { SHELF_DIR, SHELF_SPOT } from '../world/landmarks.js';
+import { HUT_INSIDE } from '../world/landmarks.js';
 import { buildModel, buildSilhouette } from './treasureModels.js';
 import { KIND_IDS } from '../game/treasure.js';
 
@@ -20,7 +19,8 @@ export const SHELF_SPOTS = {
   crown: [0, 2],
 };
 
-export function createShelf(scene, heightfield) {
+/** `hut` is the hut's group (the shelf is its child, so it stands on the hut's floor). */
+export function createShelf(hut) {
   const g = new THREE.Group();
   const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
   const D = 0.5;
@@ -40,8 +40,9 @@ export function createShelf(scene, heightfield) {
     else box(0.2, 0.012, 0.02, PLAQUE, x, y - 0.045, D / 2 - 0.0); // a little brass plate on the shelf edge
     spots[id] = { model, ghost };
   }
-  placeOnPlanet(g, SHELF_DIR, heightfield.groundHeight(SHELF_DIR), Math.PI + SHELF_SPOT[1]);
-  scene.add(g);
+  const at = HUT_INSIDE.shelf; // against the left wall, front facing into the room, a bit smaller than it was outside to fit
+  g.position.set(at.x, 0, at.z); g.rotation.y = at.rot; g.scale.setScalar(at.scale);
+  hut.add(g);
   g.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), eyeL = new THREE.Vector3(), viewL = new THREE.Vector3(), q = new THREE.Vector3();
   const centre = Object.fromEntries(KIND_IDS.map((id) => [id, new THREE.Vector3(SHELF_SPOTS[id][0], TIERS[SHELF_SPOTS[id][1]] + 0.13, 0.05)])); // the middle of each spot (shelf space)

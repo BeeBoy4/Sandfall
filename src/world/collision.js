@@ -1,8 +1,8 @@
-// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator, the shop hut (wall segments, the counter, a door blocker
-// that is switched off once the hut is unlocked), the trophy shelf and the cauldron. Obstacles with a finite `top` (kind 'ring')
+// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator, the shop hut (wall segments, the counter, the wall bench, the closet, the trophy
+// shelf, a door blocker that is switched off once the hut is unlocked) and the cauldron. Obstacles with a finite `top` (kind 'ring')
 // can be jumped over; none are in use right now.
 import * as THREE from 'three';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHELF_DIR, CAULDRON_DIR, HUT, hutPoint, dirFromPole, groundDistance } from './landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, CAULDRON_DIR, HUT, HUT_INSIDE, hutPoint, dirFromPole, groundDistance } from './landmarks.js';
 import { PLANET_RADIUS as R } from '../config.js';
 
 export const PLAYER_RADIUS = 0.35;
@@ -14,7 +14,6 @@ export const OBSTACLES = [
   ...HOURGLASS_PILLARS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.6, top: Infinity })),
   { kind: 'circle', dir: WORKBENCH_DIR, radius: 0.75, top: Infinity },
   { kind: 'circle', dir: EVAPORATOR_DIR, radius: 0.95, top: Infinity },
-  { kind: 'circle', dir: SHELF_DIR, radius: 1.2, top: Infinity }, // the trophy shelf
   { kind: 'circle', dir: CAULDRON_DIR, radius: 0.75, top: Infinity }, // the fuel cauldron on its fire
   ...hutObstacles(),
 ];
@@ -27,14 +26,17 @@ export function segmentObstacle(a, b, radius, id = null) {
   const dir = A.clone().add(B).normalize();
   return { kind: 'segment', a: A, b: B, ab, abLen2: ab.lengthSq(), dir, radius: A.distanceTo(B) * R / 2 + radius, thick: radius, id, top: Infinity };
 }
-/** The hut's walls (centre lines of the 0.2 m planks), the front wall with the door gap, the counter and the door blocker. */
+/** The hut's walls (centre lines of the 0.2 m planks), the front wall with the door gap, the counter, the closet, the wall bench, the shelf and the door blocker. */
 function hutObstacles() {
-  const cx = HUT.hw - HUT.t / 2, cz = HUT.hd - HUT.t / 2, dh = HUT.doorHalf, W = 0.06;
+  const cx = HUT.hw - HUT.t / 2, cz = HUT.hd - HUT.t / 2, dh = HUT.doorHalf, W = 0.06, cl = HUT_INSIDE.closet, wb = HUT_INSIDE.wallBench, sh = HUT_INSIDE.shelf;
   const seg = (x1, z1, x2, z2, r = W, id = null) => segmentObstacle(hutPoint(x1, z1), hutPoint(x2, z2), r, id);
   return [
     seg(-cx, cz, -dh, cz), seg(dh, cz, cx, cz), // the front wall either side of the door
     seg(-cx, cz, -cx, -cz), seg(cx, cz, cx, -cz), seg(-cx, -cz, cx, -cz), // sides and back
     seg(-HUT.counterHalf, HUT.counterZ, HUT.counterHalf, HUT.counterZ, 0.5), // the counter
+    seg(cl.x - cl.w / 2 + 0.3, cl.z, cl.x + cl.w / 2 - 0.3, cl.z, 0.3), // the closet (back right corner)
+    seg(wb.x, wb.z - wb.len / 2 + 0.4, wb.x, wb.z + wb.len / 2 - 0.4, 0.4), // the wall bench (right wall)
+    seg(sh.x, sh.z - 1.0, sh.x, sh.z + 1.0, 0.28), // the trophy shelf (left wall)
     seg(-dh, cz, dh, cz, W, HUT_DOOR_ID), // the closed (chained) door
   ];
 }

@@ -36,7 +36,7 @@ export const BRANCHES = [
     show: (l) => `carry ${l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`,
   },
   {
-    id: 'boots', title: 'Boots', unit: 'm',
+    id: 'boots', title: 'Boots', unit: 'm', station: 'closet', // the closet in the shop hut (§7.22)
     levels: [
       { name: 'Bare feet', wadeDist: WADE_DIST, speedMult: 1, bootsLook: 'bare' },
       { name: 'Sandals', wadeDist: 1.2, speedMult: 1.08, bootsLook: 'sandals' },
@@ -61,15 +61,31 @@ export const BRANCHES = [
   },
   {
     // The wall (design §7.5 / §7.16): an octagon of sandbags placed in the water touching your land (hotbar slot 4).
-    // Level 0 = no wall. Stone, metal and the giant octagon come with the money shop.
+    // Level 0 = no wall. The first wall (sandbags) is sold at the outside workbench so you can have one before the hut key; the later walls are
+    // sold at the wall bench inside the hut (§7.22). Stone, metal and the giant octagon are not built yet: `soon` cards that can't be bought.
     id: 'wall', title: 'Wall',
     levels: [
       { name: 'No wall', wall: null, wallRadius: 0, wallWater: 0 },
       { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER },
+      { name: 'Stone wall', soon: true, station: 'wallbench' },
+      { name: 'Metal wall', soon: true, station: 'wallbench' },
+      { name: 'Giant octagon', soon: true, station: 'wallbench' },
     ],
-    costs: [20],
-    value: (l) => l.wallRadius,
-    show: (l) => (l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
+    costs: [20, 60, 150, 400],
+    value: (l) => l.wallRadius || 0,
+    show: (l) => (l.soon ? 'coming soon' : l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
+  },
+  {
+    // The suit (design §7.12 ladder, not built yet): sold at the closet in the shop hut. Only the first level (no suit) works; the rest are `soon` cards.
+    id: 'suit', title: 'Suit', station: 'closet',
+    levels: [
+      { name: 'No suit', suit: null },
+      { name: 'Wetsuit', soon: true },
+      { name: 'Diving suit', soon: true },
+    ],
+    costs: [40, 120],
+    value: () => 0,
+    show: (l) => (l.soon ? 'coming soon' : 'just your clothes'),
   },
   {
     // The key to the shop hut's chained door (src/game/hut.js): paid from the bench's sand like the rest. Buying it puts the key in your hand
@@ -95,6 +111,23 @@ export const SHOP_TOOLS = [
 
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
 
+/** The stations that sell upgrades, each with its own menu (all pay from the one sand bank that F fills at the outside workbench):
+ *  the workbench outside the hut, and the wall bench and the closet inside it (§7.22). `columns` are branch ids, in order. */
+export const STATIONS = {
+  bench: { title: 'Workbench', columns: ['crack', 'tool', 'mug', 'wall', 'key'] },
+  wallbench: { title: 'Wall bench', columns: ['wall'] },
+  closet: { title: 'Closet', columns: ['boots', 'suit'] },
+};
+/** Which station sells level `i` of branch `b`: the level's own `station`, else the branch's, else the workbench. */
+export const levelStation = (b, i) => b.levels[i]?.station || b.station || 'bench';
+/** The level indices of branch `id` that a station shows (e.g. the wall: 0..1 at the workbench, 2..4 at the wall bench). */
+export function stationLevels(id, station) {
+  const b = byId[id];
+  return b.levels.map((_, i) => i).filter((i) => levelStation(b, i) === station);
+}
+/** The highest level of a branch that actually works (the `soon` cards after it can't be bought). */
+export const maxLevel = (b) => { let m = b.levels.length - 1; while (m > 0 && b.levels[m].soon) m--; return m; };
+
 export function newUpgrades() {
   // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump, 4 double motor pump; 5 (giant) is in config PUMPS but not for sale yet);
   // net = treasure net steps owned (0..3, TREASURE.net in config.js: how many finds the bag holds); furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js); cauldron = the four fuel cauldron ladders { size, recipe, can: 0..3, stir: 0..1 } (FUEL.upgrades)
@@ -106,7 +139,7 @@ export function statsFor(up) {
   const s = {};
   for (const b of BRANCHES) {
     const lvl = b.levels[Math.min(up.levels[b.id] || 0, b.levels.length - 1)];
-    for (const [k, v] of Object.entries(lvl)) if (k !== 'name') s[k] = v;
+    for (const [k, v] of Object.entries(lvl)) if (k !== 'name' && k !== 'soon' && k !== 'station') s[k] = v;
   }
   const st = up.shop?.tool || 0;
   if (st > 0) for (const [k, v] of Object.entries(SHOP_TOOLS[Math.min(st, SHOP_TOOLS.length) - 1])) if (k !== 'name') s[k] = v; // the shop's steps look and work like the last workbench step, but more
@@ -127,10 +160,14 @@ export function nextCost(up, id) {
   return l < b.costs.length ? b.costs[l] : null;
 }
 
-/** Buy the next level of a branch with banked sand. Returns {ok} or {ok:false, reason:'max'|'poor'}. */
-export function buy(up, id) {
+/** Buy the next level of a branch with banked sand (the one shared bank, whichever station you stand at). `station` (optional) is the station whose menu was used:
+ *  a level sold at another station is refused. Returns {ok} or {ok:false, reason:'max'|'soon'|'station'|'poor'}. */
+export function buy(up, id, station = null) {
   const cost = nextCost(up, id);
   if (cost === null) return { ok: false, reason: 'max' };
+  const b = byId[id], next = b.levels[up.levels[id] + 1];
+  if (station && levelStation(b, up.levels[id] + 1) !== station) return { ok: false, reason: 'station' };
+  if (next?.soon) return { ok: false, reason: 'soon' }; // not built yet
   if (up.bank + 1e-9 < cost) return { ok: false, reason: 'poor' };
   up.bank = Math.max(0, up.bank - cost);
   up.levels[id]++;
@@ -169,7 +206,7 @@ export function sanitizeUpgrades(d) {
   }
   for (const b of BRANCHES) {
     const l = d.levels?.[b.id];
-    if (Number.isInteger(l)) up.levels[b.id] = Math.max(0, Math.min(b.levels.length - 1, l));
+    if (Number.isInteger(l)) up.levels[b.id] = Math.max(0, Math.min(maxLevel(b), l));
   }
   // bought in the shop (older saves have none); the shop tools only count on top of the last workbench step, the pump only with the wall
   if (d.shop && typeof d.shop === 'object') {

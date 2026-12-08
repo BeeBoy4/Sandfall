@@ -66,7 +66,9 @@ export const MONEY_PER_SIP = 1; // coins for each boiled sip
 export const EVAP_RANGE = 2.8; // metres from the evaporator's centre where F pours
 export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still counts while the game was closed
 // Shop and hand pump (money loop, slice C)
-export const SHOP_RANGE = 2.6; // metres from the shop counter (inside the hut) where E opens the shop; you must be inside the hut
+export const SHOP_RANGE = 1.45; // metres from the spot in front of the shop counter (inside the hut) where E opens the shop; you must be inside the hut
+export const WALLBENCH_RANGE = 1.1; // metres from the spot in front of the wall bench (inside the hut) where E opens its menu
+export const CLOSET_RANGE = 0.95; // metres from the spot in front of the closet (inside the hut) where E opens its menu
 export const HUT_KEY_PRICE = 60; // sand from the workbench's bank: the Hut key opens the shop hut's chained door
 export const HUT_DOOR_RANGE = 1.7; // metres from the spot just outside the door where the locked door prompt works
 export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
@@ -176,5 +178,5 @@ export const TREASURE = {
   // the treasure net (shop): how many finds the bag holds. Level 0 is what you start with; step n costs its `price` (coins)
   bagStart: 1,
   net: [{ name: 'Small net', capacity: 3, price: 30 }, { name: 'Fishing net', capacity: 6, price: 80 }, { name: 'Big net', capacity: 10, price: 160 }],
-  shelfRange: 3.2, // E near the shelf puts your new finds on display
+  shelfRange: 1.35, // metres from the spot in front of the trophy shelf (inside the hut): E there puts your new finds on display
 };

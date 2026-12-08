@@ -1,11 +1,11 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
 import { blocked, OBSTACLES, HUT_DOOR_ID, setObstacleEnabled, segmentObstacle } from '../src/world/collision.js';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, CAULDRON_DIR, POND_DIR, HUT, HUT_DIR, HUT_DOOR_DIR, hutPoint, hutLocal, insideHut, dirFromPole, groundDistance } from '../src/world/landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, WALLBENCH_DIR, CLOSET_DIR, HUT_INSIDE, CAULDRON_DIR, POND_DIR, HUT, HUT_DIR, HUT_DOOR_DIR, hutPoint, hutLocal, insideHut, dirFromPole, groundDistance } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState, stepPlayer } from '../src/player/controller.js';
 import { scoop } from '../src/game/sand.js';
-import { PLANET_RADIUS as R, EVAP_RANGE, SHOP_RANGE, TREASURE, FUEL, HOPPER_RANGE } from '../src/config.js';
+import { PLANET_RADIUS as R, EVAP_RANGE, SHOP_RANGE, WALLBENCH_RANGE, CLOSET_RANGE, TREASURE, FUEL, HOPPER_RANGE } from '../src/config.js';
 
 const hf = new Heightfield();
 const idle = { moveX: 0, moveZ: 0, sprint: false, lookDX: 0, lookDY: 0, jump: false };
@@ -28,7 +28,7 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 4 + 7); // + workbench + evaporator + trophy shelf + fuel cauldron + the hut (5 walls, the counter, the door blocker)
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 3 + 10); // + workbench + evaporator + fuel cauldron + the hut (5 walls, the counter, the closet, the wall bench, the trophy shelf, the door blocker)
 });
 test('the workbench is solid, on dry land, and clear of palms, pond and spawn', () => {
   expect(blocked(WORKBENCH_DIR, 0)).toBe(true);
@@ -37,10 +37,10 @@ test('the workbench is solid, on dry land, and clear of palms, pond and spawn', 
   expect(groundDistance(WORKBENCH_DIR, POND_DIR)).toBeGreaterThan(8);
   expect(groundDistance(WORKBENCH_DIR, dirFromPole(11, 0))).toBeGreaterThan(3);
 });
-test('the work yard: five stations on dry land, close to spawn, clear of everything, use circles apart', () => {
+test('the work yard: three outside stations on dry land, close to spawn, clear of everything, use circles apart', () => {
   const BENCH_RANGE = 2.6; // main.js
-  const st = [[WORKBENCH_DIR, BENCH_RANGE], [EVAPORATOR_DIR, EVAP_RANGE], [SHOP_DIR, SHOP_RANGE], [SHELF_DIR, TREASURE.shelfRange], [CAULDRON_DIR, FUEL.range]];
-  // (the shop counter is inside the hut, where the workbench's range does not reach: main.js ignores the bench while you are inside)
+  const st = [[WORKBENCH_DIR, BENCH_RANGE], [EVAPORATOR_DIR, EVAP_RANGE], [CAULDRON_DIR, FUEL.range]];
+  // (the shop counter, wall bench, closet and trophy shelf are inside the hut: see the next test; main.js ignores the bench while you are inside)
   const spawn = spawnState(hf).pos;
   const obstacles = [...PALM_SPOTS.map(([m, phi]) => dirFromPole(m, phi)), ...HOURGLASS_PILLARS.map(([m, phi]) => dirFromPole(m, phi)), POND_DIR];
   for (const [d, range] of st) {
@@ -51,9 +51,22 @@ test('the work yard: five stations on dry land, close to spawn, clear of everyth
     for (const o of obstacles) expect(groundDistance(d, o)).toBeGreaterThan(range + 1.2);
   }
   for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) {
-    if ((st[i][0] === WORKBENCH_DIR && st[j][0] === SHOP_DIR) || (st[i][0] === SHOP_DIR && st[j][0] === WORKBENCH_DIR)) continue; // gated by insideHut instead (below)
     expect(groundDistance(st[i][0], st[j][0])).toBeGreaterThan(st[i][1] + st[j][1] + 0.5); // standing at one is never in range of another
   }
+});
+test('inside the hut: counter, wall bench, closet and shelf each have a free spot to stand, inside the room, and their E circles never overlap', () => {
+  const st = [[SHOP_DIR, SHOP_RANGE], [WALLBENCH_DIR, WALLBENCH_RANGE], [CLOSET_DIR, CLOSET_RANGE], [SHELF_DIR, TREASURE.shelfRange]];
+  for (const [d, range] of st) {
+    expect(insideHut(d)).toBe(true);
+    expect(blocked(d, 0)).toBe(false); // you can stand on the spot
+    const l = hutLocal(d); // the circle stays between the side walls and short of the front wall
+    expect(Math.abs(l.x) + range).toBeLessThan(HUT.hw - HUT.t + 0.01); expect(l.z + range).toBeLessThan(HUT.hd - HUT.t); // (the counter's circle may reach just behind the back wall: main.js also needs insideHut)
+  }
+  for (let i = 0; i < st.length; i++) for (let j = i + 1; j < st.length; j++) expect(groundDistance(st[i][0], st[j][0])).toBeGreaterThanOrEqual(st[i][1] + st[j][1] - 0.01);
+  // the pieces themselves are solid: the counter, the closet, the wall bench and the shelf (their middles), and the spot in front of each is within reach of the player
+  for (const [x, z] of [[0, HUT.counterZ], [HUT_INSIDE.closet.x, HUT_INSIDE.closet.z], [HUT_INSIDE.wallBench.x, HUT_INSIDE.wallBench.z], [HUT_INSIDE.shelf.x, HUT_INSIDE.shelf.z]]) expect(blocked(hutPoint(x, z), 0)).toBe(true);
+  // the way to each spot is open (you can walk up to the piece and stop a short way from it)
+  for (const [d, range] of st) expect(groundDistance(d, hutPoint(0, 1.5))).toBeGreaterThan(0.5);
 });
 test('slides around a palm', () => {
   const [m, phi] = PALM_SPOTS[0];
@@ -98,7 +111,7 @@ test('a ring obstacle (generic) can be jumped but blocks on the ground', () => {
 test('the fuel cauldron: solid, on dry land, 5 m clear of every other station circle and the evaporator funnel, 12 m from palms', () => {
   expect(blocked(CAULDRON_DIR, 0)).toBe(true);
   expect(hf.groundHeight(CAULDRON_DIR)).toBeGreaterThan(0.3);
-  expect(groundDistance(CAULDRON_DIR, WORKBENCH_DIR)).toBeGreaterThan(5); expect(groundDistance(CAULDRON_DIR, SHELF_DIR)).toBeGreaterThan(5.5);
+  expect(groundDistance(CAULDRON_DIR, WORKBENCH_DIR)).toBeGreaterThan(5);
   expect(groundDistance(CAULDRON_DIR, EVAPORATOR_DIR)).toBeGreaterThan(FUEL.range + EVAP_RANGE + 0.5); expect(groundDistance(CAULDRON_DIR, SHOP_DIR)).toBeGreaterThan(FUEL.range + SHOP_RANGE + 0.5);
   for (const [m, phi] of PALM_SPOTS) expect(groundDistance(CAULDRON_DIR, dirFromPole(m, phi))).toBeGreaterThan(10);
 });
@@ -135,7 +148,7 @@ test('the hut: walls and the counter are solid, the doorway is closed by the doo
   expect(blocked(hutPoint(HUT.hw - 0.1, 0), 0)).toBe(true);
   expect(blocked(hutPoint(0, -HUT.hd + 0.1), 0)).toBe(true); // back wall
   expect(blocked(hutPoint(-2, HUT.hd - 0.1), 0)).toBe(true); // front wall
-  expect(blocked(SHOP_DIR, 0)).toBe(true); // the counter
+  expect(blocked(hutPoint(0, HUT.counterZ), 0)).toBe(true); // the counter
   expect(blocked(hutPoint(0, 0), 0)).toBe(false); // the middle of the room is free
   expect(blocked(hutPoint(0, HUT.hd - 0.1), 0)).toBe(true); // the closed door
   setObstacleEnabled(HUT_DOOR_ID, false);
@@ -154,7 +167,7 @@ test('you cannot walk into the hut while the door is chained, but you can once i
   try {
     for (const x of [0, 0.3, -0.3]) {
       const t = into(x);
-      run(t, { ...idle, moveZ: 1 }, 4);
+      run(t, { ...idle, moveZ: 1 }, 6);
       expect(insideHut(t.pos)).toBe(true);
       expect(groundDistance(t.pos, SHOP_DIR)).toBeLessThan(SHOP_RANGE); // walked up to the counter: in range
       expect(blocked(t.pos, 0)).toBe(false);
@@ -164,12 +177,11 @@ test('you cannot walk into the hut while the door is chained, but you can once i
     expect(hutLocal(u.pos).z).toBeGreaterThan(HUT.hd);
   } finally { setObstacleEnabled(HUT_DOOR_ID, true); }
 });
-test('insideHut: true in the room, false in the doorway, outside and behind the back wall (where the counter would be in range)', () => {
+test('insideHut: true in the room, false in the doorway and outside', () => {
   expect(insideHut(hutPoint(0, 0))).toBe(true);
   expect(insideHut(hutPoint(0, -1.3))).toBe(true);
   expect(insideHut(hutPoint(0, HUT.hd + 0.5))).toBe(false);
   expect(insideHut(hutPoint(0, -HUT.hd - 0.6))).toBe(false);
-  expect(groundDistance(hutPoint(0, -HUT.hd - 0.6), SHOP_DIR)).toBeLessThan(SHOP_RANGE); // close enough through the wall, so the inside check matters
   expect(insideHut(hutPoint(HUT.hw + 0.5, 0))).toBe(false);
 });
 test('the workbench stands against the hut front wall beside the door, outside, out of the doorway, and is reachable', () => {
