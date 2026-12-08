@@ -15,7 +15,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **The planet:**
   - A round planet, 1 km radius. The horizon curves, and you can walk all the way round.
   - Grid of 6 × 1280² cells, about 1.2 m each. The terrain is drawn in chunks, with things behind you or past the horizon skipped.
-  - The home island has the hourglass, a fresh-water pond, palm trees and a small work yard (workbench, evaporator and shop stall side by side, just ahead of where you wake up).
+  - The home island has the hourglass, a fresh-water pond, palm trees and a small work yard (the shop hut with the workbench against its front wall, and the evaporator, just ahead of where you wake up).
 - **Sand loop:**
   - The hourglass drips into a pile: 2 sand per 15 s at the start.
   - E scoops sand (when you're near the pile). Click throws it up to 3.5 m ahead, and a ring shows where it lands.
@@ -54,7 +54,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - At the start the tank holds 30 sips, boils 0.5 sips/s and each sip pays 1 coin; the shop's furnace ladders improve all three (and change how it looks). Steam puffs from the chimney and the fire glows while it boils; it keeps boiling in the menus and while the game is closed (up to 12 h).
   - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near.
 - **The shop and the hand pump (money loop, slice C):**
-  - A market stall with a striped awning stands in the work yard on the home island (21 m from the hourglass). It is solid. E near it opens the shop (E / Esc closes).
+  - The shop is inside a small wooden hut in the work yard on the home island (21 m from the hourglass); the workbench stands against its front wall beside the door. The hut's door is **chained and padlocked** until you buy the **Hut key** at the workbench (60 sand, its own node) and press E at the door (`E — unlock`; the key goes in, the chains fall, the door swings open, for good). Walk in and press E at the counter inside to open the shop (E / Esc closes). Old saves that already bought something in the shop start with the hut open.
   - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750); the Giant shows as "soon".
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
@@ -120,6 +120,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Cauldron: bigger can | 10 → 20 → 40 → 80 fuel | 80/10, 200/30, 500/60 |
 | Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
+| Hut key | no key → Hut key (opens the shop hut's chained door; gates nothing else) | 60 sand |
 | Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips in shallow water, more when deeper); stone, metal and giant come with the money shop | 20 |
 
 ## 5. Controls
@@ -127,7 +128,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 / 5 / 6 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) / fuel can (once you own the motor pump) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the stall · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the counter inside the hut · at the chained hut door: unlock it with the Hut key (`Locked` without it) · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
 | F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater from your cupped hands / the scoop / the pump) · next to a placed motor pump: pour in fuel from your can (also a click with the fuel can out) |
 | Click | throw sand · hold at a full cauldron to stir · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
@@ -138,7 +139,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (246 tests)
+  - `npx vitest run` (326 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -166,6 +167,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `game/evaporator.js` | The evaporator's rules: pouring, furnace ladder stats and look stage, boiling into coins, catch-up for time away, save data |
 | `game/pail.js` | The bailing scoop (file keeps the old name `pail`): scoop seawater (4 sips), pour into the evaporator, save data |
 | `game/handwater.js` | Seawater cupped in the bare hands (1 sip, transient): scoop rules and block reasons, open-sea aim test, spill |
+| `game/hut.js` | The hut lock's rules: key, unlock, door prompt, old-save migration (any shop purchase = already open), save data |
 | `game/shop.js` | The shop's rules: the item list, prices, order and locks, buying with money, selling treasure |
 | `game/treasure.js` | Treasure rules: the seeded world generation per coarse cell (deeper = better), exposure by pumping, pickup reach, the bag, selling value, the shelf (put/take), save data |
 | `game/cauldron.js` | The fuel cauldron's rules: upgrade stats (`cauldronStats`), recipe, self-stirring, pouring what is missing, stirring, taking fuel into the can, prompt text, save data |
@@ -176,8 +178,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `world/cubeSphere.js` | The cube-sphere grid maths (cell ↔ direction) |
 | `world/seabed.js` | The natural sea floor: the island and the deepening rings |
 | `world/heightfield.js` | Height of every cell, adding sand, the shared ground surface, walkable/wading rules, the wall hook (`setWall`: wall top is ground, drained inside is dry) |
-| `world/landmarks.js` | Where things are: hourglass, pond, workbench, evaporator, shop stall, trophy shelf, palms, pillars |
-| `world/collision.js` | Solid things and pushing the player around them |
+| `world/landmarks.js` | Where things are: hourglass, pond, the shop hut and its frame (`HUT`, `hutPoint`, `insideHut`), the workbench (by the hut door), evaporator, shop counter, trophy shelf, palms, pillars |
+| `world/collision.js` | Solid things (circles and wall segments, e.g. the hut) and pushing the player around them; the hut's door blocker |
 | `player/controller.js` | Walking on the sphere, jumping, wading in shallow water, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
 | `render/terrainChunks.js` | Terrain meshes in chunks, low detail far away, horizon culling |
@@ -188,7 +190,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/legs.js` | Your own body, seen when you look down: broad low-poly torso (blue shirt, hem) over long charcoal pants (tucked into rubber boots; wader bib with the waders), bare feet / sandals / rubber boots / waders, walking swing |
 | `render/workbench.js` | The workbench and the sand in its tray |
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, glowing fire and the steam puffs |
-| `render/shop.js` | The market stall: counter, striped awning, goods, swaying coin sign |
+| `render/hut.js` | The shop hut: one merged vertex-coloured mesh (walls, roof, awning, counter, shelves), the medallion, the door, and the chains and padlock with the unlock animation |
+| `render/keyModel.js` | The brass Hut key model (in your hand and in the unlock animation) |
 | `render/pumpStation.js` | The placed pumps: hand (cast iron, lever), foot (pedal, bellows), motor (engine, flywheel, amber fuel tank, smoke), canvas water sack, hose into the water, gush, ghost |
 | `render/treasureModels.js` | The eight small low-poly treasure models (one merged mesh each) and their silhouettes |
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
@@ -211,8 +214,8 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |
 | `ui/treasureIcons.js` | Drawn icons of the eight finds for the shop's Treasure section |
 
-**`tests/`** (21 files, 246 tests):
-- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `treasure`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
+**`tests/`** (26 files, 326 tests):
+- `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `hut`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `treasure`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
 
 **`scripts/`:**
 - `screenshot.mjs`: a headless screenshot of the built game.

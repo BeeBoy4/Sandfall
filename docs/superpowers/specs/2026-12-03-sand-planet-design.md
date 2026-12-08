@@ -269,9 +269,10 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   past about 35-40 degrees you see your body: a broad blue shirt whose hem runs across the view when you look steeply down (the shirt fills the
   bottom of the screen, never showing its top), long charcoal pants (tucked into the rubber boots; green wader bib with the waders), almost upright legs and
   the feet just ahead. The legs swing a little as you walk (more when you run), the torso only bobs a hair, and the whole body is hidden while swimming or passed out.
-- **Station layout (work yard):** the workbench, shop stall and evaporator stand together in a triangle about 6.6 m a side, left of the straight
-  way out from the spawn spot: workbench [18.55 m, 0.245 rad], shop [21.15, 0.5547], evaporator [24.95, 0.3181] (metres from the pole, compass angle),
-  7 to 15 m from where you wake up. Use circles (2.6 / 3.2 / 2.8 m) never overlap, and each is 4 m or more from palms, pond and pillars.
+- **Station layout (work yard):** the shop hut, the evaporator and the workbench stand together left of the straight way out from the spawn spot:
+  hut centre [21.15 m, 0.5547 rad], evaporator [24.95, 0.3181] (metres from the pole, compass angle); the workbench stands against the hut's front wall
+  beside its door (§7.22), so it is about 8 m from the spawn spot, and the trophy shelf and cauldron keep their places. Everything is 7 to 15 m from where you wake up.
+  Use circles never overlap (the shop counter is inside the hut and only works from inside it), and each is 4 m or more from palms, pond and pillars.
   The workbench skill tree shows only what the bench sells (a finished branch shows a tick and "Fully upgraded"); shop steps are not mentioned there.
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40); each sip gives 15.9 of the 100 water points (`SIP_RESTORE`), so the 8-sip canteen fills the bar
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
@@ -381,13 +382,11 @@ coins is the next slice; nothing spends them yet. No tutorial text: only a key p
 - **Admin (F3):** shows the tank level and the money.
 
 ### 7.18 Shop and hand pump (money loop, slice C)
-Spend the coins: a market stall on the island sells the next sand tools and the first pump. No tutorial text: key prompts at
-things, the shop cards, and small counters only.
-- **Stall:** `SHOP_SPOT` = 21.15 m from the pole at compass 0.5547 rad (in the work yard, see §7.14; 4 m or more from palms, pond,
-  pillars, the workbench and the evaporator). Solid (circle obstacle, radius 1.5 m). `render/shop.js`: wooden counter, four posts,
-  a striped red and cream cloth awning with a valance, goods on the counter (a small shovel, a sack of sand, a bucket) and a
-  gold coin sign that sways on two cords. Its front faces the hourglass. About 45 meshes, nothing allocated per frame.
-- **Opening it:** E within `SHOP_RANGE` = 3.2 m of the stall; the key prompt is `E — open the shop`. The screen (`ui/shop.js`) looks
+Spend the coins: a shop **inside a wooden hut** (§7.22) on the island sells the next sand tools and the first pump. No tutorial text: key prompts at
+things, the shop cards, and small counters only. (It was an open market stall before the hut; the coin sign and striped awning moved onto the hut.)
+- **Counter:** inside the hut against the back wall (`SHOP_DIR`, hut-local (0, -1.65)); goods on it (a small shovel, a sack of sand, a bucket, a bell, a ledger).
+  Solid (a thick wall segment, so you stop about 0.85 m from it).
+- **Opening it:** E within `SHOP_RANGE` = 2.6 m of the counter **and inside the hut** (`insideHut`: so never through the walls from outside); the key prompt is `E — open the shop`. The screen (`ui/shop.js`) looks
   like the workbench: wooden board with a striped awning strip, a coin counter, two columns (Sand tools, Pump), cards with drawn
   icons, the price next to a coin, a Buy button. A card is greyed with a padlock while the step before it (or the wall) is missing,
   greyed price when you can't afford it (buying shakes the coin counter), a tick and "Owned" colouring once bought. The last
@@ -568,6 +567,31 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
   paddle / incomplete, partial batch kept across a size upgrade, prompts, save round trip, clamping and old saves); `tests/cauldron.test.js` (recipe, only what is missing from the right sources, stirring only when complete, batch 10, E fills the can
   up to 10, motor takes only fuel and burn rate, prompt, save round trip and old save), `tests/collision.test.js` (the obstacle count, 5 m spacing).
 
+### 7.22 The shop hut, the chained door and the Hut key
+The money shop is inside a small wooden hut that replaces the open stall. The workbench stands against its front wall beside the door. The door starts **locked with chains**; you buy a key at the workbench.
+- **Hut** (`render/hut.js`, geometry in `HUT` in `world/landmarks.js`): centre `HUT_SPOT` = 21.15 m from the pole, compass 0.5547; 5.8 m wide, 4.6 m deep (outer), walls 0.2 m thick and 2.7 m high, a gable roof (ridge 3.85 m) with
+  an overhang, plank walls in two tones, dark corner posts and trim, a plank floor, a back window above the counter with open shutters, a small window in each side wall, tie beams and a hanging lantern,
+  a red and cream striped awning over the door (brackets, no posts in the way), and the gold coin medallion on the front gable (it turns slowly). Inside: the counter (3 m wide) against the back wall, shelves with sacks and jars, a
+  tool rack on one wall. The door is 1.8 m wide and 2.05 m high. The front (door) faces where you wake up (`HUT_SPIN`). Eye height is 1.7 m, walls and the awning leave 0.3 m of clearance, so the camera never clips into a wall (near plane 0.1).
+  All the static wood is **one merged vertex-coloured mesh** (flat shading); the whole hut is a handful of draw calls (the door leaf, the lantern, the medallion, and while locked the chains, padlock and key).
+- **Workbench placement:** `WORKBENCH_DIR` = hut-local (±2.05, front wall + 0.4), on the side of the door **away from the evaporator** (`HUT_BENCH_SIDE`); it faces out like the hut, its back to the wall. Its solid circle (r 0.75) stays 0.95 m or more from the door
+  centre line, so the doorway (1.8 m, a 0.98 m wide free walkway) is never narrowed. The door hinge is on the other side. The floating sand counter (`benchLabel`) is unchanged. `BENCH_RANGE` 2.6 m; the bench does not work from inside the hut,
+  and at the door the door's prompt wins over the bench while the door is locked and nearer than the bench.
+- **Collision** (`world/collision.js`): a new obstacle kind **`segment`** (`segmentObstacle(a, b, radius, id)`: a wall line with a thickness; blocks within `radius` + the player radius of the line, rounded ends; `obstacleNormal` slides you along it). The hut is
+  five wall segments (the front wall has the door gap), the counter, and the **door blocker** (`HUT_DOOR_ID` = 'hutDoor', a segment across the doorway). `setObstacleEnabled(key, on)` now finds an obstacle by its direction or its id. The blocker is on while
+  the door is locked and until the opened door has swung out of the doorway (`hutView.doorBlocked()`).
+- **Rules** (`game/hut.js`, pure): `hut = { key, unlocked }`. `giveKey` (the bench sold you the key), `unlockBlock` ('open' | 'nokey' | null), `unlock` (uses the key up, opens the hut for good), `doorPrompt` ('' open, `E — unlock` with the key, else `Locked`),
+  `hasShopPurchase(upgrades)`, `hutToSave`, `hutFromSave(d, upgrades)`.
+- **The key** is a normal workbench node, its own column **Hut key** (key icon): `Hut key`, **60 sand** (`HUT_KEY_PRICE`), paid from the bench's bank like every bench upgrade (sand spent; upgrades are paid from what is left), available from the start, and it gates nothing else.
+  Buying it gives `hut.key = true`; `upgrades.levels.key` stays 1 afterwards so the bench shows it as owned. With slot 1 (hands) out and no sand in your hand, a small brass key (`render/keyModel.js`) rests in your right hand in place of the treasure find (the cupped hand
+  pose; it slides in when you get it). Not shown with other slots out or sand in the hand (the find rule).
+- **The door:** just outside it (within `HUT_DOOR_RANGE` 1.7 m of the spot 0.5 m in front of the door, and outside the hut) the hint reads `Locked` (no key; E does a hotbar shake) or `E — unlock` (key). E with the key plays a 3.7 s animation: the key flies from your hand to the padlock
+  (0.9 s), turns a quarter (0.5 s), the shackle pops open (0.4 s), the padlock and the three chains (two diagonals and a horizontal, ~25 links each) drop and tumble and fade out (about 1.2 s), then the door swings inward 109 degrees (1.2 s). Chains, padlock and the key are removed after. The key is gone from your
+  hand at once. `hut.unlocked = true` the moment you press E (saved); the doorway collision only opens when the door has swung out of the way.
+- **Saving:** `hut: { key, unlocked }`. **Old saves:** no `hut` field: if the save shows any shop purchase (`up.shop.tool`, `pump`, `net`, any furnace or cauldron step above 0) the hut loads as **already unlocked** (and the bench's key node as owned, no charge) so nobody loses access; else it is locked with no key,
+  and a key you paid for at the bench but did not use yet (`levels.key >= 1`) is still in your pocket.
+- **Tests:** `tests/hut.test.js` (rules, the 60-sand price, buying from the bank, old-save migration, save round trip); `tests/collision.test.js` (segment obstacle, hut walls/counter/door, walking in only when open, `insideHut`, the bench against the wall).
+
 ## 8. Build stages (each playable)
 
 1. **Core**: planet with curved horizon, home island, hourglass sand pile,
@@ -640,7 +664,7 @@ Point 4 of §7.5: the drained seabed holds treasure you can sell or keep. No tut
 - **Picking up:** E with a find within `pickupRange` 2 m of your feet and within about 72 degrees of where you face (`pickupDot` 0.3; under 0.8 m always counts), nearest first. Hint `E — pick up <name>`; a short floating `+ <name>` shows (`hud.toast`).
   It goes into the **bag** (`treasure.bag`, one entry per item); the toast reads `+ Shell (2/3)`. The bag holds `stats.bagMax` finds (shown right of the hotbar as a chest icon with `bag / bagMax`, the number gold when full; the sand counter sits on the left, so the six slots stay centred): 1 to start, more with the **Net** (below). With the bag full the prompt is `Bag full (1/1)`
   and E does nothing (the find stays); selling and putting finds on the shelf free space. Swimming: no pick-up. A find ranks above the shop, shelf and wall hints.
-- **Selling:** the shop screen (E at the stall) gets a **Treasure** section on top (only while the bag is not empty): one row per kind with an icon, `x count`, the value and a Sell button (sells one), plus **Sell all** with the total. Coins go to the wallet
+- **Selling:** the shop screen (E at the counter in the hut) gets a **Treasure** section on top (only while the bag is not empty): one row per kind with an icon, `x count`, the value and a Sell button (sells one), plus **Sell all** with the total. Coins go to the wallet
   (`sellFind`, `sellEverything` in `game/shop.js`).
 - **Trophy shelf:** `SHELF_SPOT` = 18.61 m from the pole at compass -0.1077 (work yard, 6.5 m left of the workbench, clear of everything; front toward the hourglass). Solid (circle obstacle, radius 1.2 m). `render/shelf.js`: a wooden two-shelf unit
   2.5 m wide, 1.5 m tall with a pale backboard; the idol, anchor and chest stand on the lower shelf, shell, bottle, coins and compass on the upper one, and the **sunken crown has the place of honour on top of the unit** (its own brass plate on the front of the top cap); eight spots, one per kind, each with a small brass plate. An empty spot shows the kind as a dark see-through silhouette,

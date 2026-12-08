@@ -1,6 +1,6 @@
 // Workbench upgrades (the skill tree). Pure rules, no DOM. For now upgrades are paid with sand delivered to the
 // bench (the "bank"); money from the steam loop replaces that later.
-import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER, FURNACE_MAX, TREASURE, PUMPS, PUMP_STEPS_FOR_SALE, FUEL } from '../config.js';
+import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER, FURNACE_MAX, TREASURE, PUMPS, PUMP_STEPS_FOR_SALE, FUEL, HUT_KEY_PRICE } from '../config.js';
 import { cauldronStats } from './cauldron.js';
 
 /** Each branch: levels[0] is what you start with; costs[i] buys levels[i + 1]. */
@@ -70,6 +70,18 @@ export const BRANCHES = [
     costs: [20],
     value: (l) => l.wallRadius,
     show: (l) => (l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
+  },
+  {
+    // The key to the shop hut's chained door (src/game/hut.js): paid from the bench's sand like the rest. Buying it puts the key in your hand
+    // (main.js calls giveKey); the level stays owned after the door is unlocked.
+    id: 'key', title: 'Hut key',
+    levels: [
+      { name: 'No key', hutKey: false },
+      { name: 'Hut key', hutKey: true },
+    ],
+    costs: [HUT_KEY_PRICE],
+    value: (l) => (l.hutKey ? 1 : 0),
+    show: (l) => (l.hutKey ? 'opens the shop hut' : 'the shop hut is locked'),
   },
 ];
 /** The next steps of the sand-tool ladder, sold for money in the shop (src/game/shop.js; prices in config SHOP_PRICES).

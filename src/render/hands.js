@@ -6,6 +6,7 @@ import { MUG_SIPS } from '../config.js';
 import { makeBagGeometry } from './wall.js';
 import { modelGeometry, MODEL_MAT } from './treasureModels.js';
 import { buildPumpModel } from './pumpStation.js';
+import { keyGeometry, KEY_MAT } from './keyModel.js';
 
 const HELD_SIZE = 0.075; // the longest side of a treasure find held in the hand (metres in the hand scene)
 const PUMP_HOLD = new THREE.Vector3(-0.035, 0.015, 0); // the carried pump hangs from the fist by its bail, a little left so the arm does not hide it
@@ -13,6 +14,7 @@ const CAN_SCALE = [1, 1.12, 1.25, 1.4]; // the held can grows with the Fuel can 
 const CAN_RIG = { x: 0.2, y: -0.06, z: -0.5, rx: 0.6, ry: 0.7, rz: 0 }; // the wrist for the fuel can: palm down, back of the hand up
 const CAN_HOLD = new THREE.Vector3(0, 0, 0); // the can hangs from the fist's grip: lift it into view
 const PUMP_YAW = Math.PI * 0.82, CAN_YAW = -0.22; // how the carried pump / fuel can are turned toward the camera
+const KEY_CENTRE = new THREE.Vector3(0, -0.005, -0.055); // the middle of the key's shaft (the model lies along -z from its bow)
 const FIND_FLY = 0.25; // seconds a picked-up find takes to fly from the ground into the hand
 
 const GLOVE = new THREE.MeshLambertMaterial({ color: '#d6b883', flatShading: true }); // light canvas: back of the hand and fingers
@@ -553,6 +555,9 @@ export function createHands() {
   const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
   // the treasure find you carry (the one picked up last): drawn in the right hand while slot 1 (the hands) is out and no sand is in them
   const findMesh = new THREE.Mesh(modelGeometry('shell'), MODEL_MAT); findMesh.visible = false; scene.add(findMesh);
+  // the Hut key (bought at the workbench): rests in the same empty right hand, in place of any find, until you use it at the hut door
+  const keyMesh = new THREE.Mesh(keyGeometry(), KEY_MAT); keyMesh.visible = false; scene.add(keyMesh);
+  let keyHeld = false;
   let findKind = null, findScale = 1, flyT = 1, grabT = 1, findSpin = 0;
   const flyFrom = new THREE.Vector3(), _hp = new THREE.Vector3(), findCentre = new THREE.Vector3();
   function setFindKind(kind) {
@@ -619,6 +624,8 @@ export function createHands() {
     throwFlick() { throwT = 0; },
     /** The treasure kind in your hand (the last one in the bag), or null for a bare hand. */
     setFind(kind) { setFindKind(kind || null); },
+    /** You carry the Hut key (drawn in the empty hand while slot 1 is out and no sand is in it). It slides in from below when you get it. */
+    setKey(on) { on = !!on; if (on && !keyHeld) { flyT = 0; grabT = 0; flyFrom.set(0.05, -0.3, -0.5); } keyHeld = on; },
     /** You just took a find (from the seabed or the shelf): it flies from `from` (a point in the hand camera's space, or null: from below) into the hand. */
     pickupFly(kind, from = null) {
       setFindKind(kind); flyT = 0; grabT = 0;
@@ -676,7 +683,7 @@ export function createHands() {
       else if (shown === 'wall' || shown === 'hand') target = POSES.relaxed; // the wall stands in the water / the pump stands on it: empty hand
       if (shown === 'hand' && stroke.on) target = POSES.grip; // working the pump handle: the fist closes round it
       else if (carried > 0) target = POSES.pinch;
-      const holding = shown === 'hands' && !pairHands && carried <= 0 && !!findKind; // a treasure find rests in the hand
+      const holding = shown === 'hands' && !pairHands && carried <= 0 && (!!findKind || keyHeld); // a treasure find (or the key) rests in the hand
       flyT = Math.min(1, flyT + dt / FIND_FLY); grabT = Math.min(1, grabT + dt / 0.5);
       if (holding) target = POSES.cradle;
       if (shown === 'hands' && throwT < 1) target = throwT < 0.35 ? POSES.pinch : POSES.open;
@@ -902,7 +909,16 @@ export function createHands() {
       // the treasure find in the hand: resting in the curl of the fingers, kept upright on screen and still; a fresh pickup flies in
       {
         const flying = flyT < 1 && shown === 'hands' && !pairHands;
-        findMesh.visible = !!findKind && shown === 'hands' && !pairHands && (flying || (carried <= 0 && throwT >= 1 && scoopT >= 1));
+        const resting = shown === 'hands' && !pairHands && (flying || (carried <= 0 && throwT >= 1 && scoopT >= 1));
+        keyMesh.visible = keyHeld && resting;
+        findMesh.visible = !!findKind && !keyHeld && resting;
+        if (keyMesh.visible) {
+          rig.updateMatrixWorld(true);
+          _hp.set(0.005, -0.035, -0.07); rig.localToWorld(_hp);
+          if (flying) { const t = ease(flyT); _hp.lerpVectors(flyFrom, _hp, t); _hp.y += 0.06 * Math.sin(t * Math.PI); }
+          keyMesh.rotation.set(0.3, -1.1, 0.25); // shaft pointing forward-left, the bow toward you; held still
+          keyMesh.position.copy(_hp).sub(KEY_CENTRE.clone().applyEuler(keyMesh.rotation));
+        }
         if (findMesh.visible) {
           rig.updateMatrixWorld(true);
           _hp.set(0, -0.03, -0.085); rig.localToWorld(_hp); // the hollow between the palm and the curled fingers

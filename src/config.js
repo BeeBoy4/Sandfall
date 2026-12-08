@@ -66,7 +66,9 @@ export const MONEY_PER_SIP = 1; // coins for each boiled sip
 export const EVAP_RANGE = 2.8; // metres from the evaporator's centre where F pours
 export const EVAP_OFFLINE_MAX = 12 * 3600; // seconds of boiling that still counts while the game was closed
 // Shop and hand pump (money loop, slice C)
-export const SHOP_RANGE = 3.2; // metres from the stall's centre where E opens the shop
+export const SHOP_RANGE = 2.6; // metres from the shop counter (inside the hut) where E opens the shop; you must be inside the hut
+export const HUT_KEY_PRICE = 60; // sand from the workbench's bank: the Hut key opens the shop hut's chained door
+export const HUT_DOOR_RANGE = 1.7; // metres from the spot just outside the door where the locked door prompt works
 export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
 export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
 export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand

@@ -1,0 +1,286 @@
+// The shop hut: a small low-poly wooden house with a striped awning over its door, a gold coin medallion on the gable and the shop
+// counter inside. Until you unlock it (src/game/hut.js) the door is closed and chained across with a brass padlock; unlocking plays
+// a short animation (the key goes in, the shackle pops, the chains and the lock fall and fade, the door swings open).
+// All the static wood is ONE merged mesh with vertex colours, so the whole hut costs a handful of draw calls.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { placeOnPlanet } from './place.js';
+import { HUT, HUT_DIR, HUT_SPIN, HUT_BENCH_SIDE } from '../world/landmarks.js';
+import { keyGeometry, KEY_MAT } from './keyModel.js';
+
+const C = {
+  wood1: '#c99660', wood2: '#b8854f', dark: '#6b4524', roof1: '#8a4a2a', roof2: '#79401f', floor1: '#a67b45', floor2: '#94693a',
+  red: '#d9473a', cream: '#f4ead2', gold: '#f2c14e', goldDark: '#b98a1f', metal: '#c4ccd1', burlap: '#c9a36a', pail: '#3f9b6a',
+  sand: '#f1d79a', rope: '#6e5232', iron: '#5f666e', brass: '#d9a638', stone: '#b9a67f', glass: '#9fd3e6',
+};
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color();
+/** A pile of geometries that are merged into one vertex-coloured mesh. */
+class Batch {
+  constructor() { this.list = []; }
+  /** Add a copy of `geo` with one colour, moved to (x,y,z), turned by the Euler angles (rx, ry, rz), optionally scaled. */
+  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, scale = null) {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone();
+    g.deleteAttribute('uv');
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), scale || _s);
+    g.applyMatrix4(_m);
+    _c.set(color);
+    const n = g.attributes.position.count, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    this.list.push(g);
+    return this;
+  }
+  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rx, ry, rz); }
+  cyl(rt, rb, h, seg, color, x, y, z, rx, ry, rz) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg), color, x, y, z, rx, ry, rz); }
+  mesh(mat) { const m = new THREE.Mesh(mergeGeometries(this.list), mat); m.frustumCulled = true; return m; }
+}
+
+const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+const clamp01 = (u) => Math.max(0, Math.min(1, u));
+
+export const DOOR_OPEN = 1.9; // radians the door swings (inward)
+
+export function createHut(scene, heightfield) {
+  const { hw: W, hd: D, t: T, wallH: H, ridgeH: RH, doorHalf: DH, doorH: DOORH } = HUT;
+  const g = new THREE.Group();
+  const MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const FADE = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); // chains and the padlock (they fade out)
+  const keyMat = KEY_MAT.clone();
+  const hingeSide = -HUT_BENCH_SIDE; // the door's hinge is on the side away from the workbench (+1 = local +x)
+
+  // ---------- the static hut ----------
+  const S = new Batch();
+  /** Vertical planks (alternating tones) filling [a0,a1] x [y0,y1] of a wall running along x (at z = fixed) or along z (at x = fixed); `holes` cut windows. */
+  function planks(axis, fixed, a0, a1, y0, y1, thick, holes = []) {
+    const n = Math.max(1, Math.round((a1 - a0) / 0.29)), w = (a1 - a0) / n;
+    for (let i = 0; i < n; i++) {
+      const c = a0 + w * (i + 0.5), col = i % 2 ? C.wood2 : C.wood1;
+      let segs = [[y0, y1]];
+      for (const h of holes) if (c > h.a0 && c < h.a1) segs = segs.flatMap(([s0, s1]) => { const o = []; if (h.y0 > s0) o.push([s0, Math.min(h.y0, s1)]); if (h.y1 < s1) o.push([Math.max(h.y1, s0), s1]); return o; });
+      for (const [s0, s1] of segs) {
+        if (axis === 'x') S.box(w, s1 - s0, thick, col, c, (s0 + s1) / 2, fixed);
+        else S.box(thick, s1 - s0, w, col, fixed, (s0 + s1) / 2, c);
+      }
+    }
+  }
+  const WIN_Y0 = 1.25, WIN_Y1 = 2.2;
+  const winBack = { a0: -0.8, a1: 0.8, y0: WIN_Y0, y1: WIN_Y1 }, winSide = { a0: -0.95, a1: -0.15, y0: WIN_Y0, y1: WIN_Y1 };
+  // front wall (door gap in the middle), back wall (window), side walls (a window each)
+  planks('x', D - T / 2, -W, -DH, -0.5, H, T); planks('x', D - T / 2, DH, W, -0.5, H, T); planks('x', D - T / 2, -DH, DH, DOORH, H, T);
+  planks('x', -D + T / 2, -W, W, -0.5, H, T, [winBack]);
+  planks('z', -(W - T / 2), -D + T, D - T, -0.5, H, T, [winSide]); planks('z', W - T / 2, -D + T, D - T, -0.5, H, T, [winSide]);
+  // gables (front and back): a triangle from the wall top to the ridge
+  const tri = new THREE.Shape(); tri.moveTo(-W, 0); tri.lineTo(W, 0); tri.lineTo(0, RH - H); tri.closePath();
+  const triGeo = new THREE.ExtrudeGeometry(tri, { depth: T, bevelEnabled: false });
+  S.add(triGeo, C.wood1, 0, H, D - T); S.add(triGeo, C.wood2, 0, H, -D);
+  for (const z of [D + 0.005, -D + T - 0.005]) for (const x of [-1.4, -0.7, 0.7, 1.4]) { // dark battens on the gable ends
+    const hgt = (RH - H) * (1 - Math.abs(x) / W) - 0.12; S.box(0.06, hgt, 0.02, C.dark, x, H + hgt / 2 + 0.05, z);
+  }
+  // corner posts, top plates, base trim
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.box(0.26, H + 0.55, 0.26, C.dark, sx * (W - 0.1), (H - 0.55) / 2 + 0.0, sz * (D - 0.1));
+  S.box(2 * W + 0.06, 0.13, 0.28, C.dark, 0, H + 0.03, D - 0.1); S.box(2 * W + 0.06, 0.13, 0.28, C.dark, 0, H + 0.03, -D + 0.1);
+  S.box(0.28, 0.13, 2 * D, C.dark, W - 0.1, H + 0.03, 0); S.box(0.28, 0.13, 2 * D, C.dark, -W + 0.1, H + 0.03, 0);
+  S.box(2 * W + 0.08, 0.16, 0.05, C.dark, 0, 0.09, D + 0.02); S.box(2 * W + 0.08, 0.16, 0.05, C.dark, 0, 0.09, -D - 0.02);
+  // door frame: two posts and a header, a threshold step
+  for (const sx of [-1, 1]) S.box(0.14, DOORH + 0.1, T + 0.1, C.dark, sx * (DH + 0.07), (DOORH + 0.1) / 2 - 0.05, D - T / 2);
+  S.box(2 * DH + 0.28, 0.16, T + 0.1, C.dark, 0, DOORH + 0.08, D - T / 2);
+  S.box(2 * DH + 0.5, 0.1, 0.6, C.stone, 0, 0.0, D + 0.2);
+  // windows: frame, sill; the back one has open shutters
+  function windowFrame(axis, fixed, hole, depth) {
+    const cx = (hole.a0 + hole.a1) / 2, cy = (hole.y0 + hole.y1) / 2, w = hole.a1 - hole.a0, h = hole.y1 - hole.y0, f = 0.07;
+    const at = (a, y, ww, hh, d = depth) => (axis === 'x' ? S.box(ww, hh, d, C.dark, a, y, fixed) : S.box(d, hh, ww, C.dark, fixed, y, a));
+    at(cx, hole.y1 + f / 2, w + 2 * f, f); at(cx, hole.y0 - f / 2, w + 2 * f, f);
+    at(hole.a0 - f / 2, cy, f, h); at(hole.a1 + f / 2, cy, f, h);
+    at(cx, cy, w, 0.03, 0.02); at(cx, cy, 0.03, h, 0.02); // a thin cross
+  }
+  windowFrame('x', -D + T / 2, winBack, T + 0.06);
+  windowFrame('z', -(W - T / 2), winSide, T + 0.06); windowFrame('z', W - T / 2, winSide, T + 0.06);
+  for (const sx of [-1, 1]) S.box(0.78, 0.95, 0.04, C.dark, sx * 1.15, (WIN_Y0 + WIN_Y1) / 2, -D - 0.12, 0, sx * 1.1, 0); // open shutters on the back
+  S.box(1.9, 0.06, 0.2, C.dark, 0, WIN_Y0 - 0.1, -D - 0.06);
+  // floor of planks along z
+  { const nx = 12, w = (2 * (W - T)) / nx; for (let i = 0; i < nx; i++) S.box(w, 0.2, 2 * (D - T) + 0.1, i % 2 ? C.floor2 : C.floor1, -(W - T) + w * (i + 0.5), -0.05, 0); }
+  // roof: two slopes of coloured boards, a ridge beam, rafters inside
+  const a = Math.atan2(RH - H, W), ca = Math.cos(a), sa = Math.sin(a), over = 0.5, roofLen = 2 * D + 0.9, Ls = (W + over) / ca, strips = 6, ws = Ls / strips;
+  for (const side of [-1, 1]) for (let k = 0; k < strips; k++) {
+    const sc = ws * (k + 0.5), x = side * (sc * ca - sa * 0.05), y = RH - sc * sa - ca * 0.05 + 0.02 * (k % 2);
+    S.box(ws + 0.005, 0.1 + 0.02 * (k % 2), roofLen, k % 2 ? C.roof2 : C.roof1, x, y, 0, 0, 0, -side * a);
+  }
+  S.box(0.2, 0.2, roofLen + 0.05, C.dark, 0, RH + 0.02, 0, 0, 0, Math.PI / 4);
+  for (const z of [-1.6, -0.55, 0.55, 1.6]) S.box(2 * (W - T) + 0.1, 0.13, 0.13, C.dark, 0, H - 0.06, z); // tie beams
+  // awning over the door: red / cream stripes sloping down away from the wall, a scalloped valance, two brackets
+  { const aw = DH + 0.2, nStr = 8, sw = (2 * aw) / nStr, len = 1.1, tilt = Math.atan2(0.3, len);
+    for (let i = 0; i < nStr; i++) {
+      const col = i % 2 ? C.cream : C.red, x = -aw + sw * (i + 0.5);
+      S.box(sw, 0.04, Math.hypot(len, 0.3), col, x, 2.52 - 0.15, D + len / 2, tilt, 0, 0);
+      S.box(sw, 0.2, 0.03, col, x, 2.22 - 0.1 + 0.0, D + len + 0.01);
+    }
+    for (const sx of [-1, 1]) S.box(0.05, 0.05, 1.25, C.dark, sx * (aw - 0.06), 2.2, D + 0.6, tilt, 0, 0);
+  }
+  // the counter: against the back wall, with goods on it; shelves with sacks and jars; tools on the right wall; a lantern
+  { const cz = HUT.counterZ - 0.05, ch = HUT.counterHalf;
+    S.box(2 * ch, 0.88, 0.7, C.wood1, 0, 0.44, cz);
+    S.box(2 * ch + 0.14, 0.07, 0.85, C.dark, 0, 0.915, cz + 0.02);
+    for (let i = -2; i <= 2; i++) S.box(0.5, 0.5, 0.02, C.dark, i * 0.58, 0.45, cz + 0.36);
+    // goods: a small shovel, a sack of sand, a bucket, a brass bell, a ledger
+    S.box(0.5, 0.025, 0.025, C.wood2, -1.0, 0.97, cz + 0.05, 0, 0.4, 0); S.box(0.16, 0.012, 0.13, C.metal, -0.74, 0.97, cz + 0.11, 0, 0.4, 0);
+    S.add(new THREE.SphereGeometry(0.2, 8, 6), C.burlap, 0.55, 1.12, cz, 0, 0, 0, new THREE.Vector3(1, 0.95, 0.85)); S.cyl(0.05, 0.08, 0.1, 7, C.burlap, 0.55, 1.33, cz); S.box(0.13, 0.02, 0.13, C.rope, 0.55, 1.29, cz, 0, 0.5, 0);
+    S.cyl(0.13, 0.1, 0.24, 9, C.pail, 1.1, 1.06, cz); S.cyl(0.115, 0.115, 0.02, 9, C.sand, 1.1, 1.17, cz);
+    S.add(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), C.brass, -0.2, 0.95, cz + 0.2); S.cyl(0.012, 0.012, 0.03, 4, C.brass, -0.2, 1.03, cz + 0.2);
+    S.box(0.3, 0.04, 0.22, C.cream, 0.15, 0.97, cz + 0.2, 0, 0.3, 0); S.box(0.3, 0.02, 0.22, C.red, 0.15, 0.955, cz + 0.2, 0, 0.3, 0);
+  }
+  // back wall shelves either side of the window
+  for (const sx of [-1, 1]) for (const y of [1.3, 1.95]) {
+    S.box(0.95, 0.05, 0.2, C.dark, sx * 1.75, y, -D + T + 0.1);
+    if (y === 1.3) { S.add(new THREE.SphereGeometry(0.15, 7, 5), C.burlap, sx * 1.6, y + 0.16, -D + T + 0.12, 0, 0, 0, new THREE.Vector3(1, 0.9, 0.8)); S.cyl(0.09, 0.09, 0.2, 7, C.glass, sx * 2.0, y + 0.13, -D + T + 0.1); }
+    else { S.cyl(0.08, 0.08, 0.16, 7, C.pail, sx * 1.55, y + 0.11, -D + T + 0.1); S.cyl(0.07, 0.07, 0.14, 7, C.red, sx * 1.8, y + 0.1, -D + T + 0.1); S.box(0.2, 0.12, 0.14, C.wood2, sx * 2.1, y + 0.09, -D + T + 0.1); }
+  }
+  // left wall: a shelf unit with sacks and jars (shallow, so you never walk into it)
+  for (const y of [0.55, 1.1, 1.65]) {
+    S.box(0.17, 0.05, 1.5, C.dark, -(W - T) + 0.085, y, 1.0);
+    for (let i = 0; i < 3; i++) {
+      if (y === 1.1) S.add(new THREE.SphereGeometry(0.1, 7, 5), C.burlap, -(W - T) + 0.1, y + 0.1, 0.55 + i * 0.45, 0, 0, 0, new THREE.Vector3(0.8, 0.95, 1));
+      else S.cyl(0.07, 0.07, 0.17, 7, i % 2 ? C.sand : C.pail, -(W - T) + 0.1, y + 0.11, 0.55 + i * 0.45);
+    }
+  }
+  // right wall: tools on pegs (a shovel, a broom, a saw)
+  { const x = W - T - 0.04;
+    S.box(0.03, 0.03, 1.5, C.dark, x + 0.01, 1.7, 1.0);
+    S.box(0.03, 1.3, 0.04, C.wood2, x, 1.05, 0.55); S.box(0.02, 0.28, 0.22, C.metal, x - 0.005, 0.32, 0.55);
+    S.box(0.03, 1.2, 0.035, C.wood2, x, 1.1, 1.05); S.box(0.04, 0.2, 0.28, C.rope, x - 0.01, 0.46, 1.05);
+    S.box(0.015, 0.1, 0.5, C.metal, x - 0.005, 1.35, 1.5, 0.0, 0, 0.0); S.box(0.03, 0.08, 0.12, C.dark, x - 0.005, 1.35, 1.78);
+  }
+  // beams hold a lantern over the middle
+  S.cyl(0.006, 0.006, 0.25, 4, C.iron, 0, H - 0.2, -0.3);
+  const staticMesh = S.mesh(MAT); g.add(staticMesh);
+  const L = new Batch(); // the lantern's glow
+  L.cyl(0.07, 0.06, 0.16, 6, '#ffd27a', 0, 0, 0); L.cyl(0.085, 0.085, 0.02, 6, C.dark, 0, 0.09, 0); L.cyl(0.07, 0.07, 0.02, 6, C.dark, 0, -0.09, 0);
+  const lamp = L.mesh(new THREE.MeshBasicMaterial({ vertexColors: true })); lamp.position.set(0, H - 0.43, -0.3); g.add(lamp);
+
+  // ---------- the coin medallion on the gable ----------
+  const sign = new THREE.Group(); sign.position.set(0, 3.12, D + 0.1); g.add(sign);
+  { const B = new Batch();
+    B.cyl(0.4, 0.4, 0.06, 20, C.gold, 0, 0, 0, Math.PI / 2); B.add(new THREE.TorusGeometry(0.4, 0.03, 5, 20), C.goldDark, 0, 0, 0);
+    B.add(new THREE.TorusGeometry(0.27, 0.016, 4, 18), C.goldDark, 0, 0, 0.035); B.box(0.08, 0.34, 0.02, C.goldDark, 0, 0, 0.04);
+    sign.add(B.mesh(MAT)); }
+
+  // ---------- the door ----------
+  const leaf = new THREE.Group(); // pivots at the hinge edge
+  const lw = 2 * DH - 0.04, ex = -hingeSide; // the leaf extends from the hinge toward +x (hinge at -x) or -x
+  leaf.position.set(hingeSide * (DH - 0.02), 0, D - 0.08);
+  { const B = new Batch(), n = 6, w = lw / n, h = DOORH - 0.04;
+    for (let i = 0; i < n; i++) B.box(w, h, 0.08, i % 2 ? C.wood2 : C.wood1, ex * (w * (i + 0.5)), h / 2 + 0.02, 0);
+    for (const y of [0.4, 1.65]) B.box(lw, 0.14, 0.03, C.dark, ex * lw / 2, y, 0.055);
+    B.box(0.12, Math.hypot(1.25, lw - 0.1), 0.03, C.dark, ex * lw / 2, 1.03, 0.058, 0, 0, ex * Math.atan2(lw - 0.1, 1.25) * -1 + 0);
+    for (const y of [0.4, 1.65]) B.box(0.55, 0.07, 0.04, C.iron, ex * 0.27, y, 0.06); // hinge straps
+    B.add(new THREE.TorusGeometry(0.06, 0.012, 4, 8), C.iron, ex * (lw - 0.16), 1.0, 0.075); B.box(0.07, 0.14, 0.02, C.iron, ex * (lw - 0.16), 1.0, 0.06);
+    leaf.add(B.mesh(MAT)); }
+  g.add(leaf);
+
+  // ---------- chains and the padlock across the doorway ----------
+  const chainRoot = new THREE.Group(); g.add(chainRoot);
+  const linkGeo = new THREE.TorusGeometry(0.03, 0.012, 4, 6);
+  const CZ = D + 0.085;
+  /** A chain from (x0,y0) to (x1,y1) in the doorway plane, sagging by `sag`; built around its middle so the whole chain can tumble about it. */
+  function chain(x0, y0, x1, y1, sag) {
+    const len = Math.hypot(x1 - x0, y1 - y0), n = Math.round(len / 0.066), B = new Batch(), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    const at = (u) => [x0 + (x1 - x0) * u - mx, y0 + (y1 - y0) * u - sag * (1 - (2 * u - 1) ** 2) - my];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, [x, y] = at(u), [xa, ya] = at(Math.max(0, u - 0.02)), [xb, yb] = at(Math.min(1, u + 0.02)), th = Math.atan2(yb - ya, xb - xa);
+      _q.setFromAxisAngle(new THREE.Vector3(0, 0, 1), th);
+      if (i % 2) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+      _e.setFromQuaternion(_q);
+      B.add(linkGeo, C.iron, x, y, 0, _e.x, _e.y, _e.z, new THREE.Vector3(1.5, 1, 1));
+    }
+    const m = B.mesh(FADE), grp = new THREE.Group(); grp.add(m); grp.position.set(mx, my, CZ); chainRoot.add(grp);
+    return grp;
+  }
+  const px = DH + 0.1;
+  const chains = [chain(-px, 0.45, px, 1.85, 0.02), chain(px, 0.45, -px, 1.85, 0.02), chain(-px, 1.27, px, 1.27, 0.09)];
+  { const B = new Batch(); for (const sx of [-1, 1]) for (const y of [0.45, 1.27, 1.85]) B.box(0.1, 0.1, 0.03, C.iron, sx * px, y, CZ - 0.02); // the plates the chains hang from
+    g.add(B.mesh(MAT)); }
+  // the padlock hangs on the crossing of the chains
+  const lock = new THREE.Group(); lock.position.set(0, 1.13, CZ + 0.03); chainRoot.add(lock);
+  { const B = new Batch(); B.box(0.17, 0.2, 0.08, C.brass, 0, 0, 0); B.box(0.19, 0.05, 0.09, C.goldDark, 0, -0.09, 0); B.box(0.02, 0.05, 0.012, C.iron, 0, -0.02, 0.043); B.add(new THREE.SphereGeometry(0.014, 6, 4), C.iron, 0, 0.01, 0.043);
+    lock.add(B.mesh(FADE)); }
+  const shackle = new THREE.Group(); shackle.position.set(-0.052, 0.1, 0); lock.add(shackle); // pivots on its left leg
+  { const B = new Batch(); B.add(new THREE.TorusGeometry(0.052, 0.013, 5, 8, Math.PI), C.iron, 0.052, 0, 0); B.cyl(0.013, 0.013, 0.05, 5, C.iron, 0.104, -0.025, 0); B.cyl(0.013, 0.013, 0.05, 5, C.iron, 0, -0.025, 0);
+    shackle.add(B.mesh(FADE)); }
+  const key = new THREE.Mesh(keyGeometry(), keyMat); key.visible = false; lock.add(key);
+  const KEYHOLE = new THREE.Vector3(0, -0.02, 0.043 + 0.1); // where the key's bow ends up, shaft pointing into the lock
+
+  g.updateMatrixWorld(true);
+  placeOnPlanet(g, HUT_DIR, heightfield.groundHeight(HUT_DIR), HUT_SPIN);
+  scene.add(g);
+  g.updateMatrixWorld(true);
+
+  // ---------- state and the unlock animation ----------
+  let phase = 'locked', t = 0, doorAngle = 0, clock = 0;
+  const keyStart = new THREE.Vector3(), keyTilt = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
+  const T_KEY = 0.9, T_TURN = 0.5, T_POP = 0.4, T_FALL = T_KEY + T_TURN + T_POP, T_DOOR = T_FALL + 0.55, T_END = T_DOOR + 1.2;
+  const fall = chains.map((c, i) => ({ c, y0: c.position.y, x0: c.position.x, tilt: [0.5, 0.35, 0.8][i], spin: [0.4, -0.5, 0.15][i], delay: [0, 0.07, 0.14][i] }));
+  const lockY0 = lock.position.y;
+
+  function resetLocked() {
+    phase = 'locked'; t = 0; doorAngle = 0; leaf.rotation.y = 0;
+    chainRoot.visible = true; key.visible = false; FADE.opacity = 1; FADE.transparent = false; keyMat.opacity = 1; keyMat.transparent = false;
+    for (const f of fall) { f.c.position.set(f.x0, f.y0, CZ); f.c.rotation.set(0, 0, 0); }
+    lock.position.set(0, lockY0, CZ + 0.03); lock.rotation.set(0, 0, 0); shackle.position.set(-0.052, 0.1, 0); shackle.rotation.set(0, 0, 0); key.parent !== lock && lock.add(key);
+  }
+  function setOpen() { phase = 'open'; doorAngle = DOOR_OPEN; leaf.rotation.y = -hingeSide * DOOR_OPEN; chainRoot.visible = false; key.visible = false; }
+  resetLocked();
+
+  function applyAnim() {
+    // 1: the key flies in from your hand and goes into the padlock, 2: it turns, 3: the shackle pops open
+    if (t < T_KEY) {
+      const u = ease(t / T_KEY); key.visible = true;
+      key.position.lerpVectors(keyStart, KEYHOLE, u); key.position.y += 0.05 * Math.sin(u * Math.PI);
+      key.quaternion.slerpQuaternions(keyTilt, _qa.identity(), u);
+    } else {
+      key.position.copy(KEYHOLE); key.quaternion.setFromAxisAngle(_z, ease((t - T_KEY) / T_TURN) * (Math.PI / 2));
+    }
+    const pop = ease((t - T_KEY - T_TURN) / T_POP);
+    shackle.position.y = 0.1 + 0.045 * pop; shackle.rotation.y = -2.0 * pop;
+    // 4: the lock and the chains drop and fade
+    const tau = t - T_FALL;
+    if (tau > 0) {
+      FADE.transparent = true; keyMat.transparent = true;
+      const op = 1 - clamp01((tau - 0.5) / 0.7); FADE.opacity = op; keyMat.opacity = op;
+      const drop = (tt, y0) => Math.min(y0 - 0.1, 0.5 * 9 * tt * tt);
+      lock.position.y = lockY0 - drop(tau, lockY0); lock.rotation.x = Math.min(1.1, 1.4 * tau * tau) ; lock.rotation.z = 0.5 * Math.min(tau, 0.6);
+      for (const f of fall) {
+        const tt = Math.max(0, tau - f.delay);
+        f.c.position.y = f.y0 - drop(tt, f.y0); f.c.rotation.x = f.tilt * Math.min(1, tt * 2.2); f.c.rotation.z = f.spin * Math.min(1, tt * 1.5);
+      }
+      if (op <= 0) { chainRoot.visible = false; key.visible = false; }
+    }
+    // 5: the door swings open
+    if (t > T_DOOR) { doorAngle = ease((t - T_DOOR) / (T_END - T_DOOR)) * DOOR_OPEN; leaf.rotation.y = -hingeSide * doorAngle; }
+  }
+
+  return {
+    group: g,
+    get phase() { return phase; },
+    /** The collision door blocker stays until the door has swung out of the doorway. */
+    doorBlocked() { return phase === 'locked' || (phase === 'anim' && doorAngle < 0.5); },
+    /** Show the hut as unlocked (instant: a loaded save) or locked again (a different save loaded). */
+    setUnlocked(on) {
+      if (on) { if (phase === 'locked') setOpen(); } else if (phase !== 'locked') resetLocked();
+    },
+    /** E at the door with the key: `from` is a world point near your hand where the key starts. */
+    startUnlock(from) {
+      if (phase !== 'locked') return;
+      phase = 'anim'; t = 0; g.updateMatrixWorld(true);
+      keyStart.copy(lock.worldToLocal(from.clone()));
+      keyTilt.setFromEuler(_e.set(0.5, -0.9, 0.4));
+      key.visible = true; key.position.copy(keyStart); key.quaternion.copy(keyTilt);
+    },
+    update(dt) {
+      clock += dt; sign.rotation.y = Math.sin(clock * 1.1) * 0.18;
+      if (phase !== 'anim') return;
+      t += dt;
+      if (t >= T_END) { setOpen(); return; }
+      applyAnim();
+    },
+  };
+}

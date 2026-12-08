@@ -1,6 +1,6 @@
 // Fixed places on the home island. The hourglass stands on the north pole (+Y).
 import * as THREE from 'three';
-import { PLANET_RADIUS as R, POND_OFFSET } from '../config.js';
+import { PLANET_RADIUS as R, POND_OFFSET, SPAWN_OFFSET } from '../config.js';
 
 /** Direction `metres` away from the north pole, toward compass angle phi. */
 export function dirFromPole(metres, phi = 0) {
@@ -10,14 +10,57 @@ export function dirFromPole(metres, phi = 0) {
 
 export const HOURGLASS_DIR = new THREE.Vector3(0, 1, 0);
 export const POND_DIR = dirFromPole(POND_OFFSET, Math.PI * 0.75);
-/** The work yard: the workbench, shop stall and evaporator stand together in a small triangle (about 6.6 m a side) to
- *  the left of the straight way out from where you wake up (spawn is 11 m from the pole, facing outward), 7 to 15 m
- *  from the spawn spot. The way ahead stays open, so is the way back to the hourglass. Use circles (2.6 / 3.2 / 2.8 m)
- *  never overlap; every station is 4 m or more from palms, pond and pillars. */
-export const WORKBENCH_SPOT = [18.55, 0.245];
-export const WORKBENCH_DIR = dirFromPole(...WORKBENCH_SPOT);
-export const SHOP_SPOT = [21.15, 0.5547];
-export const SHOP_DIR = dirFromPole(...SHOP_SPOT);
+/** The work yard: the shop hut, the evaporator and the workbench (which stands against the hut's front wall beside its
+ *  door) in the area left of the straight way out from where you wake up (spawn is 11 m from the pole, facing outward),
+ *  7 to 15 m from the spawn spot. The way ahead stays open, so is the way back to the hourglass. Use circles never
+ *  overlap; every station is 4 m or more from palms, pond and pillars. */
+export const HUT_SPOT = [21.15, 0.5547];
+export const HUT_DIR = dirFromPole(...HUT_SPOT);
+/** The shop hut (a small wooden house, the door on the front = local +z). Local frame: origin at the hut's centre on the
+ *  ground, +x to the right of the front, +z the front, +y up. Walls are `t` thick, outer faces at x = ±hw and z = ±hd. */
+export const HUT = { hw: 2.9, hd: 2.3, t: 0.2, wallH: 2.7, ridgeH: 3.85, doorHalf: 0.9, doorH: 2.05, counterZ: -1.65, counterHalf: 1.5 };
+const _Y = new THREE.Vector3(0, 1, 0);
+/** Orientation of an object standing on the planet at `dir`, turned by `spin` about its own up axis (same as render/place.js). */
+function frameQuat(dir, spin) {
+  const up = new THREE.Vector3(dir.x, dir.y, dir.z).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(_Y, up);
+  if (spin) q.multiply(new THREE.Quaternion().setFromAxisAngle(_Y, spin));
+  return q;
+}
+// the hut's front (door) faces the spot where you wake up
+const _q0 = frameQuat(HUT_DIR, 0), _toSpawn = dirFromPole(SPAWN_OFFSET, 0);
+const _tz = new THREE.Vector3(0, 0, 1).applyQuaternion(_q0), _tx = new THREE.Vector3(1, 0, 0).applyQuaternion(_q0);
+const _tt = _toSpawn.clone().addScaledVector(HUT_DIR, -_toSpawn.dot(HUT_DIR)).normalize();
+export const HUT_SPIN = Math.atan2(_tt.dot(_tx), _tt.dot(_tz));
+const HUT_QUAT = frameQuat(HUT_DIR, HUT_SPIN), HUT_QUAT_INV = HUT_QUAT.clone().invert();
+const _v = new THREE.Vector3();
+/** Direction on the planet for the point (x, z) metres from the hut's centre in the hut's frame. */
+export function hutPoint(x, z) {
+  _v.set(x, 0, z).applyQuaternion(HUT_QUAT).addScaledVector(HUT_DIR, R);
+  return _v.clone().normalize();
+}
+/** A position/direction in the hut's frame {x, z} (metres; +z toward the front). */
+export function hutLocal(p, out = { x: 0, z: 0 }) {
+  _v.set(p.x, p.y, p.z).normalize().multiplyScalar(R).addScaledVector(HUT_DIR, -R).applyQuaternion(HUT_QUAT_INV);
+  out.x = _v.x; out.z = _v.z; return out;
+}
+/** Is a player here inside the hut (behind the front wall, between the side walls)? Only then the counter works. */
+export function insideHut(p) {
+  const l = hutLocal(p);
+  return Math.abs(l.x) < HUT.hw - HUT.t && l.z > -(HUT.hd - HUT.t) && l.z < HUT.hd - HUT.t / 2;
+}
+/** The side of the front (+1 = local +x, -1 = -x) where the workbench stands: the side away from the evaporator, so the two use circles stay apart. The door's hinge is on the other side. */
+const _evap = dirFromPole(24.95, 0.3181);
+export const HUT_BENCH_SIDE = hutPoint(2.1, HUT.hd + 0.4).distanceTo(_evap) >= hutPoint(-2.1, HUT.hd + 0.4).distanceTo(_evap) ? 1 : -1;
+/** The workbench: against the hut's front wall, beside the door, facing out like the hut. */
+export const WORKBENCH_SPIN = HUT_SPIN;
+export const WORKBENCH_LOCAL = [HUT_BENCH_SIDE * 2.05, HUT.hd + 0.4];
+export const WORKBENCH_DIR = hutPoint(...WORKBENCH_LOCAL);
+/** The shop counter inside the hut, against the back wall: E here opens the shop. */
+export const SHOP_DIR = hutPoint(0, HUT.counterZ);
+/** The spot just outside the closed door where "Locked" / "E — unlock" shows. */
+export const HUT_DOOR_LOCAL = [0, HUT.hd + 0.5];
+export const HUT_DOOR_DIR = hutPoint(...HUT_DOOR_LOCAL);
 export const EVAPORATOR_SPOT = [24.95, 0.3181];
 export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
 /** The trophy shelf (§7.19): left of the workbench, 6 m from it, its front facing the hourglass. */

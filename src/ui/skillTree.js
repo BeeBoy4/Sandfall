@@ -14,6 +14,8 @@ const ICONS = {
   // a stack of sandbags
   wall: `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.500 6-4.500h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`,
   mug: `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.4 19a2 2 0 0 1-2 1.8H10.4a2 2 0 0 1-2-1.8z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.4" stroke-linejoin="round"/><path d="M21.6 12h2.4a3.2 3.2 0 0 1 0 6.4h-2.8" fill="none" stroke="#5a2c16" stroke-width="1.6"/><ellipse cx="14.5" cy="8" rx="7.5" ry="1.8" fill="#6cc6ea" stroke="#5a2c16" stroke-width="1.2"/></svg>`,
+  // a brass key: ring bow, shaft, teeth
+  key: `<svg viewBox="0 0 32 32"><g stroke="#6b4a12" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="10" cy="10" r="6.200" fill="#e0b13a"/><circle cx="10" cy="10" r="2.400" fill="#a8774a"/><path d="M14.500 14.500L27 27" fill="none" stroke-width="4.600" stroke="#6b4a12"/><path d="M14.500 14.500L27 27" fill="none" stroke-width="2.600" stroke="#e0b13a"/><path d="M21 21l3-3M25 25l3-3" fill="none" stroke-width="2.600"/></g></svg>`,
 };
 const GRAIN = `<svg class="grain" viewBox="0 0 16 16"><path d="M2 13c2-6 4-9 6-9s4 3 6 9z" fill="#f1d79a" stroke="#8a6a35" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 
@@ -24,14 +26,14 @@ export function createSkillTree({ onBuy, onClose }) {
     #skilltree { position: fixed; inset: 0; display: none; place-items: center; z-index: 9; background: rgba(25,35,30,.45);
       font-family: "Trebuchet MS", system-ui, sans-serif; color: #fff; }
     #skilltree .board { background: linear-gradient(180deg, #a8774a, #8a5d34); border: 4px solid #5e3c1e; border-radius: 16px;
-      padding: 18px 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(940px, 96vw); max-height: 94vh; overflow: auto; }
+      padding: 18px 22px 16px; box-shadow: 0 14px 50px rgba(0,0,0,.35); max-width: min(1060px, 97vw); max-height: 94vh; overflow: auto; }
     #skilltree header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
     #skilltree h2 { margin: 0; font-size: 26px; text-shadow: 0 2px 3px rgba(0,0,0,.35); }
     #skilltree .bank { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; background: rgba(0,0,0,.22);
       padding: 6px 12px; border-radius: 10px; }
     #skilltree .grain { width: 18px; height: 18px; }
     #skilltree .msg { min-height: 20px; margin: -4px 0 10px; color: #fff3c4; font-size: 15px; }
-    #skilltree .cols { display: grid; grid-template-columns: repeat(${BRANCHES.length}, minmax(140px, 1fr)); gap: 12px; }
+    #skilltree .cols { display: grid; grid-template-columns: repeat(${BRANCHES.length}, minmax(122px, 1fr)); gap: 12px; }
     #skilltree .col { background: rgba(0,0,0,.18); border-radius: 12px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; }
     #skilltree .col h3 { margin: 4px 0 2px; font-size: 16px; }
     #skilltree .col .now { font-size: 12px; opacity: .85; margin-bottom: 8px; text-align: center; }
@@ -99,7 +101,7 @@ export function createSkillTree({ onBuy, onClose }) {
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw, or shake the bank when there isn't enough sand. */
     result(r, id) {
-      if (r.ok) { const b = BRANCHES.find((x) => x.id === id), l = b.levels[up.levels[id]]; say(`${b.title}: ${l.name}!${l.tool ? ' Press 3 to hold it.' : ''}`); }
+      if (r.ok) { const b = BRANCHES.find((x) => x.id === id), l = b.levels[up.levels[id]]; say(id === 'key' ? 'Hut key: it is in your hand.' : `${b.title}: ${l.name}!${l.tool ? ' Press 3 to hold it.' : ''}`); }
       else if (r.reason === 'poor') { say('Not enough sand in the bench yet.'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
       render();
     },

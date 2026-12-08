@@ -10,11 +10,12 @@ import { pumpToSave, pumpFromSave } from './pump.js';
 import { cauldronToSave, cauldronFromSave, cauldronStats } from './cauldron.js';
 import { pailToSave, pailFromSave } from './pail.js';
 import { treasureToSave, treasureFromSave } from './treasure.js';
+import { hutToSave, hutFromSave } from './hut.js';
 
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 const vec3 = (a) => Array.isArray(a) && a.length === 3 && a.every(fin);
 
-export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure, cauldron }) {
+export function serialize({ heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure, cauldron, hut }) {
   const cells = [];
   for (const i of heightfield.changedCells()) {
     const h = heightfield.height(i);
@@ -35,11 +36,12 @@ export function serialize({ heightfield, player, sand, surv, upgrades, evap, wal
     pail: pail ? pailToSave(pail) : null,
     cauldron: cauldron ? cauldronToSave(cauldron) : null,
     treasure: treasure ? treasureToSave(treasure) : null,
+    hut: hut ? hutToSave(hut) : null,
     upgrades: upgrades ? { bank: upgrades.bank, levels: { ...upgrades.levels }, shop: { ...upgrades.shop } } : undefined,
   });
 }
 
-/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail, cauldron, treasure} or null (heightfield untouched) if invalid. */
+/** Parse and apply a save. Returns {player, sand, surv, upgrades, wall, money, evap, evapAt, pump, pail, cauldron, treasure, hut} or null (heightfield untouched) if invalid. */
 export function deserialize(str, heightfield) {
   let d;
   try { d = JSON.parse(str); } catch { return null; }
@@ -85,6 +87,7 @@ export function deserialize(str, heightfield) {
   const pumpL = pumpFromSave(d.pump, up.shop.pump); // the sack and fuel are capped to the pump step you own
   if (!wall) pumpL.placed = null; // a pump stands on the wall: no wall, no placed pump
   const treasure = treasureFromSave(d.treasure); // older saves: none (the seabed's treasure is generated; `collected` remembers what you took)
+  const hutL = hutFromSave(d.hut, up); // older saves: open if anything was bought in the shop, else locked (also marks the bench's key as owned then)
   const ev = evapFromSave(d.evap, up.shop.furnace); // older saves: empty tank, no money
   return {
     player: { pos, forward: forward.normalize(), pitch: p.pitch, lastSafe },
@@ -98,6 +101,7 @@ export function deserialize(str, heightfield) {
     pail: pailFromSave(d.pail), // older saves: empty pail
     cauldron: cauldronFromSave(d.cauldron, cauldronStats(up.shop.cauldron)), // older saves: an empty cauldron and can (a motor's sand fuel simply counts as fuel, 1:1)
     treasure,
+    hut: hutL,
     wall, // also already set on the heightfield; null when none was saved
   };
 }

@@ -31,8 +31,9 @@ import { createEvapLabel } from './ui/evapLabel.js';
 import { newEvaporator, tickEvaporator, isBoiling, catchUp, evapStats } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit, hasSack, poolKey } from './game/upgrades.js';
-import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, CAULDRON_DIR, groundDistance } from './world/landmarks.js';
-import { createShop } from './render/shop.js';
+import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, CAULDRON_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
+import { createHut } from './render/hut.js';
+import { newHut, giveKey, unlock, doorPrompt } from './game/hut.js';
 import { createShopScreen } from './ui/shop.js';
 import { buyItem } from './game/shop.js';
 import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from './game/pump.js';
@@ -40,7 +41,7 @@ import { newPail, scoopBlock, scoopSeawater, pourBlock as pailPourBlock, pourPai
 import { newHandSea, aimedAtOpenSea, scoopHandSea, scoopHandBlock, spillHandSea } from './game/handwater.js';
 import { newCauldron, seaAvailable, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
 import { createCauldron } from './render/cauldron.js';
-import { setObstacleRadius, setObstacleEnabled } from './world/collision.js';
+import { setObstacleRadius, setObstacleEnabled, HUT_DOOR_ID } from './world/collision.js';
 import { createPumpStation } from './render/pumpStation.js';
 import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
@@ -50,7 +51,7 @@ import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, di
 import { createWallView } from './render/wall.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
-import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
+import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -143,7 +144,7 @@ const handSand = () => (holdsSand(held(inv)) ? poolAmount() : 0);
 const throwPower = () => (held(inv) === 'tool' ? [stats.toolAmount, stats.toolRadius] : [stats.handAmount, stats.handRadius]);
 const workbench = createWorkbench(scene, heightfield);
 const benchLabel = createBenchLabel();
-const _benchPt = new THREE.Vector3();
+const _benchPt = new THREE.Vector3(), _keyFrom = new THREE.Vector3();
 /** Float the sand counter over the table (only `show`n when playing near it); projected with the world camera. */
 function updateBenchLabel(show) {
   let sx = null, sy = null;
@@ -161,7 +162,8 @@ const pump = newPump(); // the hand pump: its water sack, and where it stands on
 const pail = newPail(); // the scoop pail: seawater from inside the wall
 const handSea = newHandSea(); // seawater cupped in your hands (slot 1, transient)
 const cauldron = newCauldron(); // the fuel cauldron's pot and your fuel can (design §7.21)
-const shopStall = createShop(scene, heightfield);
+const hut = newHut(); // the shop hut's lock: whether you carry its key and whether its door is open for good
+const hutView = createHut(scene, heightfield);
 const pumpStation = createPumpStation(scene, heightfield);
 const cauldronView = createCauldron(scene, heightfield);
 const evaporator = createEvaporator(scene, heightfield);
@@ -184,12 +186,12 @@ function updateEvapLabel(show) {
 }
 /** The tank boils all the time, at the workbench too (but not while paused: the frame loop skips it). */
 function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
-let benchNear = false, evapNear = false;
+let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
     const r = buy(upgrades, id);
-    if (r.ok) { applyStats(); save(); }
+    if (r.ok) { if (id === 'key') giveKey(hut); applyStats(); save(); }
     skillTree.result(r, id);
   },
   onClose: () => closeBench(),
@@ -225,7 +227,7 @@ function closeShop() {
 const params = new URLSearchParams(location.search);
 let playing = params.has('autoplay'); // test scripts skip the menu
 let resetting = false, saveTimer = 0;
-const game = { heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure, cauldron };
+const game = { heightfield, player, sand, surv, upgrades, evap, wallet, pump, pail, treasure, cauldron, hut };
 if (params.has('debugFill')) {
   // Performance test: turn a wide ring of sea around the island into land.
   resetting = true; // never save this debug world
@@ -244,8 +246,9 @@ function applyLoaded(l) {
   player.pos.copy(l.player.pos); player.forward.copy(l.player.forward); player.pitch = l.player.pitch;
   player.lastSafe.copy(l.player.lastSafe); player.swimming = false; player.inWater = null; player.grounded = true; player.vy = 0; // never load into the water
   Object.assign(sand, l.sand); Object.assign(surv, l.surv); Object.assign(upgrades, l.upgrades);
-  Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); spillHandSea(handSea); Object.assign(cauldron, l.cauldron); Object.assign(treasure, l.treasure); wallet.money = l.money;
+  Object.assign(evap, l.evap); Object.assign(pump, l.pump); Object.assign(pail, l.pail); spillHandSea(handSea); Object.assign(cauldron, l.cauldron); Object.assign(treasure, l.treasure); Object.assign(hut, l.hut); wallet.money = l.money;
   shelf.sync(treasure.shelf);
+  hutView.setUnlocked(hut.unlocked);
   applyStats(); // also sets the evaporator's level from the furnace steps you own, before it boils for the time you were away
   // It kept boiling while the page was closed, but not while you sat in the menu of this same page (the game was frozen).
   if (!gameStarted) wallet.money += catchUp(evap, l.evapAt);
@@ -311,7 +314,7 @@ function debugFinds(kinds) {
   const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
   treasure.finds.push(...fs); return fs;
 }
-window.__debug = { handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0, stompDepth = 0; // stompDepth: 0..1, how far the foot pump's pedal is pressed (the eye dips a little)
 const _camUp = new THREE.Vector3();
@@ -404,7 +407,8 @@ function frame(now) {
     if (!menu.title) renderAll(false); // the title menu's picture covers the canvas completely
     signalReady(); requestAnimationFrame(frame); return;
   }
-  shopStall.update(dt);
+  hutView.update(dt);
+  { const blocked = hutView.doorBlocked(); if (blocked !== hutDoorBlocked) { hutDoorBlocked = blocked; setObstacleEnabled(HUT_DOOR_ID, blocked); } }
   tickBoiling(dt);
   tickCauldron(dt); tickPump(dt); // a motor pump runs by itself (also while the shop or the workbench is open); a paused game never gets here
   if (benchOpen || shopOpen) {
@@ -439,13 +443,17 @@ function frame(now) {
     hands.setSwimming(swimming);
     if (player.splash) { player.splash = false; throwFx.splash(player.pos.clone().addScaledVector(player.forward, 2.5)); } // just ahead, where you can see it
     const nearGlass = distanceToHourglass(player.pos) <= SCOOP_RANGE, atPond = nearPond(player.pos);
-    const nearBench = groundDistance(player.pos, WORKBENCH_DIR) <= BENCH_RANGE;
+    const inHut = insideHut(player.pos);
+    const benchDist = groundDistance(player.pos, WORKBENCH_DIR), doorDist = groundDistance(player.pos, HUT_DOOR_DIR);
+    // the locked door: just outside it (never from inside the hut); at the door the door wins over the bench beside it
+    const nearDoor = !hut.unlocked && !inHut && hutLocal(player.pos).z > HUT.hd - 0.3 && doorDist <= HUT_DOOR_RANGE && doorDist < benchDist;
+    const nearBench = !inHut && !nearDoor && benchDist <= BENCH_RANGE; // (not through the hut's front wall)
     benchNear = nearBench;
     const nearEvap = groundDistance(player.pos, EVAPORATOR_DIR) <= EVAP_RANGE;
     evapNear = nearEvap;
     const nearHopper = groundDistance(player.pos, evaporator.hopperDir(_hopperPt)) <= HOPPER_RANGE; // F pours at the funnel beside the pot
     evapNear = nearEvap || nearHopper;
-    const nearShop = groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE;
+    const nearShop = inHut && groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE; // the counter is inside the hut
     const nearCauldron = !swimming && !!stats.cauldronOn && groundDistance(player.pos, CAULDRON_DIR) <= FUEL.range;
     // hold click next to a complete cauldron: stir (whatever is in your hand; the click does nothing else meanwhile)
     const stirring = nearCauldron && !!inp.fireHeld && !stirBlock(cauldron, stats.cauldron);
@@ -512,7 +520,10 @@ function frame(now) {
       } else refuse();
     }
     if (inp.interact && !swimming) {
-      if (nearBench) openBench();
+      if (nearDoor) {
+        if (unlock(hut).ok) { camera.updateMatrixWorld(); hutView.startUnlock(camera.localToWorld(_keyFrom.set(0.14, -0.16, -0.4))); hands.throwFlick(); save(); } else refuse();
+      }
+      else if (nearBench) openBench();
       else if (nearShop) openShop();
       else if (nearCauldron) { if (takeFuel(cauldron, stats.cauldron).ok) { hands.scoopWater(); save(); } else refuse(); }
       else if (findNow && !bagFull(treasure, stats.bagMax)) {
@@ -635,6 +646,7 @@ function frame(now) {
     else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;
     else if (findNow || shelfTakeKind) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
     else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: seaAvailable(src) }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
+    else if (nearDoor) hintText = doorPrompt(hut);
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearBench) hintText = poolAmount() > 0 ? 'F — put your sand in the workbench · E — open it' : 'E — open the workbench';
     else if (canScoop) hintText = 'E — scoop seawater';
@@ -656,6 +668,7 @@ function frame(now) {
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
   treasureView.update(dt, camera, { lists: [field.list, treasure.finds], collected: treasure.collected, seen: treasure.seen, wall: heightfield.wall });
+  hands.setKey(hut.key); // the Hut key (bought at the bench) rests in your empty right hand
   hands.setFind(heldFind(treasure)); // the find you picked up last rests in your right hand
   terrain.update(camera);
   legs.update(dt, { player, moving: !!(inp.moveZ || inp.moveX), sprint: !!inp.sprint, swimming: !!player.swimming || surv.passedOut });

@@ -1,9 +1,12 @@
-// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator and the shop stall. Obstacles with a finite `top` (kind 'ring')
+// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator, the shop hut (wall segments, the counter, a door blocker
+// that is switched off once the hut is unlocked), the trophy shelf and the cauldron. Obstacles with a finite `top` (kind 'ring')
 // can be jumped over; none are in use right now.
 import * as THREE from 'three';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, CAULDRON_DIR, dirFromPole, groundDistance } from './landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHELF_DIR, CAULDRON_DIR, HUT, hutPoint, dirFromPole, groundDistance } from './landmarks.js';
+import { PLANET_RADIUS as R } from '../config.js';
 
 export const PLAYER_RADIUS = 0.35;
+export const HUT_DOOR_ID = 'hutDoor';
 const POLE = { x: 0, y: 1, z: 0 };
 
 export const OBSTACLES = [
@@ -11,16 +14,46 @@ export const OBSTACLES = [
   ...HOURGLASS_PILLARS.map(([m, phi]) => ({ kind: 'circle', dir: dirFromPole(m, phi), radius: 0.6, top: Infinity })),
   { kind: 'circle', dir: WORKBENCH_DIR, radius: 0.75, top: Infinity },
   { kind: 'circle', dir: EVAPORATOR_DIR, radius: 0.95, top: Infinity },
-  { kind: 'circle', dir: SHOP_DIR, radius: 1.5, top: Infinity }, // the counter and awning posts
   { kind: 'circle', dir: SHELF_DIR, radius: 1.2, top: Infinity }, // the trophy shelf
   { kind: 'circle', dir: CAULDRON_DIR, radius: 0.75, top: Infinity }, // the fuel cauldron on its fire
+  ...hutObstacles(),
 ];
+
+/** A solid wall: the line from local point (x1, z1) to (x2, z2) of the hut, `radius` metres thick each side. `dir` (its middle) and `radius`
+ *  (a circle around the whole thing) let it be treated like any obstacle for distance checks; `id` lets setObstacleEnabled find it. */
+export function segmentObstacle(a, b, radius, id = null) {
+  const A = new THREE.Vector3(a.x, a.y, a.z).normalize(), B = new THREE.Vector3(b.x, b.y, b.z).normalize();
+  const ab = B.clone().sub(A);
+  const dir = A.clone().add(B).normalize();
+  return { kind: 'segment', a: A, b: B, ab, abLen2: ab.lengthSq(), dir, radius: A.distanceTo(B) * R / 2 + radius, thick: radius, id, top: Infinity };
+}
+/** The hut's walls (centre lines of the 0.2 m planks), the front wall with the door gap, the counter and the door blocker. */
+function hutObstacles() {
+  const cx = HUT.hw - HUT.t / 2, cz = HUT.hd - HUT.t / 2, dh = HUT.doorHalf, W = 0.06;
+  const seg = (x1, z1, x2, z2, r = W, id = null) => segmentObstacle(hutPoint(x1, z1), hutPoint(x2, z2), r, id);
+  return [
+    seg(-cx, cz, -dh, cz), seg(dh, cz, cx, cz), // the front wall either side of the door
+    seg(-cx, cz, -cx, -cz), seg(cx, cz, cx, -cz), seg(-cx, -cz, cx, -cz), // sides and back
+    seg(-HUT.counterHalf, HUT.counterZ, HUT.counterHalf, HUT.counterZ, 0.5), // the counter
+    seg(-dh, cz, dh, cz, W, HUT_DOOR_ID), // the closed (chained) door
+  ];
+}
 
 /** Change the radius of the solid circle at a landmark (the fuel cauldron grows with its Pot size upgrade). */
 export function setObstacleRadius(dir, radius) { for (const o of OBSTACLES) if (o.dir === dir) o.radius = radius; }
 
-/** Switch the solid circle at a landmark on or off (the fuel cauldron only stands once you own the motor pump): an off circle is never hit. */
-export function setObstacleEnabled(dir, on) { for (const o of OBSTACLES) if (o.dir === dir) o.top = on ? Infinity : -Infinity; }
+/** Switch a solid thing on or off, found by its landmark direction or its id (the fuel cauldron only stands once you own the motor pump; the hut's door blocker goes
+ *  when it is unlocked): an off obstacle is never hit. */
+export function setObstacleEnabled(key, on) { for (const o of OBSTACLES) if (o.dir === key || o.id === key) o.top = on ? Infinity : -Infinity; }
+
+const _c = new THREE.Vector3(), _pp = new THREE.Vector3();
+/** Metres from dir to the segment (straight line between the two ends; plenty accurate over a few metres). Leaves the nearest point in _c. */
+function segmentDistance(dir, o) {
+  _pp.set(dir.x, dir.y, dir.z).normalize();
+  const t = Math.max(0, Math.min(1, _pp.clone().sub(o.a).dot(o.ab) / o.abLen2));
+  _c.copy(o.a).addScaledVector(o.ab, t);
+  return _pp.distanceTo(_c) * R;
+}
 
 /** Is a player standing at dir (feet this high above the ground) inside an obstacle? */
 export function blocked(dir, feetAboveGround, obstacles = OBSTACLES) {
@@ -28,6 +61,8 @@ export function blocked(dir, feetAboveGround, obstacles = OBSTACLES) {
     if (feetAboveGround >= o.top) continue;
     if (o.kind === 'circle') {
       if (groundDistance(dir, o.dir) < o.radius + PLAYER_RADIUS) return true;
+    } else if (o.kind === 'segment') {
+      if (segmentDistance(dir, o) < o.thick + PLAYER_RADIUS) return true;
     } else {
       const d = groundDistance(dir, POLE);
       if (d > o.inner - PLAYER_RADIUS && d < o.outer + PLAYER_RADIUS) return true;
@@ -45,6 +80,9 @@ export function obstacleNormal(dir, feetAboveGround, obstacles = OBSTACLES, marg
     if (o.kind === 'circle') {
       if (groundDistance(dir, o.dir) >= o.radius + PLAYER_RADIUS + margin) continue;
       _n.copy(_up).sub(o.dir);
+    } else if (o.kind === 'segment') {
+      if (segmentDistance(dir, o) >= o.thick + PLAYER_RADIUS + margin) continue;
+      _n.copy(_up).sub(_c);
     } else {
       const d = groundDistance(dir, POLE);
       if (!(d > o.inner - PLAYER_RADIUS - margin && d < o.outer + PLAYER_RADIUS + margin)) continue;
