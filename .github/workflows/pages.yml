@@ -2,12 +2,6 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  # If Pages is still set to "Deploy from a branch", GitHub's own job publishes the raw source on every push and can
-  # finish after this one; run again once it is done so the built game is always what ends up live.
-  # (Settings → Pages → Source: "GitHub Actions" turns that job off; then this trigger simply never fires.)
-  workflow_run:
-    workflows: ["pages build and deployment"]
-    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +23,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx vite build
+      # If Pages is still set to "Deploy from a branch", GitHub's own job also publishes the raw source on every push
+      # (it takes well under a minute). Wait, so this built game is published last and stays live.
+      # (Settings → Pages → Source: "GitHub Actions" turns that job off; the wait is then just harmless.)
+      - run: sleep 90
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
