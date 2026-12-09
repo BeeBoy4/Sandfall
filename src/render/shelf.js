@@ -1,5 +1,5 @@
 // The trophy shelf (design §7.19): a wooden three-tier shelf inside the shop hut, against its left wall, with one spot for each of the eight finds (the sunken crown has the place of honour on top). An
-// empty spot shows the kind as a dark see-through silhouette on a pale backboard; a displayed find shows its model.
+// empty spot shows the kind as a flat opaque tan silhouette on a pale backboard; a displayed find shows its model.
 import * as THREE from 'three';
 import { HUT_INSIDE } from '../world/landmarks.js';
 import { buildModel, buildSilhouette } from './treasureModels.js';

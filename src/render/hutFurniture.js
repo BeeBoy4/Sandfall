@@ -28,9 +28,9 @@ export function addWallBench(S) {
     sphere(S, 0.2, C.burlap, bx + dx, TOP + y, cz + dz, 1.15, 0.55, 0.85, ry);
     S.cyl(0.04, 0.06, 0.07, 6, C.burlap, bx + dx + 0.17, TOP + y + 0.03, cz + dz); S.box(0.03, 0.018, 0.1, C.rope, bx + dx + 0.19, TOP + y + 0.08, cz + dz, 0, ry, 0);
   }
-  for (const [dz, dx, y, ry, c] of [[-0.12, 0.1, 0.075, 0.1, C.stone], [0.12, 0.05, 0.075, -0.15, C.stoneD], [0.0, 0.1, 0.225, 0.3, C.stone], [-0.12, -0.15, 0.075, 0.0, C.stoneD]]) {
-    S.box(0.34, 0.15, 0.22, c, bx + dx, TOP + y, cz + dz, 0, ry, 0);
-  }
+  // two stone blocks side by side (a gap between them) and one laid across them, resting 1 mm above so no faces are coplanar and nothing cuts into anything
+  for (const [dz, dx, ry, c] of [[-0.14, 0.0, 0.08, C.stone], [0.14, 0.03, -0.1, C.stoneD]]) S.box(0.34, 0.15, 0.2, c, bx + dx, TOP + 0.075, cz + dz, 0, ry, 0);
+  S.box(0.3, 0.15, 0.2, C.stone, bx + 0.01, TOP + 0.226, cz, 0, 0.25, 0);
   for (let i = 0; i < 4; i++) S.box(0.5, 0.035, 0.34, i % 2 ? C.plateD : C.plate, bx - 0.02 + 0.02 * (i % 2), TOP + 0.02 + 0.037 * i, cz + 0.55, 0, 0.12 * (i - 1.5), 0); // a stack of metal plates
   for (const [px, pz] of [[-0.19, -0.12], [0.19, 0.12]]) S.cyl(0.02, 0.02, 0.02, 5, C.iron, bx - 0.02 + px, TOP + 0.17, cz + 0.55 + pz); // rivets on the top plate
   S.box(0.48, 0.02, 0.34, C.cream, bx - 0.1, TOP + 0.015, cz + 0.88, 0, -0.2, 0); // a plan of the wall: an octagon in red, drawn on a sheet

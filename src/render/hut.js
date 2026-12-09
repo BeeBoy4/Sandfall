@@ -125,7 +125,7 @@ export function createHut(scene, heightfield) {
     // goods: a small shovel, a sack of sand, a bucket, a brass bell, a ledger
     S.box(0.5, 0.025, 0.025, C.wood2, -1.0, 0.97, cz + 0.05, 0, 0.4, 0); S.box(0.16, 0.012, 0.13, C.metal, -0.74, 0.97, cz + 0.11, 0, 0.4, 0);
     S.add(new THREE.SphereGeometry(0.2, 8, 6), C.burlap, 0.55, 1.12, cz, 0, 0, 0, new THREE.Vector3(1, 0.95, 0.85)); S.cyl(0.05, 0.08, 0.1, 7, C.burlap, 0.55, 1.33, cz); S.box(0.13, 0.02, 0.13, C.rope, 0.55, 1.29, cz, 0, 0.5, 0);
-    S.cyl(0.13, 0.1, 0.24, 9, C.pail, 1.1, 1.06, cz); S.cyl(0.115, 0.115, 0.02, 9, C.sand, 1.1, 1.17, cz);
+    S.cyl(0.13, 0.1, 0.24, 9, C.pail, 1.1, 1.06, cz); S.cyl(0.115, 0.115, 0.02, 9, C.sand, 1.1, 1.19, cz); // sand heaped 1.5 cm above the rim (its top was coplanar with the pail top: z-fighting)
     S.add(new THREE.SphereGeometry(0.07, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), C.brass, -0.2, 0.95, cz + 0.2); S.cyl(0.012, 0.012, 0.03, 4, C.brass, -0.2, 1.03, cz + 0.2);
     S.box(0.3, 0.04, 0.22, C.cream, 0.15, 0.97, cz + 0.2, 0, 0.3, 0); S.box(0.3, 0.02, 0.22, C.red, 0.15, 0.955, cz + 0.2, 0, 0.3, 0);
   }

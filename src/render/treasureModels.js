@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const MODEL_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-export const SILHOUETTE_MAT = new THREE.MeshBasicMaterial({ color: '#241608', transparent: true, opacity: 0.6, depthWrite: false });
+export const SILHOUETTE_MAT = new THREE.MeshBasicMaterial({ color: '#8a7350' });
 
 const SIZE = 1.3; // everything is drawn a little bigger than life so it reads from a few metres
 
@@ -162,5 +162,5 @@ const cache = {};
 export function modelGeometry(kind) { return (cache[kind] ||= BUILD[kind]()); }
 /** A fresh lit mesh of a kind. */
 export function buildModel(kind) { return new THREE.Mesh(modelGeometry(kind), MODEL_MAT); }
-/** The kind as a dark see-through silhouette (the shelf's empty spot). */
-export function buildSilhouette(kind) { const m = new THREE.Mesh(modelGeometry(kind), SILHOUETTE_MAT); m.renderOrder = 1; return m; }
+/** The kind as a flat, opaque dark silhouette (the shelf's empty spot). Opaque with depth writes on, so its own faces never show through each other. */
+export function buildSilhouette(kind) { return new THREE.Mesh(modelGeometry(kind), SILHOUETTE_MAT); }
