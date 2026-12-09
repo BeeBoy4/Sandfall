@@ -27,7 +27,7 @@ const ICONS = { ca_size: CA_SIZE, ca_recipe: CA_RECIPE, ca_can: CA_CAN, ca_stir:
 const HANDS_ICON = `<svg viewBox="0 0 32 32"><path d="M8 26V13a2 2 0 0 1 4 0v-3a2 2 0 0 1 4 0v-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v10c0 4-3 6-7 6h-3c-3 0-6-2-6-6z" fill="#e2b088" stroke="#8a5a38" stroke-width="1.400" stroke-linejoin="round"/></svg>`;
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
-const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'bucket' ? item.info.toolCarry : item.info.carryMax} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ` · burns fuel · tank ${item.pump.fuel}` : ''}`);
+const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'sack' ? item.info.carryMax : item.info.toolCarry} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ` · burns fuel · tank ${item.pump.fuel}` : ''}`);
 const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {

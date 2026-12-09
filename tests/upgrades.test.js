@@ -105,11 +105,11 @@ test('old saves: throw ladder → tool level; separate Carry → tool moved to i
   expect(up.levels.carry).toBeUndefined();
 });
 import { carryLimit } from '../src/game/upgrades.js';
-test('the carry limit follows what you hold: the tool its own capacity, hands the (sack) carryMax', () => {
+test('the carry limit follows what you hold: the tool its own capacity, bare hands stop at 5, the sack its 20', () => {
   const up = newUpgrades(); up.bank = 1e6;
   for (let i = 0; i < 4; i++) buy(up, 'tool');
-  expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([8, 8]); // toy shovel
-  up.shop.tool = 1; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 10]); // shovel
+  expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([8, 5]); // toy shovel: bare hands never carry more than 5
+  up.shop.tool = 1; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 5]); // shovel
   up.shop.tool = 2; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 20]); // sack: shovel still 10
   up.shop.tool = 3; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 20]); // bucket is a container holding its own 24; the sack stays 20
   expect(carryLimit(statsFor(newUpgrades()), 'hands')).toBe(2);

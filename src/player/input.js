@@ -39,10 +39,13 @@ export function createInput(canvas) {
     onEscape(cb) { escCbs.push(cb); },
     requestLock() {
       // Raw mouse input avoids OS acceleration jumps; fall back where unsupported.
+      // The browser refuses (rejects) right after the player released the lock (e.g. Esc twice) or without a click:
+      // that's expected, the game then waits for a click on the canvas, so swallow every refusal quietly.
+      const plain = () => { try { const q = canvas.requestPointerLock?.(); if (q && q.catch) q.catch(() => {}); } catch { /* refused */ } };
       try {
         const p = canvas.requestPointerLock?.({ unadjustedMovement: true });
-        if (p && p.catch) p.catch(() => canvas.requestPointerLock?.());
-      } catch { canvas.requestPointerLock?.(); }
+        if (p && p.catch) p.catch((e) => { if (!e || e.name !== 'SecurityError') plain(); }); // unsupported option → try plain; a refusal stays refused
+      } catch { plain(); }
     },
   };
   addEventListener('keydown', (e) => {

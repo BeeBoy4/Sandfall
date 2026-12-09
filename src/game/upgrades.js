@@ -28,12 +28,12 @@ export const BRANCHES = [
       { name: 'One hand', glove: false, carryLook: 'one', carryMax: CARRY_MAX, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
       { name: 'Both hands', glove: false, carryLook: 'both', carryMax: 4, tool: null, handAmount: 2, handRadius: 1.4, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
       { name: 'Work gloves', glove: true, carryLook: 'both', carryMax: 5, tool: null, handAmount: 3, handRadius: 1.5, toolAmount: 0, toolRadius: 0, toolCarry: 0 },
-      { name: 'Spoon', glove: true, carryLook: 'both', carryMax: 6, tool: 'spoon', handAmount: 3, handRadius: 1.5, toolAmount: 4, toolRadius: 1.7, toolCarry: 6 },
-      { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 8, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9, toolCarry: 8 },
+      { name: 'Spoon', glove: true, carryLook: 'both', carryMax: 5, tool: 'spoon', handAmount: 3, handRadius: 1.5, toolAmount: 4, toolRadius: 1.7, toolCarry: 6 },
+      { name: 'Toy shovel', glove: true, carryLook: 'both', carryMax: 5, tool: 'toyShovel', handAmount: 3, handRadius: 1.5, toolAmount: 5, toolRadius: 1.9, toolCarry: 8 },
     ],
     costs: [3, 6, 12, 25],
-    value: (l) => l.carryMax,
-    show: (l) => `carry ${l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`,
+    value: (l) => (l.tool ? l.toolCarry : l.carryMax),
+    show: (l) => `carry ${l.tool ? l.toolCarry : l.carryMax} · throw ${l.tool ? l.toolAmount : l.handAmount}`, // bare hands top out at 5 (gloves); a tool carries its own load
   },
   {
     id: 'boots', title: 'Boots', unit: 'm', station: 'closet', // the closet in the shop hut (§7.22)
@@ -104,7 +104,7 @@ export const BRANCHES = [
  *  up.shop.tool says how many you own (0..3); they come after the workbench's last step, in order.
  *  Wheelbarrow, sand cannon, truck and the big machine follow later. */
 export const SHOP_TOOLS = [
-      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 10, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
+      { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 5, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
       { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
       { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 20, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
 ];
