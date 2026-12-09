@@ -1,2 +1,3 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ test: { environment: 'node' } });
+// base './': the built game works from any sub-path (e.g. GitHub Pages at /Sandfall/)
+export default defineConfig({ base: './', test: { environment: 'node' } });
