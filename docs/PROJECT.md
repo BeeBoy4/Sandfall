@@ -129,7 +129,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 |---|---|
 | W A S D / Shift / Space / mouse | move, run, jump (wade if you land in shallow water, swim if it is deep), look |
 | 1 / 2 / 3 / 4 / 5 / 6 or wheel | hands / mug / sand tool / wall / bailing scoop (once you own the hand pump: the pump, then your free hand) / fuel can (once you own the motor pump) |
-| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the counter inside the hut · at the chained hut door: unlock it with the Hut key (`Locked` without it) · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (slot 4 or 5 out, near it) · pick up a find on the drained seabed · put new finds on the trophy shelf (inside the hut) · open the wall bench / the closet inside the hut · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
+| E | scoop sand at the hourglass · fill the mug at the pond · open the workbench · open the shop at the counter inside the hut · at the chained hut door: unlock it with the Hut key (`Locked` without it) · scoop seawater from inside the wall (bailing scoop out) · pick up the placed pump · pick up the wall once empty and filled with sand (any slot, within 3 m; below the more specific actions) · pick up a find on the drained seabed · put new finds on the trophy shelf (inside the hut) · open the wall bench / the closet inside the hut · bare hands, no sand in them, at seawater: cup 1 sip (`game/handwater.js`) · at the fuel cauldron (only once you own the motor pump): fill your fuel can |
 | F | put the sand you hold into the workbench · pour the scoop into the evaporator or its hopper · empty the carried pump's sack into it · at the fuel cauldron: pour in what the batch lacks (sand, a mug sip, seawater from your cupped hands / the scoop / the pump) · next to a placed motor pump: pour in fuel from your can (also a click with the fuel can out) |
 | Click | throw sand · hold at a full cauldron to stir · hold to drink (mug out) · place the wall (wall out, green ghost) · place the hand pump (pump out, ghost on the wall top) · hold next to a placed pump to pump |
 | F3 | admin view (then 1 = grid, 2 = treasure glow) |
@@ -205,6 +205,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/adminOverlay.js` | The F3 ground colours |
 | `render/place.js` | Stands objects upright on the planet |
 | `render/wallMarker.js` | The octagon throw marker shown when you aim into a drained wall (the sand fills the inside evenly) |
+| `render/wallGauge.js` | The pie-chart water gauge floating over a placed wall (one sprite, canvas redrawn only when the percent changes; check mark when empty) |
 | `render/wall.js` | The wall's sandbags, the placement ghost, the water level inside, the ocean patch |
 | `ui/menu.js` | Title and pause menus |
 | `ui/floatLabel.js` | A reusable floating icon-and-text label that follows a point in the world |

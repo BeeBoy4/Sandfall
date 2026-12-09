@@ -49,6 +49,7 @@ import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
 import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
+import { createWallGauge } from './render/wallGauge.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
 import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, WALLBENCH_RANGE, CLOSET_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
@@ -63,6 +64,7 @@ const scenery = createScenery(scene);
 const heightfield = new Heightfield();
 const terrain = new TerrainChunks(scene, heightfield);
 const wallView = createWallView(scene, scenery.water, heightfield);
+const wallGauge = createWallGauge(scene); // the water pie over the placed wall
 
 const input = createInput(canvas);
 const player = spawnState(heightfield);
@@ -316,7 +318,7 @@ function debugFinds(kinds) {
   const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
   treasure.finds.push(...fs); return fs;
 }
-window.__debug = { input, marker, skillTree, openBench, hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { input, marker, skillTree, openBench, hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, wallGauge, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0, stompDepth = 0; // stompDepth: 0..1, how far the foot pump's pedal is pressed (the eye dips a little)
 const _camUp = new THREE.Vector3();
@@ -488,6 +490,7 @@ function frame(now) {
     const wallHeld = held(inv) === 'wall', pumpHeld = held(inv) === 'pump', pailHeld = held(inv) === 'pail', handHeld = held(inv) === 'hand', canHeld = held(inv) === 'can';
     const mugHeld = held(inv) === 'mug';
     const nearWall = !!wall && distanceToOutline(wall, player.pos) <= WALL_PICKUP_RANGE;
+    const wallPickupNow = !swimming && nearWall && !pickupBlock(wall, pump, heightfield); // a finished wall in reach: E picks it up with any slot
     _view.set(0, 0, -1).applyQuaternion(camera.quaternion);
     // the pail scoops seawater from the water inside the wall (the mug never does)
     const atWater = pailHeld && !swimming && !!wall && aimedAtInnerWater(wall, camera.position, _view);
@@ -560,14 +563,11 @@ function frame(now) {
       } else if (nearPumpNow) {
         // pick the hand pump up, sack and all
         pickUpPump(pump); pumpStation.setPlaced(wall, null); hands.throwFlick(); save();
-      } else if ((pailHeld || pumpHeld || handHeld || canHeld || wallHeld) && nearWall) {
-        // pick the wall up (only once all its water is out and no pump stands on it): the sea comes back in.
-        // If you stood on it or inside it you end up in the sea.
-        if (pickupBlock(wall, pump, heightfield)) refuse();
-        else {
-          fillBand(heightfield, wall); heightfield.setWall(null); wallView.sync(null); pumpStation.setPlaced(null, null); hands.throwFlick(); save();
-          if (!heightfield.walkable(player.pos)) settleInWater(player, heightfield);
-        }
+      } else if (wallPickupNow) {
+        // pick the wall up, whatever you hold (only once all its water is out, the inside is filled and no pump stands on it; it sits below
+        // every more specific E action): the sea comes back in. If you stood on it or inside it you end up in the sea.
+        fillBand(heightfield, wall); heightfield.setWall(null); wallView.sync(null); pumpStation.setPlaced(null, null); hands.throwFlick(); save();
+        if (!heightfield.walkable(player.pos)) settleInWater(player, heightfield);
       } else if (atWater) {
         refuse(); // the pail is full
       } else if (handSource && !nearGlass) {
@@ -665,7 +665,7 @@ function frame(now) {
       if (isMotor(pump)) { if (!fuelBlock(pump, cauldron.can)) hintText = `F — add fuel (${Math.ceil(pump.fuel - 1e-6)}/${fuelMax(pump)}) · ${hintText}`; }
       else if (handHeld && !pumpBlock(pump, wall)) hintText = `Hold click — pump · ${hintText}`;
     }
-    else if ((pailHeld || pumpHeld || handHeld || canHeld || wallHeld) && nearWall && !pickupBlock(wall, pump, heightfield)) hintText = 'E — pick up the wall';
+    else if (wallPickupNow) hintText = 'E — pick up the wall';
     else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });
@@ -676,6 +676,7 @@ function frame(now) {
   updateEvapLabel(evapNear);
   hourglass.update(dt, sand.pile, upgrades.levels.crack);
   throwFx.update(dt);
+  wallGauge.update(dt, heightfield.wall, camera);
   treasureView.update(dt, camera, { lists: [field.list, treasure.finds], collected: treasure.collected, seen: treasure.seen, wall: heightfield.wall });
   hands.setKey(hut.key); // the Hut key (bought at the bench) rests in your empty right hand
   hands.setFind(heldFind(treasure)); // the find you picked up last rests in your right hand

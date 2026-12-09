@@ -327,7 +327,11 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   is at or above sea level (>= 0.05 m) at its centre and both ends (`columnOnLand`); shoreline columns stay so no gap shows
   where water meets land. Decided when the wall is placed or loaded. The walk band only raises ground that is below sea
   level, so on land the ground is unchanged and the wall top starts where the bags start.
-- **Picking up:** E with slot 4 out within 3 m of the outline; hint `E — pick up the wall`. Only when **all the water is out
+- **Water gauge:** while the placed wall still holds water, a camera-facing pie-chart sprite floats 1.2 m above the wall top at its
+  centre (`render/wallGauge.js`): a dark ring, a sea-blue wedge of `water / cap` from 12 o'clock clockwise and the rounded percent in the
+  middle. About 0.7 m wide, growing with distance (up to 1.8 m) so it reads from 10-15 m. Redrawn only when the percent changes; depth-tested, so
+  the hut hides it. When the last water goes it flips to a green check mark for 1.6 s, then hides; it is gone once the wall is picked up.
+- **Picking up:** E within 3 m of the outline with **any slot out**; it ranks below every more specific E action (door, bench, shop, finds, shelf, scooping, the placed pump); hint `E — pick up the wall`. Only when **all the water is out
   AND the inside is filled up with sand** (every grid cell inside the octagon is >= 0, i.e. land; `insideCells(hf, w)`, cached on the
   wall) and no pump stands on it (`pickupBlock(w, pump, hf)` is null); otherwise the click is refused with the hotbar
   shake and no text (`'water'` / `'sand'` / `'pump'`, checked in that order). The hint only shows when pick-up is allowed.
