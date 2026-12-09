@@ -392,7 +392,7 @@ things, the shop cards, and small counters only. (It was an open market stall be
   icons, the price next to a coin, a Buy button. A card is greyed with a padlock while the step before it (or the wall) is missing,
   greyed price when you can't afford it (buying shakes the coin counter), a tick and "Owned" colouring once bought. The last
   workbench step (Toy shovel) and the mug are shown as the base of each ladder. Pointer lock and pause behave exactly like the
-  workbench (the menus keep pointer lock and draw a virtual arrow cursor that always starts in the middle of the screen, since a page can't move the real one; without lock the real cursor is used; E, Esc or the Close button leave, and you stay locked; the world keeps running, you don't move or get thirsty).
+  workbench (the cursor is freed; E, Esc or the Close button leave; after Esc the browser won't re-capture the mouse, so the next key press other than E does, no click needed; the world keeps running, you don't move or get thirsty).
   **The shop is live:** after every sell or buy the whole screen redraws at once (purse, Sell rows, card states) and stays in step while the furnace pays out;
   the HUD coin counter and the hotbar keep updating behind the see-through board, `applyStats()` runs on every buy so boots, net, tool and mug looks change immediately.
   **HUD animations:** the toast and coin-pop CSS animations drop their trigger classes on `animationend` (and when the HUD is hidden), because a finished

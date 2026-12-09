@@ -52,7 +52,7 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     #skilltree .node.soon { opacity: .5; border-style: dashed; border-color: rgba(255,255,255,.35); }
     #skilltree .node.soon i { font-style: normal; font-weight: 700; font-size: 12px; color: #ffe08a; }
     #skilltree button.node { cursor: pointer; border-color: #ffe08a; background: rgba(255,224,138,.18); }
-    #skilltree button.node:hover, #skilltree button.node.vhover { background: rgba(255,224,138,.32); }
+    #skilltree button.node:hover { background: rgba(255,224,138,.32); }
     #skilltree button.node.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
     #skilltree .cost { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-weight: 700; font-size: 13px; }
     #skilltree .cost .grain { width: 13px; height: 13px; }
@@ -64,7 +64,7 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     #skilltree .keyrow .cost { margin: 0; }
     #skilltree .keyrow.poor .cost { color: #ffb38a; }
     #skilltree button.buy { font-family: inherit; font-weight: 700; font-size: 13px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-    #skilltree button.buy:hover, #skilltree button.buy.vhover { background: #ffd052; }
+    #skilltree button.buy:hover { background: #ffd052; }
     #skilltree button.buy:disabled { background: rgba(255,255,255,.18); color: #ffd9c2; cursor: not-allowed; }
     #skilltree footer { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; opacity: .9; gap: 12px; }
     #skilltree .close { font-family: inherit; font-weight: 700; font-size: 15px; color: #3a2a10; background: #ffe08a; border: none;

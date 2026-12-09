@@ -17,10 +17,10 @@ export function createInput(canvas) {
   const lockCbs = [], escCbs = [];
   const api = {
     locked: false,
-    /** While a station menu or the shop is open the mouse drives this virtual cursor (move/click/wheel) instead of the look, throw and hotbar. */
-    menuCursor: null,
     /** Set by the game while playing without pointer lock (resumed with Esc): keys work, mouse look needs a click. */
     keysWithoutLock: false,
+    /** Set by the game while a station menu or the shop is open (the free cursor is needed there: no relock on keys). */
+    menuOpen: false,
     sample() {
       const k = (c) => keys.has(c);
       const out = {
@@ -52,6 +52,9 @@ export function createInput(canvas) {
     if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) admin = true; return; }
     if (e.code === 'Escape') { if (!e.repeat) escCbs.forEach((cb) => cb()); return; }
     if (!api.locked && !api.keysWithoutLock) return;
+    // Playing without the mouse captured (a menu was closed with Esc, which the browser doesn't count as a user action,
+    // so it refuses to re-capture then): any other key press counts, so the first one (W, A, ...) captures it again, no click needed.
+    if (!api.locked && !api.menuOpen && e.code !== 'KeyE') api.requestLock();
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
     if (e.code === 'KeyE' && !e.repeat) interact = true;
@@ -62,20 +65,12 @@ export function createInput(canvas) {
   addEventListener('blur', () => keys.clear());
   addEventListener('mousemove', (e) => {
     if (!api.locked) return;
-    if (api.menuCursor) { api.menuCursor.move(e.movementX, e.movementY); return; }
     const f = filterLook(e.movementX, e.movementY, lastMove);
     lastMove = { dx: e.movementX, dy: e.movementY };
     dx += f.dx; dy += f.dy;
   });
-  addEventListener('wheel', (e) => {
-    if (api.locked && api.menuCursor) { api.menuCursor.wheel(e.deltaY); return; }
-    if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY);
-  }, { passive: true });
-  addEventListener('mousedown', (e) => {
-    if (!e.isTrusted && api.menuCursor) return; // the virtual cursor's own synthetic events
-    if (api.locked && api.menuCursor) { if (e.button === 0) api.menuCursor.click(); return; }
-    if (api.locked && e.button === 0) { throwing = true; fireHeld = true; }
-  });
+  addEventListener('wheel', (e) => { if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY); }, { passive: true });
+  addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) { throwing = true; fireHeld = true; } });
   addEventListener('mouseup', (e) => { if (e.button === 0) fireHeld = false; });
   addEventListener('blur', () => { fireHeld = false; });
   document.addEventListener('pointerlockchange', () => {

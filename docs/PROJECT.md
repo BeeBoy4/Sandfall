@@ -213,7 +213,6 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/hotbar.js` | Hotbar slots (six, centred), icons, sip dots (grey-green for seawater), sand carry counter (left), treasure counter (right) |
 | `ui/skillTree.js` | The upgrade screen for the workbench, the wall bench and the closet (only what that station sells; finished branches show "Fully upgraded", unbuilt steps "Soon") |
 | `ui/shop.js` | The shop screen: cards with icons, coin prices, Buy / Owned / locked |
-| `ui/vcursor.js` | Virtual mouse cursor for the workbench/shop menus: pointer lock stays on, the arrow starts at screen centre, hover (`.vhover`), click and wheel are simulated |
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |
 | `ui/treasureIcons.js` | Drawn icons of the eight finds for the shop's Treasure section |
 

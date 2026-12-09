@@ -63,7 +63,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     #shopscreen .card.locked .ic { filter: grayscale(.9); }
     #shopscreen .card .lock { position: absolute; right: 7px; top: 7px; width: 18px; height: 18px; }
     #shopscreen button.card { cursor: pointer; border-color: #ffe08a; background: rgba(255,224,138,.18); }
-    #shopscreen button.card:hover, #shopscreen button.card.vhover { background: rgba(255,224,138,.32); }
+    #shopscreen button.card:hover { background: rgba(255,224,138,.32); }
     #shopscreen button.card.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
     #shopscreen button.card.poor .price { color: #ffb38a; }
     #shopscreen button.card.bought { animation: sh-pop .4s; }
@@ -90,7 +90,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     #shopscreen .trow .st .coin { width: 13px; height: 13px; }
     #shopscreen .trow { box-shadow: inset 0 0 0 2px var(--tier, transparent); }
     #shopscreen button.sell { grid-row: 1 / span 2; font-family: inherit; font-weight: 700; font-size: 13px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-    #shopscreen button.sell:hover, #shopscreen button.sell.vhover { background: #ffd052; }
+    #shopscreen button.sell:hover { background: #ffd052; }
     #shopscreen button.sellall { font-family: inherit; font-weight: 700; font-size: 14px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 14px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
     #shopscreen button.sellall .coin { width: 15px; height: 15px; }
     @media (max-width: 760px) { #shopscreen .trows { grid-template-columns: 1fr; } }

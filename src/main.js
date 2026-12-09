@@ -12,7 +12,6 @@ import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn, loseCoins } from './game/survival.js';
 import { createHud } from './ui/hud.js';
-import { createVirtualCursor } from './ui/vcursor.js';
 import { createHotbar } from './ui/hotbar.js';
 import { createHands } from './render/hands.js';
 import { createLegs } from './render/legs.js';
@@ -189,15 +188,6 @@ function updateEvapLabel(show) {
 function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
 let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
-// Menus keep pointer lock and use our own cursor, which always starts in the middle of the screen (a page can't move the real one).
-// Without lock (keys-only play after an Esc) the real cursor is used as before.
-const vcursor = createVirtualCursor();
-let lockJustLost = false; // Esc released the lock: the browser won't hand it back without a click
-function openMenuCursor() { if (input.locked) { vcursor.show(); input.menuCursor = vcursor; } }
-function closeMenuCursor() {
-  vcursor.hide(); input.menuCursor = null;
-  if (!input.locked && !lockJustLost) input.requestLock(); // unlocked menus relock when closed by a click; after E the game asks for a click
-}
 const skillTree = createSkillTree({
   onBuy(id) {
     const r = buy(upgrades, id, skillTree.station); // the menu you opened only sells its own steps; the sand is the one shared bank
@@ -209,11 +199,11 @@ const skillTree = createSkillTree({
 });
 /** Open a station's menu: 'bench' (the workbench outside), 'wallbench' or 'closet' (inside the hut). */
 function openBench(station = 'bench') {
-  benchOpen = true; skillTree.show(upgrades, station); hutView.setClosetOpen(station === 'closet');
-  openMenuCursor();
+  benchOpen = true; input.menuOpen = true; skillTree.show(upgrades, station); hutView.setClosetOpen(station === 'closet');
+  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
 }
 function closeBench() {
-  benchOpen = false; skillTree.hide(); hutView.setClosetOpen(false); closeMenuCursor();
+  benchOpen = false; input.menuOpen = false; skillTree.hide(); hutView.setClosetOpen(false); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
 }
 
 // --- the shop ---
@@ -228,11 +218,11 @@ const shopScreen = createShopScreen({
   onClose: () => closeShop(),
 });
 function openShop() {
-  shopOpen = true; shopScreen.show(upgrades, wallet, treasure);
-  openMenuCursor();
+  shopOpen = true; input.menuOpen = true; shopScreen.show(upgrades, wallet, treasure);
+  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click the cards
 }
 function closeShop() {
-  shopOpen = false; shopScreen.hide(); closeMenuCursor();
+  shopOpen = false; input.menuOpen = false; shopScreen.hide(); input.requestLock();
 }
 
 // --- menu, pause, saving ---
@@ -294,12 +284,7 @@ function pause() {
   playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show();
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor for the menu
 }
-input.onLockChange((locked) => {
-  if (locked) return;
-  // Esc with a menu open: the browser eats it to release the lock, so that closes the menu (no pause, no cursor left showing).
-  if (benchOpen || shopOpen) { lockJustLost = true; if (benchOpen) closeBench(); if (shopOpen) closeShop(); lockJustLost = false; return; }
-  if (playing) pause();
-});
+input.onLockChange((locked) => { if (!locked && playing && !benchOpen && !shopOpen) pause(); });
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
 // so the game runs with the keyboard and asks for a click to look around.
 // (Ignore an Esc right after pausing: some browsers also deliver the Esc that released the mouse.)
