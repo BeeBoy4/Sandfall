@@ -12,6 +12,7 @@ import { createThrowFx } from './render/throwFx.js';
 import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn, loseCoins } from './game/survival.js';
 import { createHud } from './ui/hud.js';
+import { createVirtualCursor } from './ui/vcursor.js';
 import { createHotbar } from './ui/hotbar.js';
 import { createHands } from './render/hands.js';
 import { createLegs } from './render/legs.js';
@@ -188,6 +189,15 @@ function updateEvapLabel(show) {
 function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
 let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
+// Menus keep pointer lock and use our own cursor, which always starts in the middle of the screen (a page can't move the real one).
+// Without lock (keys-only play after an Esc) the real cursor is used as before.
+const vcursor = createVirtualCursor();
+let lockJustLost = false; // Esc released the lock: the browser won't hand it back without a click
+function openMenuCursor() { if (input.locked) { vcursor.show(); input.menuCursor = vcursor; } }
+function closeMenuCursor() {
+  vcursor.hide(); input.menuCursor = null;
+  if (!input.locked && !lockJustLost) input.requestLock(); // unlocked menus relock when closed by a click; after E the game asks for a click
+}
 const skillTree = createSkillTree({
   onBuy(id) {
     const r = buy(upgrades, id, skillTree.station); // the menu you opened only sells its own steps; the sand is the one shared bank
@@ -200,10 +210,10 @@ const skillTree = createSkillTree({
 /** Open a station's menu: 'bench' (the workbench outside), 'wallbench' or 'closet' (inside the hut). */
 function openBench(station = 'bench') {
   benchOpen = true; skillTree.show(upgrades, station); hutView.setClosetOpen(station === 'closet');
-  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
+  openMenuCursor();
 }
 function closeBench() {
-  benchOpen = false; skillTree.hide(); hutView.setClosetOpen(false); input.requestLock(); // relocks when closed by a click; after E the game asks for a click
+  benchOpen = false; skillTree.hide(); hutView.setClosetOpen(false); closeMenuCursor();
 }
 
 // --- the shop ---
@@ -219,10 +229,10 @@ const shopScreen = createShopScreen({
 });
 function openShop() {
   shopOpen = true; shopScreen.show(upgrades, wallet, treasure);
-  if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click the cards
+  openMenuCursor();
 }
 function closeShop() {
-  shopOpen = false; shopScreen.hide(); input.requestLock();
+  shopOpen = false; shopScreen.hide(); closeMenuCursor();
 }
 
 // --- menu, pause, saving ---
@@ -284,7 +294,12 @@ function pause() {
   playing = false; input.keysWithoutLock = false; pausedAt = performance.now(); save(); menu.show();
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor for the menu
 }
-input.onLockChange((locked) => { if (!locked && playing && !benchOpen && !shopOpen) pause(); });
+input.onLockChange((locked) => {
+  if (locked) return;
+  // Esc with a menu open: the browser eats it to release the lock, so that closes the menu (no pause, no cursor left showing).
+  if (benchOpen || shopOpen) { lockJustLost = true; if (benchOpen) closeBench(); if (shopOpen) closeShop(); lockJustLost = false; return; }
+  if (playing) pause();
+});
 // Esc in the pause menu continues. The browser won't re-capture the mouse from a key press,
 // so the game runs with the keyboard and asks for a click to look around.
 // (Ignore an Esc right after pausing: some browsers also deliver the Esc that released the mouse.)
@@ -316,7 +331,7 @@ function debugFinds(kinds) {
   const fs = placeFinds(w, kinds, seeded('debug' + Math.random()), 'd' + treasure.finds.length + ':' + Date.now());
   treasure.finds.push(...fs); return fs;
 }
-window.__debug = { marker, skillTree, openBench, hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
+window.__debug = { input, marker, skillTree, openBench, hut, hutView, handSea, cauldron, cauldronView, treasure, treasureView, field, shelf, hands, debugFinds, adminLayers, legs, applyStats, evap, evaporator, wallet, pump, pail, pumpStation, openShop, closeShop, wallView, inv, throwFx, camera, player, heightfield, sand, surv, upgrades, autoWalk: false, queue: [] }; // queue: scripted inputs for test scripts
 
 let eyeH = EYE_HEIGHT, swimClock = 0, stompDepth = 0; // stompDepth: 0..1, how far the foot pump's pedal is pressed (the eye dips a little)
 const _camUp = new THREE.Vector3();

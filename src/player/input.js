@@ -17,6 +17,8 @@ export function createInput(canvas) {
   const lockCbs = [], escCbs = [];
   const api = {
     locked: false,
+    /** While a station menu or the shop is open the mouse drives this virtual cursor (move/click/wheel) instead of the look, throw and hotbar. */
+    menuCursor: null,
     /** Set by the game while playing without pointer lock (resumed with Esc): keys work, mouse look needs a click. */
     keysWithoutLock: false,
     sample() {
@@ -57,12 +59,20 @@ export function createInput(canvas) {
   addEventListener('blur', () => keys.clear());
   addEventListener('mousemove', (e) => {
     if (!api.locked) return;
+    if (api.menuCursor) { api.menuCursor.move(e.movementX, e.movementY); return; }
     const f = filterLook(e.movementX, e.movementY, lastMove);
     lastMove = { dx: e.movementX, dy: e.movementY };
     dx += f.dx; dy += f.dy;
   });
-  addEventListener('wheel', (e) => { if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY); }, { passive: true });
-  addEventListener('mousedown', (e) => { if (api.locked && e.button === 0) { throwing = true; fireHeld = true; } });
+  addEventListener('wheel', (e) => {
+    if (api.locked && api.menuCursor) { api.menuCursor.wheel(e.deltaY); return; }
+    if (api.locked || api.keysWithoutLock) wheel += Math.sign(e.deltaY);
+  }, { passive: true });
+  addEventListener('mousedown', (e) => {
+    if (!e.isTrusted && api.menuCursor) return; // the virtual cursor's own synthetic events
+    if (api.locked && api.menuCursor) { if (e.button === 0) api.menuCursor.click(); return; }
+    if (api.locked && e.button === 0) { throwing = true; fireHeld = true; }
+  });
   addEventListener('mouseup', (e) => { if (e.button === 0) fireHeld = false; });
   addEventListener('blur', () => { fireHeld = false; });
   document.addEventListener('pointerlockchange', () => {

@@ -10,7 +10,7 @@ export function createMenu({ hasSave, onContinue, onNew, onResume, onMainMenu })
       #menu h1 { margin: 0 0 4px; font-size: 44px; letter-spacing: 1px; text-shadow: 0 2px 6px rgba(0,0,0,.35); }
       #menu p { margin: 0 0 18px; opacity: .9; }
       #menu button { display: block; width: 100%; margin: 8px 0; padding: 12px; font-family: inherit; font-weight: 600; font-size: 18px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 10px; cursor: pointer; }
-      #menu button:hover { background: #fff0b8; }
+      #menu button:hover, #menu button.vhover { background: #fff0b8; }
       #menu button[hidden] { display: none; }
       #menu ul { text-align: left; margin: 16px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; opacity: .9; }
       #menu .bg { display: none; position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
