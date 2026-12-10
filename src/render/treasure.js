@@ -1,5 +1,5 @@
-// Finds on the seabed (design §7.19). The treasure lies under the sea from the start, but you only see a find once the water over it is
-// pumped out: it fades in over the last half metre of water, then lies there half stuck in the sand, still, with a soft star-shaped
+// Finds on the seabed (design §7.19). The treasure lies under the sea from the start; finds under shallow water show faintly (no glint, not
+// pickable), and you only see one properly once the water over it is pumped out: it fades in over the last half metre of water, then lies there half stuck in the sand, still, with a soft star-shaped
 // glint (centred on the model, nudged toward you so the mesh doesn't hide it) that blinks now and then. Nothing else glows in normal play.
 // In admin mode (key 2) EVERY generated find near you gets a rarity-coloured see-through glow (depth test off), centred on the find,
 // under water and in the open sea too. Draw calls stay flat: at most TREASURE.world.maxModels models (one mesh + one glint each) and one instanced draw for the glows.
@@ -90,7 +90,7 @@ export function createTreasureView(scene, hf) {
   root.add(admin.mesh);
   const tierColor = {};
   const colorOf = (kind) => { const t = kindOf(kind).rarity; return tierColor[t] || (tierColor[t] = new THREE.Color(TREASURE.tiers[t]?.color || '#ffffff')); };
-  let adminOn = false, clock = 0, rr = 0, adminT = 99, adminCount = 0;
+  let adminOn = false, clock = 0, rr = 0, frame = 0, tick = 0, adminT = 99, adminCount = 0;
   const d = { x: 0, y: 0, z: 0 }, up = new THREE.Vector3(), _p = new THREE.Vector3();
 
   let seen = null; // the treasure's `seen` set (ids a pumped-out wall has fully uncovered)
@@ -128,7 +128,12 @@ export function createTreasureView(scene, hf) {
       clock += dt;
       const { lists, collected, wall } = src; seen = src.seen || null;
       // 1. what is uncovered or being uncovered: every frame; 2. finds around the wall: every frame; 3. all the rest: a few per frame
-      for (const f of active.values()) { if (collected.has(f.id)) active.delete(f.id); else evalFind(f, wall); }
+      // (a faint shallow-water find far from the wall changes slowly: it is re-checked only every 8th frame)
+      frame++;
+      for (const f of active.values()) {
+        if (collected.has(f.id)) active.delete(f.id);
+        else if (f.fade > W.shallowAlpha || ((frame + (f.tick ??= tick++)) & 7) === 0) evalFind(f, wall);
+      }
       if (wall) {
         const c = wall.c, lim = Math.max(wall.cosMin, 0);
         for (const list of lists) for (const f of list) if (f.dir[0] * c.x + f.dir[1] * c.y + f.dir[2] * c.z > lim && !collected.has(f.id)) evalFind(f, wall);
@@ -155,7 +160,7 @@ export function createTreasureView(scene, hf) {
         it.g.position.set(f.dir[0] * g, f.dir[1] * g, f.dir[2] * g);
         it.g.quaternion.setFromUnitVectors(Y, up.set(f.dir[0], f.dir[1], f.dir[2]));
         it.model.position.y = it.model.userData.sink; // half buried, still
-        it.mat.opacity = fade; it.mat.depthWrite = fade > 0.9;
+        it.mat.opacity = fade; it.mat.depthWrite = fade > 0.9; // faint ones: no depth write, drawn (order 0) before the ocean (order 1), so they show through the water
         // rising out of the water: the model grows from the ground as the water leaves it
         it.model.scale.setScalar(0.7 + 0.3 * fade);
         // the glint blinks (about a third of the time a star that swells and fades), only once the find is properly uncovered

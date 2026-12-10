@@ -107,7 +107,11 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   document.body.append(el);
   const cols = el.querySelector('.cols'), purse = el.querySelector('.purse .n'), sandN = el.querySelector('.purse .sn');
   el.querySelector('.close').onclick = () => onClose();
-  let up = null, wallet = null, bought = null, treasure = null, lastKey = '';
+  let up = null, wallet = null, bought = null, treasure = null, lastKey = '', lastShape = '';
+  const bagKey = () => (treasure ? treasure.bag.join(',') : '');
+  // what the markup depends on apart from the money: which cards are owned / locked / soon / a button (and whether the cauldron shows)
+  const shape = () => `${cauldronStands(up)}|${SHOP_ITEMS.map((i) => { const st = itemState(up, wallet.money, i); return st === 'poor' || st === 'ready' ? 'b' : st[0]; }).join('')}`;
+  const setPurse = () => { purse.textContent = String(Math.floor(wallet.money + 1e-6)); sandN.textContent = String(Math.floor((up.bank || 0) + 1e-6)); };
 
   const card = (item) => {
     const st = itemState(up, wallet.money, item), body = `${`<svg class="ic" viewBox="0 0 32 32">${ICONS[item.icon].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`}<b>${item.name}</b><span class="st">${stat(item)}</span>`;
@@ -119,7 +123,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   // the card for a step you already have (the workbench's last tool, the mug): context at the bottom of the ladder
   const base = (name, key, icon, text) => `<div class="card base"><svg class="ic" viewBox="0 0 32 32">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><b>${name}</b><span class="st">${text}</span></div>`;
   function render() {
-    purse.textContent = String(Math.floor(wallet.money + 1e-6)); sandN.textContent = String(Math.floor((up.bank || 0) + 1e-6));
+    setPurse();
     const last = BRANCHES.find((b) => b.id === 'tool').levels.at(-1);
     cols.innerHTML = `<div class="col"><h3>Sand tools</h3><div class="nodes">${base(last.name, 'toy', ICONS.toyShovel, 'from the workbench')}${SHOP_ITEMS.filter((i) => i.group === 'tool').map(card).join('')}</div></div>
       <div class="col"><h3>Pump</h3><div class="nodes">${base('Mug', 'mug', MUG_ICON, 'your start')}${SHOP_ITEMS.filter((i) => i.group === 'pump').map(card).join('')}</div></div>
@@ -136,17 +140,23 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     }
     cols.querySelectorAll('button.card').forEach((b) => { b.onclick = () => onBuy(b.dataset.id); });
     bought = null;
-    lastKey = `${Math.floor(wallet.money + 1e-6)}|${Math.floor((up.bank || 0) + 1e-6)}|${treasure ? treasure.bag.join(',') : ''}`;
+    lastKey = bagKey(); lastShape = shape();
   }
   return {
     get open() { return el.style.display !== 'none' && el.style.display !== ''; },
     show(upgrades, w, t = null) { up = upgrades; wallet = w; treasure = t; el.style.display = 'grid'; render(); },
     /** Redraw (after selling). */
     refresh() { render(); },
-    /** Per frame while open: redraw only when the money, the banked sand or the bag changed under it (e.g. the furnace paid out). */
+    /** Per frame while open. The cards are never rebuilt just because coins came in (a click would be lost: the button under the cursor would be
+     *  replaced between mouse down and up): the purse and the cards' poor / buyable look are updated in place. Only a change of the bag or of
+     *  which cards are owned / locked / buttons redraws. */
     sync() {
-      const key = `${Math.floor(wallet.money + 1e-6)}|${Math.floor((up.bank || 0) + 1e-6)}|${treasure ? treasure.bag.join(',') : ''}`;
-      if (key !== lastKey) render();
+      if (bagKey() !== lastKey || shape() !== lastShape) { render(); return; }
+      setPurse();
+      cols.querySelectorAll('button.card[data-id]').forEach((b) => {
+        const item = SHOP_ITEMS.find((i) => i.id === b.dataset.id);
+        b.classList.toggle('poor', itemState(up, wallet.money, item) === 'poor');
+      });
     },
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw (the new card pops), or shake the purse when you can't pay. */

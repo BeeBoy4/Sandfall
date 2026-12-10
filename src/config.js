@@ -58,6 +58,9 @@ export const WALL_TOP = 0.6; // top of the wall above sea level; you can walk on
 export const WALL_THICKNESS = 0.7; // width of the walkable top / the bags, metres
 export const WALL_AHEAD = 0.6; // the ghost's nearest corner is this far in front of you
 export const WALL_TOUCH = 1.5; // the outline must be this close to dry land (or walkable ground) to count as touching
+export const WALL_DRY_MARGIN = 0.02; // m: once the water surface drawn inside is within this of the lowest ground inside (or below it), the wall counts as drained
+export const WALL_DRY_SHARE = 0.03; // share of the inside: once at most this much of it is still under water (a puddle too small to see), the wall counts as drained
+export const WALL_DRY_CHECK = 0.2; // s between those checks while the wall holds water
 export const WALL_PICKUP_RANGE = 3; // E picks the wall up from this close to its outline
 // Evaporator and money (money loop, slice B)
 export const EVAP_TANK = 30; // sips the boiling tank holds
@@ -168,6 +171,8 @@ export const TREASURE = {
     dropRadius: 300, // coarse cells further than this from you are forgotten (they come back identical)
     cellsPerFrame: 3, // at most this many coarse cells are generated per frame (no hitch)
     reveal: 0.5, // metres: a find fades into view over the last 0.5 m of water above it (hidden deeper than that)
+    shallowDepth: 1.2, // metres: a find under no more than this much water (open sea or a wall that still holds water) shows faintly...
+    shallowAlpha: 0.5, // ...at most this opaque (right under the surface), fading to 0 at shallowDepth; no glint, cannot be picked up
     slack: 0.05, // metres: with the water at most this far above a find it counts as exposed and can be picked up
     drawDist: 90, // revealed finds are drawn up to this far
     maxModels: 14, // at most this many find models (the nearest) are drawn at once

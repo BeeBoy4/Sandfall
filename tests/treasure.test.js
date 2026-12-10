@@ -142,18 +142,17 @@ test('a find fades in over the last half metre of water above it and is pickable
   const w = wallAt(300), d = localToDir(w, 0.4, 0.2);
   const f = { id: 'x', kind: 'shell', dir: [d.x, d.y, d.z] }, h = -1; // lying 1 m down
   const set = (water) => { w.water = water; };
-  set(10); expect(level(w)).toBeCloseTo(0, 6); expect(exposure(f, h, w)).toBe(0); expect(isExposed(f, h, w)).toBe(false); // water 1 m above it
+  set(10); expect(level(w)).toBeCloseTo(0, 6); expect(exposure(f, h, w)).toBeCloseTo(TREASURE.world.shallowAlpha * (1 - 1 / TREASURE.world.shallowDepth), 6); expect(isExposed(f, h, w)).toBe(false); // water 1 m above it
   set(7.5); expect(level(w)).toBeCloseTo(-0.5, 6); expect(waterOver(f, h, w)).toBeCloseTo(0.5, 6);
-  expect(exposure(f, h, w)).toBeGreaterThan(0); expect(exposure(f, h, w)).toBeLessThan(0.2); expect(isExposed(f, h, w)).toBe(false);
+  expect(exposure(f, h, w)).toBeGreaterThan(0); expect(exposure(f, h, w)).toBeLessThan(0.3); expect(isExposed(f, h, w)).toBe(false);
   set(6.5); const half = exposure(f, h, w); expect(half).toBeGreaterThan(0.4); expect(half).toBeLessThan(0.9);
   set(6.2); expect(exposure(f, h, w)).toBeGreaterThan(half); // rising in view as the level drops
   set(5.5); expect(isExposed(f, h, w)).toBe(false); expect(exposure(f, h, w)).toBeGreaterThan(0.85); // 10 cm to go: nearly fully in view
   set(5.2); expect(level(w)).toBeCloseTo(-0.96, 6); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true); // 4 cm to go: within the slack
   set(5); expect(exposure(f, h, w)).toBe(1); expect(isExposed(f, h, w)).toBe(true);
   set(0); expect(isExposed(f, h, w)).toBe(true);
-  // out in the open sea they stay hidden, even when sand thrown over the sea lifted the ground above the water
-  expect(exposure(f, -0.4, null)).toBe(0); expect(isExposed(f, -0.4, null)).toBe(false);
-  expect(exposure(f, 0.2, null)).toBe(0); expect(isExposed(f, 0.2, null)).toBe(false);
+  // out in the open sea they stay hidden when the ground is above the water (sand thrown over the sea), and are never pickable
+  expect(exposure(f, 0.2, null)).toBe(0); expect(isExposed(f, -0.4, null)).toBe(false); expect(isExposed(f, 0.2, null)).toBe(false);
   // but one a wall already uncovered stays uncovered after the wall is gone
   const seen = new Set(['x']);
   expect(exposure(f, 0.2, null, seen)).toBe(1); expect(isExposed(f, 0.2, null, seen)).toBe(true);
@@ -163,6 +162,29 @@ test('a find fades in over the last half metre of water above it and is pickable
   // nor is one under the bags
   const band = localToDir(w, w.apothem, 0), b = { id: 'z', kind: 'shell', dir: [band.x, band.y, band.z] };
   expect(exposure(b, -1, w)).toBe(0); expect(isExposed(b, -1, w)).toBe(false);
+});
+
+test('a find under shallow water shows faintly (open sea and wet wall), without being pickable or seen', () => {
+  const W = TREASURE.world, seen = new Set();
+  const f = { id: 'q', kind: 'shell', dir: [0, 1, 0] };
+  // open sea
+  expect(exposure(f, -0.01, null, seen)).toBeCloseTo(W.shallowAlpha, 1);
+  const mid = exposure(f, -0.6, null, seen); expect(mid).toBeGreaterThan(0); expect(mid).toBeLessThan(W.shallowAlpha);
+  expect(exposure(f, -0.3, null, seen)).toBeGreaterThan(mid); // fainter the deeper it lies
+  expect(exposure(f, -W.shallowDepth, null, seen)).toBe(0); expect(exposure(f, -2, null, seen)).toBe(0);
+  expect(exposure(f, 0.2, null, seen)).toBe(0); // dry ground that no wall uncovered stays hidden
+  for (const h of [-0.01, -0.6, -1.1]) { expect(isExposed(f, h, null, seen)).toBe(false); expect(exposure(f, h, null, seen)).toBeLessThanOrEqual(W.shallowAlpha); }
+  expect(seen.size).toBe(0); // exposure never writes `seen`
+  // inside a wall that still holds water: faint when shallow, hidden when deep, 1 once drained
+  const w = wallAt(300), d = localToDir(w, 0.4, 0.2), g = { id: 'r', kind: 'shell', dir: [d.x, d.y, d.z] }, h = -1;
+  w.water = 10; expect(waterOver(g, h, w)).toBeCloseTo(1, 6); expect(exposure(g, h, w, seen)).toBeGreaterThan(0); expect(exposure(g, h, w, seen)).toBeLessThan(W.shallowAlpha);
+  expect(exposure(g, -2, w, seen)).toBe(0); expect(isExposed(g, h, w, seen)).toBe(false);
+  w.water = 5; expect(exposure(g, h, w, seen)).toBe(1); expect(isExposed(g, h, w, seen)).toBe(true); // draining still goes to 1
+  w.water = 6.2; expect(exposure(g, h, w, seen)).toBeGreaterThan(W.shallowAlpha); // the reveal wins over the faint look
+  // under the bags: hidden
+  const band = localToDir(w, w.apothem, 0), b = { id: 's', kind: 'shell', dir: [band.x, band.y, band.z] };
+  expect(exposure(b, -0.3, w, seen)).toBe(0);
+  expect(seen.size).toBe(0);
 });
 
 test('findInReach only finds uncovered finds: in a wall once pumped, never in the open sea, never ones already collected', () => {

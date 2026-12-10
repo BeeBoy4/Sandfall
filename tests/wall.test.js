@@ -6,7 +6,7 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor, WALL_KINDS } from '../src/game/wall.js';
+  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor, WALL_KINDS, lowestGround, settleDry } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
@@ -362,4 +362,42 @@ test('an old deep sandbag wall loads and keeps its radius and water', () => {
   expect(pickupBlock(w)).toBe('water');
   w.water = 0;
   expect(pickupBlock(w)).toBeNull();
+});
+
+// A fake heightfield with flat ground g everywhere (groundHeight is what lowestGround reads).
+const flat = (g) => ({ groundHeight: () => g });
+test('lowestGround is the lowest sample inside, ignoring the band', () => {
+  const w = makeWall(at(44), 0, { floor: -0.5 });
+  expect(lowestGround(flat(-0.3), w)).toBeCloseTo(-0.3, 6);
+  // a pit only on the wall band (outside the interior) is not counted
+  const hf = { groundHeight: (d) => (onBand(w, d.x * R, d.y * R, d.z * R) ? -9 : -0.2) };
+  expect(lowestGround(hf, w)).toBeCloseTo(-0.2, 6);
+});
+test('settleDry empties a wall once the drawn surface is at the lowest ground (plus the margin)', () => {
+  // the seabed inside is only -0.1 deep but floor was clamped to -0.5: the surface passes it long before the water runs out
+  const hf = flat(-0.1), mk = (water) => makeWall(at(44), 0, { water, cap: 40, floor: -0.5 });
+  const full = mk(40); expect(settleDry(hf, full)).toBe(false); expect(full.water).toBe(40);
+  const a = mk(34); expect(visualLevel(a)).toBeCloseTo(-0.075, 6); // still above -0.1 + 0.02
+  expect(settleDry(hf, a)).toBe(false); expect(a.water).toBe(34);
+  const b = mk(33); expect(visualLevel(b)).toBeCloseTo(-0.0875, 6); // below -0.08: no water to be seen
+  expect(settleDry(hf, b)).toBe(true); expect(b.water).toBe(0);
+  expect(pickupBlock(b)).toBeNull();
+  expect(settleDry(hf, b)).toBe(false); // already empty: nothing to do
+});
+test('settleDry also fires when sand raised the ground above the water; a deep pit keeps its water', () => {
+  const w = makeWall(at(44), 0, { water: 10, cap: 40, floor: -1 }); // surface at -0.75
+  expect(settleDry(flat(-0.74), w)).toBe(true);
+  const d = makeWall(at(44), 0, { water: 10, cap: 40, floor: -1 });
+  expect(settleDry(flat(-1), d)).toBe(false); expect(d.water).toBe(10);
+  expect(settleDry(flat(-1), null)).toBe(false);
+});
+
+test('settleDry: a tiny puddle in the deepest spot does not keep the wall wet', () => {
+  const w = makeWall({ x: 0, y: 1, z: 0 }, 0, { water: 40, floor: -1 });
+  const pit = { groundHeight: (d) => (Math.abs(d.x) < 0.4 / 1000 && Math.abs(d.z) < 0.4 / 1000 ? -1 : -0.2) }; // one deep sample in the middle
+  w.water = 10; // level -0.75: only the pit is under it
+  expect(settleDry(pit, w)).toBe(true); expect(w.water).toBe(0);
+  const w2 = makeWall({ x: 0, y: 1, z: 0 }, 0, { water: 40, floor: -1 });
+  w2.water = 38; // level -0.05: the whole inside is still under water
+  expect(settleDry(pit, w2)).toBe(false);
 });

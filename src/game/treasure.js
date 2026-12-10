@@ -197,16 +197,20 @@ export function waterOver(f, h, wall) {
   }
   return -h; // open sea: covered while the ground there is below sea level (sand thrown over it lifts it out)
 }
-/** 0 (hidden) .. 1 (fully uncovered). Only pumping a wall dry reveals treasure: inside a wall it fades in over the last `reveal` metres
- *  of water above the find; outside a wall it stays hidden (sand thrown over the sea does NOT uncover it), unless a wall already
- *  uncovered it once (`seen`). */
+/** 0 (hidden) .. 1 (fully uncovered). Inside a wall a find fades in over the last `reveal` metres of water above it. On top of that any
+ *  find under shallow water (0 < water <= `shallowDepth`, in the open sea or in a wall that still holds water) shows faintly: up to
+ *  `shallowAlpha` right under the surface, 0 at `shallowDepth`; the larger of the two counts. Dry ground (sand thrown over the sea) stays
+ *  hidden unless a wall uncovered it (`seen`), and the band under the bags never shows. The faint look is only a look: see `isExposed`. */
 export function exposure(f, h, wall, seen) {
   if (seen && seen.has(f.id)) return 1;
+  const wo0 = waterOver(f, h, wall);
+  let faint = 0;
+  if (wo0 > 0 && wo0 < W.shallowDepth) faint = W.shallowAlpha * (1 - wo0 / W.shallowDepth);
   const inWall = !!wall && inside(wall, f.dir[0], f.dir[1], f.dir[2]);
-  if (!inWall) return 0;
-  const wo = waterOver(f, h, wall) - W.slack;
+  if (!inWall) return faint;
+  const wo = wo0 - W.slack;
   if (!(wo > 0)) return 1;
-  return Math.max(0, Math.min(1, 1 - wo / W.reveal));
+  return Math.max(faint, Math.min(1, 1 - wo / W.reveal));
 }
 /** Can this find be picked up: uncovered by a pumped-out wall (now or before)? */
 export const isExposed = (f, h, wall, seen) => (seen && seen.has(f.id)) || (!!wall && inside(wall, f.dir[0], f.dir[1], f.dir[2]) && waterOver(f, h, wall) <= W.slack);

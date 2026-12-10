@@ -47,12 +47,12 @@ import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
-import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, level as wallLevel } from './game/wall.js';
+import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, settleDry, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
 import { createWallGauge } from './render/wallGauge.js';
 import { createWallMarker } from './render/wallMarker.js';
 import { SHELF_DIR } from './world/landmarks.js';
-import { TREASURE, WALL_PICKUP_RANGE, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, WALLBENCH_RANGE, CLOSET_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
+import { TREASURE, WALL_PICKUP_RANGE, WALL_DRY_CHECK, EVAP_RANGE, HOPPER_RANGE, SHOP_RANGE, WALLBENCH_RANGE, CLOSET_RANGE, HUT_DOOR_RANGE, SCOOP_SIPS, PUMP_PLACE_REACH, FUEL } from './config.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -363,6 +363,16 @@ function tickCauldron(dt) {
   const r = autoStirTick(cauldron, dt, stats.cauldron); autoStirring = r.active;
   if (r.done) save();
 }
+/** Water you can no longer see counts as gone: a few times a second, a wall whose drawn surface is down at its lowest ground is emptied. */
+let wallDryTimer = 0;
+function tickWallDry(dt) {
+  const wall = heightfield.wall;
+  if (!wall || wall.water <= 1e-6) { wallDryTimer = 0; return; }
+  wallDryTimer -= dt;
+  if (wallDryTimer > 0) return;
+  wallDryTimer = WALL_DRY_CHECK;
+  if (settleDry(heightfield, wall)) { wallView.setWater(wall); save(); }
+}
 /** A motor pump's work, every frame the game runs: it pumps while it has fuel, a dry wall or a full sack stops it. */
 function tickPump(dt) {
   const wall = heightfield.wall;
@@ -414,7 +424,7 @@ function frame(now) {
   hutView.update(dt);
   { const blocked = hutView.doorBlocked(); if (blocked !== hutDoorBlocked) { hutDoorBlocked = blocked; setObstacleEnabled(HUT_DOOR_ID, blocked); } }
   tickBoiling(dt);
-  tickCauldron(dt); tickPump(dt); // a motor pump runs by itself (also while the shop or the workbench is open); a paused game never gets here
+  tickCauldron(dt); tickPump(dt); tickWallDry(dt); // a motor pump runs by itself (also while the shop or the workbench is open); a paused game never gets here
   if (benchOpen || shopOpen) {
     updateBenchLabel(false); updateEvapLabel(false);
     // At the workbench: the world keeps going (the pile grows) but you don't move and don't get thirsty.

@@ -7,7 +7,7 @@
 // The heightfield asks `onBand` / `inside` / `level` (see Heightfield.setWall) so the wall top is walkable ground and
 // the drained part of the seabed is dry. groundHeight is hot, so every test starts with one dot-product reject.
 import { cellToDir } from '../world/cubeSphere.js';
-import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
+import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH, WALL_DRY_MARGIN, WALL_DRY_SHARE } from '../config.js';
 
 export { WALL_TOP };
 /** The kinds of wall, weakest to strongest. */
@@ -187,6 +187,27 @@ export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS, maxDepth = In
 /** Sips of seawater a wall holds: `base` (the wall's WALL_WATER) up to WALL_DEPTH_REF of mean depth inside, more in proportion when
  *  deeper, so a wall out in deep water needs a lot more pumping (design §7.20). */
 export function waterFor(base, depth) { return Math.round(base * Math.max(1, (Number.isFinite(depth) ? depth : 0) / WALL_DEPTH_REF)); }
+
+/** The lowest ground (m above sea level) inside the wall as it is now: the heightfield's ground height over the interior samples (the band
+ *  under the bags is not sampled). The sample points are cached on the wall (it never moves). */
+export function lowestGround(hf, w) {
+  const pts = w._samples || (w._samples = interiorSamples(w));
+  let low = Infinity;
+  for (const [x, y] of pts) { const g = hf.groundHeight(localToDir(w, x, y, _d)); if (g < low) low = g; }
+  return low;
+}
+
+/** When (almost) no water can be seen inside any more the wall is done, so empty it (water = 0): the share of the inside whose ground
+ *  still lies under the drawn surface (visualLevel, less `margin`) is at most `share` (a puddle too small to see in the deepest
+ *  spot does not keep the pump busy). Returns true when it did. A wall with no water is left alone. */
+export function settleDry(hf, w, margin = WALL_DRY_MARGIN, share = WALL_DRY_SHARE) {
+  if (!w || w.water <= 1e-6) return false;
+  const pts = w._samples || (w._samples = interiorSamples(w)), lvl = visualLevel(w) - margin, limit = share * pts.length;
+  let wet = 0;
+  for (const [x, y] of pts) if (hf.groundHeight(localToDir(w, x, y, _d)) < lvl && ++wet > limit) return false;
+  w.water = 0;
+  return true;
+}
 
 /** Take up to `amount` sips of seawater out of the enclosure. Returns how much was taken. */
 export function drain(w, amount) {

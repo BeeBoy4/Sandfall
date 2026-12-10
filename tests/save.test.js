@@ -145,10 +145,10 @@ test('an old save with a position in the sea (no lastSafe) loads at home', () =>
 
 test('evaporator tank and money round trip', () => {
   const g = makeGame();
-  g.evap = { tank: 17.5, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } }; g.wallet = { money: 42 };
+  g.evap = { tank: 17.5, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } }; g.wallet = { money: 42 };
   const back = deserialize(serialize(g), new Heightfield());
   expect(back.money).toBe(42);
-  expect(back.evap).toEqual({ tank: 17.5, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } });
+  expect(back.evap).toEqual({ tank: 17.5, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } });
   expect(typeof back.evapAt).toBe('number');
 });
 
@@ -157,7 +157,7 @@ test('old saves load with no money and an empty tank', () => {
   delete old.money; delete old.evap;
   const back = deserialize(JSON.stringify(old), new Heightfield());
   expect(back.money).toBe(0);
-  expect(back.evap).toEqual({ tank: 0, coinFrac: 0, used: false, levels: { size: 0, speed: 0, money: 0 } });
+  expect(back.evap).toEqual({ tank: 0, sipFrac: 0, coinFrac: 0, used: false, levels: { size: 0, speed: 0, money: 0 } });
   expect(back.evapAt).toBeNull();
 });
 
