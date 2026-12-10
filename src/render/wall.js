@@ -23,6 +23,54 @@ export function makeBagGeometry(w = 1, h = 1, d = 1) {
   return g;
 }
 
+function hash3(x, y, z) { // a stable pseudo-random 0..1 from a position, so shared corners move together
+  const n = Math.sin(Math.round(x * 1000) * 12.9898 + Math.round(y * 1000) * 78.233 + Math.round(z * 1000) * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+}
+function paint(g, fn) { // vertex colours (non-indexed: one colour per triangle) so one white-ish material shows every kind
+  const gg = g.index ? g.toNonIndexed() : g, p = gg.attributes.position, c = new Float32Array(p.count * 3), col = new THREE.Color();
+  for (let i = 0; i < p.count; i += 3) {
+    const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cy = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+    fn(col, cx, cy, cz); for (let k = 0; k < 3; k++) col.toArray(c, (i + k) * 3);
+  }
+  gg.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  gg.computeVertexNormals();
+  return gg;
+}
+/** A rough grey block: a box with its corners and mid-points knocked about (the same push for the same point, so there are no cracks). */
+export function makeStoneGeometry(w = 1, h = 1, d = 1) {
+  const g = new THREE.BoxGeometry(1, 1, 1, 2, 2, 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = (o) => hash3(x + o, y, z) - 0.5;
+    const corner = Math.abs(x) > 0.49 && Math.abs(y) > 0.49 && Math.abs(z) > 0.49;
+    const k = corner ? 0.9 : 1;
+    p.setXYZ(i, (x * k + r(0) * 0.1) * w, (y * k + r(3) * 0.2) * h, (z * k + r(7) * 0.14) * d);
+  }
+  return paint(g, (c, x, y, z) => { const v = 0.82 + 0.3 * hash3(x * 3, y * 3, z * 3); c.setRGB(v, v, v * 1.02); });
+}
+/** A corrugated sheet: a box whose two long faces carry ridges running along its length. */
+export function makeSheetGeometry(w = 1, h = 1, d = 1) {
+  const g = new THREE.BoxGeometry(1, 1, 1, 6, 4, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), row = Math.round((y + 0.5) * 4);
+    const ridge = row % 2 === 1 ? 0.07 : -0.07; // alternate rows push out and in (a zig-zag profile)
+    p.setXYZ(i, x * w, y * h, (z + Math.sign(z) * ridge) * d);
+  }
+  return paint(g, (c, x, y) => { const v = (Math.round((y / h + 0.5) * 4 - 0.5) % 2 === 0) ? 1 : 0.8; c.setRGB(v, v, v); });
+}
+/** A thick concrete block with a darker steel band round its middle. */
+export function makeBlockGeometry(w = 1, h = 1, d = 1) {
+  const g = new THREE.BoxGeometry(1, 1, 1, 1, 3, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), mid = Math.abs(y) < 0.2, e = mid ? 0.04 : 0; // the band stands a little proud
+    p.setXYZ(i, (x + Math.sign(x) * e * 0.5) * w, y * h, (z + Math.sign(z) * e) * d);
+  }
+  return paint(g, (c, x, y) => { if (Math.abs(y / h) < 0.17) c.setRGB(0.28, 0.32, 0.36); else c.setRGB(1, 1, 1); });
+}
+function whiten(g) { g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); return g; }
+const PIECES = { sandbag: makeBagGeometry, stone: makeStoneGeometry, metal: makeSheetGeometry, giant: makeBlockGeometry };
+export function makePieceGeometry(kind, w, h, d) { return (PIECES[kind] || makeBagGeometry)(w, h, d); }
+
 const _e1 = new THREE.Vector3(), _e3 = new THREE.Vector3(), _up = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const _pos = new THREE.Vector3(), _sc = new THREE.Vector3(), _d = { x: 0, y: 0, z: 0 }, _qj = new THREE.Quaternion();
 /** Matrix for a box on the sphere at local (x, y) metres, `elev` above sea level, turned `ang` in the tangent plane. */
@@ -82,8 +130,17 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
   mat.customProgramCacheKey = () => 'ocean-wall';
 
   // --- the placed wall ---
-  const bagGeo = makeBagGeometry(BAG_LEN, BAG_H, WALL_THICKNESS);
-  const bagMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  const pieceGeo = {}, pieceMat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true });
+  const geoFor = (kind) => (pieceGeo[kind] ||= kind === 'sandbag' ? whiten(makeBagGeometry(BAG_LEN, BAG_H, WALL_THICKNESS)) : makePieceGeometry(kind, BAG_LEN, BAG_H, WALL_THICKNESS));
+  const bagMat = pieceMat;
+  /** Per-instance colour for a piece of this kind (multiplies the geometry's own vertex colours). */
+  function tint(kind, b, r, out) {
+    const dark = b.layer > 6 ? 0.05 : 0;
+    if (kind === 'stone') return out.setHSL(0.09, 0.05 + 0.04 * r, 0.5 + 0.1 * rnd() - dark).multiplyScalar(0.98);
+    if (kind === 'metal') return r > 0.88 ? out.set('#8a5a3a').multiplyScalar(0.85 + 0.3 * rnd()) : out.set('#5d6468').multiplyScalar(0.9 + 0.2 * rnd());
+    if (kind === 'giant') return out.set('#b9b2a6').multiplyScalar(0.92 + 0.12 * rnd() - dark);
+    return out.setHSL(0.105 + 0.015 * rnd(), 0.4 + 0.1 * rnd(), 0.46 + 0.12 * rnd() - dark);
+  }
   const waterMat = mat.clone(); waterMat.side = THREE.DoubleSide; waterMat.onBeforeCompile = () => {}; waterMat.customProgramCacheKey = () => 'wall-water';
   let placed = null; // { group, bags, disc, wall }
   const col = new THREE.Color(), mm = new THREE.Matrix4(), rnd = mulberry(7);
@@ -139,12 +196,15 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
     if (!w) { uni.uWallP.value.x = 0; return; }
     uni.uWallP.value.x = 1; // the ocean is never drawn inside the wall: the water sheet is (full or not), so nothing switches at the first scoop
     const list = bagLayout(w, hf);
-    const bags = new THREE.InstancedMesh(bagGeo, bagMat, list.length);
+    const kind = PIECES[w.kind] ? w.kind : 'sandbag', // unknown kind (corrupt save): draw sandbags, never an uncoloured (black) wall
+      bags = new THREE.InstancedMesh(geoFor(kind), bagMat, list.length);
+    const tall = kind === 'giant' ? 1.2 : 1; // the giant blocks are taller than the course (they overlap), the top stays at WALL_TOP
     list.forEach((b, i) => {
       const r = rnd();
-      placeBox(mm, w, b.x, b.y, b.elev + (rnd() - 0.5) * 0.012, b.ang, (b.len / BAG_LEN) * (0.97 + 0.05 * r), 1, 0.95 + 0.05 * rnd(), (rnd() - 0.5) * 0.12);
+      const yaw = kind === 'sandbag' ? (rnd() - 0.5) * 0.12 : kind === 'stone' ? (rnd() - 0.5) * 0.2 : 0;
+      placeBox(mm, w, b.x, b.y, b.elev - (tall - 1) * BAG_H / 2 + (rnd() - 0.5) * 0.012, b.ang, (b.len / BAG_LEN) * (0.97 + 0.05 * r), tall, 0.95 + 0.05 * rnd(), yaw);
       bags.setMatrixAt(i, mm);
-      bags.setColorAt(i, col.setHSL(0.105 + 0.015 * rnd(), 0.4 + 0.1 * rnd(), 0.46 + 0.12 * rnd() - (b.layer > 6 ? 0.05 : 0)));
+      bags.setColorAt(i, tint(kind, b, r, col));
     });
     bags.instanceMatrix.needsUpdate = true;
     if (bags.instanceColor) bags.instanceColor.needsUpdate = true; // (no colours when every bag column is on land: a wall in a bay of land)

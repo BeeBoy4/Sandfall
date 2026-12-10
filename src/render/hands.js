@@ -3,7 +3,7 @@
 // switch (drop down / come back up), throw (flick, grains fly), drink (mug to the mouth, tilt).
 import * as THREE from 'three';
 import { MUG_SIPS } from '../config.js';
-import { makeBagGeometry } from './wall.js';
+import { makeBagGeometry, makeStoneGeometry, makeSheetGeometry, makeBlockGeometry } from './wall.js';
 import { modelGeometry, MODEL_MAT } from './treasureModels.js';
 import { buildPumpModel } from './pumpStation.js';
 import { keyGeometry, KEY_MAT } from './keyModel.js';
@@ -294,6 +294,20 @@ function buildSandbag() {
   return g;
 }
 
+const HELD_PIECE = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true });
+/** The other walls' pieces held before you place the wall: a small grey stone block, a folded sheet, a concrete brick. Grip at the origin, the piece hanging below it. */
+function buildWallPiece(kind) {
+  const g = new THREE.Group();
+  const mk = (geo, hex, y, ry) => { const m = new THREE.Mesh(geo, HELD_PIECE.clone()); m.material.color.set(hex); m.material.emissive.set('#34322e'); m.position.y = y; m.rotation.y = ry; g.add(m); return m; };
+  if (kind === 'stone') mk(makeStoneGeometry(0.09, 0.075, 0.075), '#a8a59e', -0.07, 0.3);
+  else if (kind === 'metal') {
+    mk(makeSheetGeometry(0.11, 0.06, 0.05), '#7d858a', -0.065, 0.2).rotation.z = 0.1;
+    const fold = mk(makeSheetGeometry(0.11, 0.05, 0.05), '#8a9196', -0.115, 0.2); fold.rotation.z = -0.25; fold.position.x = 0.01; // a second leaf folded over
+  } else if (kind === 'giant') mk(makeBlockGeometry(0.12, 0.07, 0.07), '#d0c9bc', -0.075, 0.25);
+  g.scale.setScalar(0.85);
+  return g;
+}
+
 /** Hand orientation with its x axis along `xAxis` and its z axis (the forearm) as near `fore` as is perpendicular to it (camera space). */
 function handBasis(xAxis, fore) {
   const xh = xAxis.clone().normalize(), zh = fore.clone().addScaledVector(xh, -fore.dot(xh)).normalize(), yh = new THREE.Vector3().crossVectors(zh, xh);
@@ -555,7 +569,8 @@ export function createHands() {
   let sackHeld = pumpsHeld.hand, pumpKind = 'hand', canLevel = 0;
   const canHeld = buildFuelCan(); canHeld.group.visible = false; scene.add(canHeld.group); // slot 6, once you own the motor pump
   let stroke = { on: false, lever: 0 }; // working the placed pump's handle: lever -1 (top) .. 1 (bottom)
-  const sandbag = buildSandbag(); sandbag.visible = false; scene.add(sandbag); // slot 4, before the wall is placed
+  const wallPieces = { sandbag: buildSandbag(), stone: buildWallPiece('stone'), metal: buildWallPiece('metal'), giant: buildWallPiece('giant') }; // slot 4, before the wall is placed
+  for (const k in wallPieces) { wallPieces[k].visible = false; scene.add(wallPieces[k]); }
   // the treasure find you carry (the one picked up last): drawn in the right hand while slot 1 (the hands) is out and no sand is in them
   const findMesh = new THREE.Mesh(modelGeometry('shell'), MODEL_MAT); findMesh.visible = false; scene.add(findMesh);
   // the Hut key (bought at the workbench): rests in the same empty right hand, in place of any find, until you use it at the hut door
@@ -651,7 +666,7 @@ export function createHands() {
     /** E at the pond (mug) or at the water inside the wall (pail): dip down and forward, tip it in, lift it back. */
     scoopWater() { fillT = 0; },
     resize(aspect) { camera.aspect = aspect; camera.updateProjectionMatrix(); },
-    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, pailSips = 0, pailMax = 4, handSips = 0, sackSips = 0, sackMax = 20, canFill = 0 }) {
+    update(dt, { carried, mugSips, mugMax, moving, sprint, toolAmount = 1, toolMax = toolAmount, carryMax = 2, bagAmount = carried, bagMax = carryMax, wallPlaced = false, wallKind = 'sandbag', pailSips = 0, pailMax = 4, handSips = 0, sackSips = 0, sackMax = 20, canFill = 0 }) {
       // switch: first half drops out of view, swap, second half comes back
       if (switchT < 1) { switchT = Math.min(1, switchT + dt / 0.36); if (switchT >= 0.5) shown = want; }
       const drop = switchT < 1 ? Math.sin(switchT * Math.PI) * 0.32 : 0;
@@ -887,6 +902,8 @@ export function createHands() {
         canHeld.group.position.copy(_tipA).add(_v.copy(CAN_HOLD).applyQuaternion(_qa));
         canHeld.setFill(Math.min(1, canFill));
       }
+      const sandbag = wallPieces[wallKind] || wallPieces.sandbag;
+      for (const k in wallPieces) wallPieces[k].visible = false;
       sandbag.visible = shown === 'wall' && !wallPlaced;
       if (sandbag.visible) {
         rig.updateMatrixWorld(true);

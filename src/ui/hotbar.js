@@ -58,7 +58,14 @@ export const FREE_HAND_ICONS = { hand: FREE_HAND_ICON,
 };
 
 // the sandbag wall for slot 4: a short run of stacked burlap bags
-const WALL_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
+const SANDBAG_ICON = `<svg viewBox="0 0 32 32"><g stroke="#5c4123" stroke-width="1.3" stroke-linejoin="round"><path d="M3 24c0-3 2-4.5 6-4.5h5c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500H9c-4 0-6-.9-6-2.500z" fill="#c9a36a"/><path d="M15 24c0-3 2-4.500 6-4.500h2c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-2c-4 0-6-.9-6-2.500z" fill="#b8925a"/><path d="M7 15.500c0-3 2-4.500 6-4.500h4c4 0 6 1.500 6 4.500v2c0 1.600-2 2.500-6 2.500h-4c-4 0-6-.9-6-2.500z" fill="#d6b27a"/><path d="M11 7c0-2.500 2-3.500 5-3.500s5 1 5 3.500v1.500c0 1.400-2 2.200-5 2.200s-5-.8-5-2.200z" fill="#c9a36a"/></g></svg>`;
+
+// the other walls: a pile of rough grey stones, a ridged grey sheet leaning with rust patches, a concrete block with a dark steel band
+const WALL_ICONS = { sandbag: SANDBAG_ICON,
+  stone: `<svg viewBox="0 0 32 32"><g stroke="#3d3b38" stroke-width="1.3" stroke-linejoin="round"><path d="M2.500 27l1-7 5-2.500 5 1.500 1 8z" fill="#8d8a84"/><path d="M14.500 28l-1-8 5-2.500 6 1 3.500 3-1 6.500z" fill="#a09d96"/><path d="M6 17l1.500-6 5-2 5 1.500 1 6-5 1.500z" fill="#98958e"/><path d="M13 9l2-5.500 5-.5 3.500 3.500-1 5-6 .5z" fill="#aeaba4"/></g><path d="M6.500 20l3-1M18 19l4 1M10.500 11l3 1" stroke="#625f5a" stroke-width="1" stroke-linecap="round"/></svg>`,
+  metal: `<svg viewBox="0 0 32 32"><path d="M3 9l4-3 22 4v15l-4 4-22-4z" fill="#6c7378" stroke="#2c3033" stroke-width="1.300" stroke-linejoin="round"/><path d="M3 9l22 5v15M3 9v15" fill="none" stroke="#2c3033" stroke-width="1"/><g stroke="#aab2b7" stroke-width="1.500" stroke-linecap="round"><path d="M5 13l19 4.200M5 17l19 4.200M5 21l19 4.200"/></g><g stroke="#4a5055" stroke-width="1.500" stroke-linecap="round"><path d="M5 15l19 4.200M5 19l19 4.200"/></g><path d="M20 22l5-1.500v4l-3 1.500z" fill="#8a5a3a" fill-opacity=".8"/><circle cx="6.500" cy="10.500" r="1" fill="#2c3033"/></svg>`,
+  giant: `<svg viewBox="0 0 32 32"><path d="M2 12l5-5h23v15l-5 5H2z" fill="#b9b2a6" stroke="#4a463f" stroke-width="1.400" stroke-linejoin="round"/><path d="M2 12h23l5-5M25 12v15" fill="none" stroke="#4a463f" stroke-width="1.200" stroke-linejoin="round"/><path d="M2 16.500h23l5-5v5l-5 5H2z" fill="#4f585d" stroke="#232a2e" stroke-width="1.100" stroke-linejoin="round"/><path d="M5 20.500l-1 .2M21 23l-1 .2" stroke="#b9b2a6" stroke-width="1.500"/><path d="M5 9.500h14" stroke="#e0dacf" stroke-width="1.300" stroke-linecap="round" opacity=".7"/></svg>`,
+};
 
 // sand tools for slot 3
 export const TOOL_ICONS = {
@@ -154,12 +161,12 @@ export function createHotbar() {
       // slot 4: padlock until you buy the wall, then the sandbag wall (dimmed once it stands).
       // Slot 5: unlocked with the wall: the bailing scoop (its scoop as dots) until you own the hand pump, then the pump while you carry it
       // and your free hand once it stands on the wall (its sack as a bar either way).
-      const wallLook = !wall ? 'lock' : wallPlaced ? 'placed' : 'wall';
+      const wallLook = !wall ? 'lock' : (wallPlaced ? 'placed:' : 'wall:') + wall;
       if (wallLook !== wallShown) {
         wallShown = wallLook;
-        wallSlot.querySelector('.icon').innerHTML = wallLook === 'lock' ? ICONS.wall : WALL_ICON;
+        wallSlot.querySelector('.icon').innerHTML = wallLook === 'lock' ? ICONS.wall : WALL_ICONS[wall] || SANDBAG_ICON;
         wallSlot.classList.toggle('locked', !wall);
-        wallSlot.classList.toggle('placed', wallLook === 'placed');
+        wallSlot.classList.toggle('placed', wallLook.startsWith('placed'));
       }
       const pumpLook = pump ? (pumpPlaced ? 'hand' : 'pump') : wall ? 'pail' : 'lock', pumpKey = pumpLook + (pumpLook === 'pump' || pumpLook === 'hand' ? pumpKind : '');
       if (pumpKey !== pumpShown) {
