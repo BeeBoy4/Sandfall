@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { FUEL, PUMP_FUEL } from '../src/config.js';
-import { newCauldron, missing, isComplete, phase, pourPlan, pourBlock, pourIn, stirBlock, stirTick, takeBlock, takeFuel, cauldronHint, cauldronToSave, cauldronFromSave } from '../src/game/cauldron.js';
+import { newCauldron, missing, isComplete, phase, pourPlan, pourBlock, pourIn, stirBlock, stirTick, takeBlock, takeFuel, fuelPumpFromCauldron, cauldronHint, cauldronToSave, cauldronFromSave } from '../src/game/cauldron.js';
 import { newPump, setPumpStep, addFuel, pumpTick } from '../src/game/pump.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { Heightfield } from '../src/world/heightfield.js';
@@ -58,12 +58,22 @@ test('E fills the can up to 10; the rest waits in the pot', () => {
   expect(pourIn(c, src()).ok).toBe(true);
 });
 
-test('the motor takes only fuel from the can, and burns 1 per 8 sips', () => {
+test('the motor takes only fuel from the can, and burns 1 per 16 sips', () => {
   const w = makeWall({ x: 0, y: 1, z: 0 }, 0, { water: 200, cap: 200, floor: -1 }), p = newPump(3); p.placed = { x: 0, y: 0, n: 0 };
   const c = newCauldron(); c.can = 7;
   expect(addFuel(p, c)).toEqual({ ok: true, added: 7 }); expect(p.fuel).toBe(7); expect(c.can).toBe(0);
-  expect(pumpTick(p, w, 1)).toBeCloseTo(PUMP_FUEL.sipsPerFuel); expect(p.fuel).toBeCloseTo(6);
+  expect(pumpTick(p, w, 1)).toBeCloseTo(8); expect(p.fuel).toBeCloseTo(6.5);
   expect(addFuel(p, c)).toMatchObject({ ok: false, reason: 'empty' });
+});
+
+test('the pot fills a carried motor pump directly, up to its tank', () => {
+  const c = newCauldron(), p = newPump(3); c.fuel = 4;
+  expect(fuelPumpFromCauldron(c, p, 10)).toEqual({ ok: true, taken: 4 }); expect(p.fuel).toBe(4); expect(c.fuel).toBe(0);
+  expect(fuelPumpFromCauldron(c, p, 10)).toMatchObject({ ok: false, reason: 'empty' });
+  c.fuel = 40; expect(fuelPumpFromCauldron(c, p, 10)).toEqual({ ok: true, taken: 6 }); expect(p.fuel).toBe(10); expect(c.fuel).toBe(34);
+  expect(fuelPumpFromCauldron(c, p, 10)).toMatchObject({ ok: false, reason: 'full', taken: 0 }); expect(c.fuel).toBe(34);
+  expect(c.can).toBe(0); // the can is untouched
+  expect(cauldronHint(c, false, false, undefined, { fuel: 10, max: 10 })).toBe('E — fuel the pump (10/10) · fuel ready 34');
 });
 
 test('prompt shows what is in the pot', () => {

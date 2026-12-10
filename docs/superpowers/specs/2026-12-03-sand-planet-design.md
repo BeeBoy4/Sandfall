@@ -301,9 +301,9 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
 - **Slot 4:** locked until bought. Held, it is your best wall's piece (a burlap sandbag, a stone, a metal plate or a concrete block, per kind; see above) hanging from your fist. While the wall stands in
   the water the slot is dimmed and holding it shows the empty hand.
 - **Placing:** with slot 4 out and no wall placed, a see-through octagon ghost shows on the water, a corner 0.6 m in front
-  of you (centre `radius + 0.6` m ahead). It is green when **valid**: the centre is deep water (not walkable); part of the
+  of you (centre `radius + 0.6` m ahead). It is green when **valid**: the centre is wet (its ground is below sea level; wadeable shallows count); part of the
   outline touches your land (a sample is walkable, or dry land is within 1.5 m); and at least 30 % (`WET_MIN`) of the inside is sea (a small bay with land around it is allowed; the wall view hides the sections over land, and with no bag column over water at all it just draws no bags)
-  (checked every 0.1 s); and **the deepest point inside is no deeper than the kind's max depth** (`checkPlacement(..., maxDepth, kind)` gives reason `'deep'` and `deepest`; the ghost shows a small label above it, `1.2 m`, or `2.4 m — too deep` in red). Otherwise red. Click places it (invalid: the hotbar shakes). One wall exists for now. An old wall deeper than the new limit stays.
+  (checked every 0.1 s); and **the deepest point inside is no deeper than the kind's max depth** (`checkPlacement(..., maxDepth, kind)` gives reason `'deep'` and `deepest`; the ghost shows a small label above it, `1.2 m`, or `2.4 m — too deep` in red). Otherwise red, with a short red label saying why: `on land`, `too far from shore`, `not enough water`. Click places it (invalid: the hotbar shakes). One wall exists for now. An old wall deeper than the new limit stays.
 - **The wall:** eight straight sides of stacked low-poly sandbags (0.55 × 0.2 × 0.7 m burlap pillows, one InstancedMesh),
   from the sea floor up to **+0.6 m**. Its **top is ground** you can walk on (a 0.7 m wide band on the outline, ground
   height 0.6 m), reached from the beach, and solid to swimming. A drop bigger than 0.8 m off a bag edge is a fall, a
@@ -455,7 +455,7 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
 | 1 | Hand pump | 50 | hold click next to it, a lever | 2.5 | 20 |
 | 2 | Foot pump | 120 | hold click: you stomp a pedal, a bellows pumps; the hands stay free | 5 | 40 (a whole wall in one trip) |
 | 3 | Motor pump | 320 | runs by itself while it has fuel; **burns cauldron fuel** (§7.21) | 8 | 80 |
-| 4 | Double motor pump | 750 | like the motor (same fuel per sip, so **2 fuel/s**), two engines, two hoses; tank 20 fuel = a full 160 sack | 16 | 160 |
+| 4 | Double motor pump | 750 | like the motor (same fuel per sip, so **1 fuel/s**), two engines, two hoses; tank 20 fuel = a full 160 sack | 16 | 160 |
 | 5 | Giant pump | 1800 | like the double motor, one size up; tank 40 fuel (the biggest walls need it) | 40 | 400 |
 
 - **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor -> Double -> Giant (the Giant needs the Double). Cards read `x sips / s · sack y`, motors add
@@ -471,7 +471,7 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
   The hand does not ride a handle (only the hand pump's lever moves the fist).
 - **Motor pump:** needs no click. `pumpTick` runs every frame the game runs (`tickPump` in `main.js`, also while the shop or the workbench is
   open; a paused game never gets there, and the menu time is not caught up): it pumps `rate` sips/s while it is placed, has fuel, the sack has
-  room and the wall holds water, and burns `PUMP_FUEL.sipsPerFuel` = 8 sips per fuel (1 fuel = 8 sips; it only pumps what its fuel lasts for).
+  room and the wall holds water, and burns `PUMP_FUEL.sipsPerFuel` = 16 sips per fuel (1 fuel = 16 sips; it only pumps what its fuel lasts for).
   The fuel tank holds `PUMPS[step].fuel` (`fuelMax(pump)` in `pump.js`): 10 fuel for the motor (80 sips = a whole sack), 20 for the double (160 sips = a whole sack). **Only fuel goes in** (made in the cauldron, §7.21; sand no longer
   works): **F** next to the placed motor pours fuel from your fuel can into the tank, up to its size, hint `F - add fuel (x/10) (x/20 for the double) · E - pick up the
   pump` (the F part only while the can has fuel and the tank has room; the `E` part always). E picks it up, the fuel stays in it; a carried
@@ -550,7 +550,7 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
 - **E (take):** fills your **fuel can** (a small red jerrycan you carry, `cauldron.can`, max `FUEL.canMax` = 10) from the pot; what does not fit
   stays in the pot, and an empty pot takes a new batch. From the motor pump on the can is the **slot 6 item** (§7.20: held in the right hand, a red
   jerrycan, its fuel as the amber bar and number on the slot, carried or placed pump alike). No tutorial text.
-- **Motor:** F (or a click with the can out) next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 8 sips.
+- **Motor:** F (or a click with the can out) next to a placed motor pours fuel from the can into the tank (§7.20); 1 fuel is burnt per 16 sips. **At the cauldron:** E with a motor pump still in your hands (slot 5, not placed) fills its tank straight from the pot (up to `fuelMax`, `fuelPumpFromCauldron`; the can is untouched); the hint reads `E — fuel the pump (x/max) · fuel ready n`. Without a carried motor E fills the can as before.
 - **Saving:** `cauldron` = `{ sand, drink, sea, stir, fuel, can }`, every number clamped to the recipe / can size on load; no `cauldron` in an older
   save loads an empty pot and can; a motor's old sand fuel (`pump.fuel`) becomes fuel 1:1.
 - **Cauldron upgrades (shop column "Cauldron", `FUEL.upgrades` in `config.js`):** four ladders, bought with **coins + banked sand** exactly like the

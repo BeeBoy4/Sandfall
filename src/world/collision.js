@@ -52,7 +52,7 @@ const _c = new THREE.Vector3(), _pp = new THREE.Vector3();
 /** Metres from dir to the segment (straight line between the two ends; plenty accurate over a few metres). Leaves the nearest point in _c. */
 function segmentDistance(dir, o) {
   _pp.set(dir.x, dir.y, dir.z).normalize();
-  const t = Math.max(0, Math.min(1, _pp.clone().sub(o.a).dot(o.ab) / o.abLen2));
+  const t = Math.max(0, Math.min(1, (_pp.dot(o.ab) - o.a.dot(o.ab)) / o.abLen2));
   _c.copy(o.a).addScaledVector(o.ab, t);
   return _pp.distanceTo(_c) * R;
 }
@@ -69,6 +69,34 @@ export function blocked(dir, feetAboveGround, obstacles = OBSTACLES) {
       const d = groundDistance(dir, POLE);
       if (d > o.inner - PLAYER_RADIUS && d < o.outer + PLAYER_RADIUS) return true;
     }
+  }
+  return false;
+}
+
+/** How far inside obstacle `o` the position is, in metres (<= 0: outside it). */
+function penetration(dir, o) {
+  if (o.kind === 'circle') return o.radius + PLAYER_RADIUS - groundDistance(dir, o.dir);
+  if (o.kind === 'segment') return o.thick + PLAYER_RADIUS - segmentDistance(dir, o);
+  const d = groundDistance(dir, POLE);
+  return Math.min(d - (o.inner - PLAYER_RADIUS), o.outer + PLAYER_RADIUS - d);
+}
+const SWEEP_STEP = 0.2; // metres: shorter than half the thinnest solid zone (a wall: 2 * (0.06 + 0.35) = 0.82 m), so no step can hop over one
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _s0 = new THREE.Vector3(), _s1 = new THREE.Vector3();
+/** Is the move from dir `from` to dir `to` stopped by a solid thing? The move is swept in small pieces (a long step at sprint speed or a low frame rate
+ *  would otherwise jump clean over a thin wall), and each obstacle is judged on its own: you may never go deeper into one, but if you are already inside
+ *  one (old save, landing on a ring, standing in the overlap of two) you can still walk out of it — without that freeing you from every other wall. */
+export function moveBlocked(from, to, feetAboveGround, obstacles = OBSTACLES) {
+  _a.copy(from).normalize(); _b.copy(to).normalize(); // (callers pass positions of any length)
+  const n = Math.max(1, Math.ceil(_a.angleTo(_b) * R / SWEEP_STEP));
+  _s0.copy(_a);
+  for (let i = 1; i <= n; i++) {
+    _s1.copy(_a).lerp(_b, i / n).normalize();
+    for (const o of obstacles) {
+      if (feetAboveGround >= o.top) continue;
+      const d1 = penetration(_s1, o);
+      if (d1 > 0 && d1 > penetration(_s0, o) + 1e-6) return true;
+    }
+    _s0.copy(_s1);
   }
   return false;
 }

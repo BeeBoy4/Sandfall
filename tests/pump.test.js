@@ -207,7 +207,7 @@ test('the ladder: Hand 50, Foot 120, Motor 320 for sale; Double 750 and Giant 18
   expect(PUMPS.map((p) => p.fuel || 0)).toEqual([0, 0, 10, 20, 40]); // the motor's fuel tank (per step)
   expect(PUMPS.map((p) => p.look)).toEqual(['hand', 'foot', 'motor', 'motor2', 'motor2']);
   expect(SHOP_ITEMS.filter((i) => i.group === 'pump').map((i) => [i.id, i.step, i.price, !!i.soon])).toEqual([['pump', 1, 50, false], ['foot', 2, 120, false], ['motor', 3, 320, false], ['motor2', 4, 750, false], ['giant', 5, 1800, false]]);
-  expect(PUMP_FUEL).toEqual({ sipsPerFuel: 8 });
+  expect(PUMP_FUEL).toEqual({ sipsPerFuel: 16 });
 });
 
 test('each pump needs the one before it (and the wall); the giant needs the double motor pump', () => {
@@ -241,29 +241,29 @@ test('foot pump: 5 sips/s, a sack of 40 (a whole wall in one trip)', () => {
   expect(pumpTick(p, w, 100)).toBeCloseTo(35); expect(p.sack).toBe(40); expect(w.water).toBeCloseTo(0); expect(pumpBlock(p, w)).toBe('full');
 });
 
-test('motor pump: pumps 8 sips/s and burns 1 fuel per 8 sips; no fuel, no water', () => {
+test('motor pump: pumps 8 sips/s and burns 1 fuel per 16 sips; no fuel, no water', () => {
   const w = wallAt(), p = stepPump(w, 3);
   expect(pumpBlock(p, w)).toBe('fuel'); expect(pumpTick(p, w, 1)).toBe(0); expect(p.running).toBe(false);
   p.fuel = 10;
-  expect(pumpTick(p, w, 1)).toBeCloseTo(8); expect(p.fuel).toBeCloseTo(9); expect(p.sack).toBeCloseTo(8); expect(p.running).toBe(true);
-  expect(pumpTick(p, w, 0.5)).toBeCloseTo(4); expect(p.fuel).toBeCloseTo(8.5);
+  expect(pumpTick(p, w, 1)).toBeCloseTo(8); expect(p.fuel).toBeCloseTo(9.5); expect(p.sack).toBeCloseTo(8); expect(p.running).toBe(true);
+  expect(pumpTick(p, w, 0.5)).toBeCloseTo(4); expect(p.fuel).toBeCloseTo(9.25);
 });
 test('motor pump stops when the fuel runs out, when the sack is full and when the wall is dry', () => {
   const w = wallAt(), p = stepPump(w, 3);
-  p.fuel = 1.5; // 12 sips of fuel
+  p.fuel = 0.75; // 12 sips of fuel
   expect(pumpTick(p, w, 5)).toBeCloseTo(12); expect(p.fuel).toBe(0); expect(p.running).toBe(true); // it pumped all it could this tick
   expect(pumpBlock(p, w)).toBe('fuel'); expect(pumpTick(p, w, 1)).toBe(0); expect(p.running).toBe(false);
   const w2 = wallAt(), q = stepPump(w2, 3); q.fuel = 10; q.sack = 78;
-  expect(pumpTick(q, w2, 5)).toBeCloseTo(2); expect(q.sack).toBe(80); expect(q.fuel).toBeCloseTo(10 - 2 / 8); // only what fits is burnt for
+  expect(pumpTick(q, w2, 5)).toBeCloseTo(2); expect(q.sack).toBe(80); expect(q.fuel).toBeCloseTo(10 - 2 / 16); // only what fits is burnt for
   expect(pumpBlock(q, w2)).toBe('full'); expect(pumpTick(q, w2, 1)).toBe(0); expect(q.running).toBe(false);
   const w3 = wallAt(3), r = stepPump(w3, 3); r.fuel = 10;
-  expect(pumpTick(r, w3, 2)).toBeCloseTo(3); expect(r.fuel).toBeCloseTo(10 - 3 / 8); expect(pumpBlock(r, w3)).toBe('dry'); expect(pumpTick(r, w3, 1)).toBe(0); expect(r.running).toBe(false);
+  expect(pumpTick(r, w3, 2)).toBeCloseTo(3); expect(r.fuel).toBeCloseTo(10 - 3 / 16); expect(pumpBlock(r, w3)).toBe('dry'); expect(pumpTick(r, w3, 1)).toBe(0); expect(r.running).toBe(false);
   const c = newPump(3); c.fuel = 5; expect(pumpBlock(c, w)).toBe('carried'); expect(pumpTick(c, w, 1)).toBe(0); expect(c.fuel).toBe(5); // a carried motor does not run
 });
-test('a full tank pumps 80 sips (a full sack) on 10 fuel', () => {
+test('a full tank pumps 80 sips (a full sack) on 5 of its 10 fuel', () => {
   const w = makeWall({ x: 0, y: 1, z: 0 }, 0, { water: 200, cap: 200, floor: -1 }), p = stepPump(w, 3); p.fuel = 10;
   let total = 0; for (let i = 0; i < 200; i++) total += pumpTick(p, w, 0.1);
-  expect(total).toBeCloseTo(80); expect(p.sack).toBe(80); expect(p.fuel).toBeCloseTo(0, 6);
+  expect(total).toBeCloseTo(80); expect(p.sack).toBe(80); expect(p.fuel).toBeCloseTo(5, 6);
 });
 
 test('F adds fuel to the motor: from the can only, up to 10; sand is no fuel any more', () => {
@@ -310,7 +310,7 @@ test('placement footprint follows the pump: the ghost of a motor keeps its (long
   expect(seen.length).toBeGreaterThan(0);
 });
 
-test('the double motor pump: 16 sips/s, sack 160, tank 20 fuel, burns 2 fuel/s, swaps in place, prompts and saves', () => {
+test('the double motor pump: 16 sips/s, sack 160, tank 20 fuel, burns 1 fuel/s, swaps in place, prompts and saves', () => {
   const w = wallAt(), p = placedPump(w), spot = { ...p.placed };
   setPumpStep(p, 3); p.sack = 50; p.fuel = 9;
   setPumpStep(p, 4);
@@ -320,13 +320,13 @@ test('the double motor pump: 16 sips/s, sack 160, tank 20 fuel, burns 2 fuel/s, 
   const c = { can: 40 };
   expect(fuelBlock(p, c.can)).toBe(null); expect(addFuel(p, c).added).toBe(11); expect(p.fuel).toBe(20); expect(c.can).toBe(29);
   expect(fuelBlock(p, c.can)).toBe('full'); expect(addFuel(p, c).reason).toBe('full');
-  // 16 sips a second, 2 fuel a second
+  // 16 sips a second, 1 fuel a second
   w.water = 40; p.sack = 0;
-  expect(pumpTick(p, w, 1)).toBeCloseTo(16); expect(p.sack).toBeCloseTo(16); expect(p.fuel).toBeCloseTo(18); expect(p.running).toBe(true);
-  // a full tank fills the 160 sack (20 fuel x 8 sips) when the wall has the water
+  expect(pumpTick(p, w, 1)).toBeCloseTo(16); expect(p.sack).toBeCloseTo(16); expect(p.fuel).toBeCloseTo(19); expect(p.running).toBe(true);
+  // a full tank fills the 160 sack (10 of its 20 fuel x 16 sips) when the wall has the water
   const q = newPump(4); q.placed = { x: 0, y: 0, n: 0 }; q.fuel = 20; const big = { water: 1000 };
   let got = 0; for (let i = 0; i < 12; i++) got += pumpTick(q, big, 1);
-  expect(got).toBeCloseTo(160); expect(q.sack).toBe(160); expect(q.fuel).toBeCloseTo(0); expect(q.running).toBe(false);
+  expect(got).toBeCloseTo(160); expect(q.sack).toBe(160); expect(q.fuel).toBeCloseTo(10); expect(q.running).toBe(false);
   // going down a step clamps the fuel to the smaller tank; the sack to the smaller sack
   const r = newPump(4); r.fuel = 18; r.sack = 150; setPumpStep(r, 3); expect(r.fuel).toBe(10); expect(r.sack).toBe(80);
   // save round trip clamps fuel to 20 and sack to 160

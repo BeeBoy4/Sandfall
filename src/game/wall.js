@@ -154,15 +154,17 @@ const _d = { x: 0, y: 0, z: 0 };
 /** A wall may go over a bay as long as at least this share of its inside is water (the rest can be land: it just has no bags there). */
 export const WET_MIN = 0.3;
 
-/** Can a wall go here? Rules: the centre is deep water (not walkable), part of the outline touches your land (walkable
+/** Can a wall go here? Rules: the centre is wet (its base ground is below sea level; shallows you could wade in are fine), part of the outline touches your land (walkable
  *  ground, or dry land within WALL_TOUCH), and at least WET_MIN (30%) of the inside is water (a bay with land around it is fine), and
  *  the deepest sea floor inside is no deeper than `maxDepth` m. Returns { valid, reason: null|'centre'|'land'|'dry'|'deep', wall, deepest }
  *  (deepest = metres below sea level of the lowest interior sample, >= 0; NaN when 'centre', 'land' or 'dry' stopped it first).
  *  The heightfield must not have a wall set (the ground is read as it is without it). */
+/** The short ghost label for a refused placement reason (null when there is none to show). */
+export const REASON_LABEL = { centre: 'on land', land: 'too far from shore', dry: 'not enough water' };
 export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS, maxDepth = Infinity, kind = 'sandbag') {
   const w = makeWall(dir, rot, { radius, kind });
   const ground = (x, y) => (hf.baseGroundHeight || hf.groundHeight).call(hf, localToDir(w, x, y, _d));
-  if (hf.walkable(w.c)) return { valid: false, reason: 'centre', wall: w, deepest: NaN };
+  if (ground(0, 0) >= 0) return { valid: false, reason: 'centre', wall: w, deepest: NaN };
   const cs = corners(w);
   let touches = false;
   outer: for (let i = 0; i < 8; i++) {

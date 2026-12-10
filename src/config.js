@@ -90,7 +90,7 @@ export const PUMPS = [
   { id: 'giant', name: 'Giant pump', kind: 'motor', look: 'motor2', price: 1800, rate: 40, tank: 400, fuel: 40, back: 0.85, fwd: 0.78 },
 ];
 export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how many steps can be bought (5)
-export const PUMP_FUEL = { sipsPerFuel: 8 }; // motors: 1 fuel (made in the cauldron, §7.21) is burnt per 8 sips pumped; the tank size is PUMPS[..].fuel (10 motor, 20 double)
+export const PUMP_FUEL = { sipsPerFuel: 16 }; // motors: 1 fuel (made in the cauldron, §7.21) is burnt per 16 sips pumped; the tank size is PUMPS[..].fuel (10 motor, 20 double)
 // The fuel cauldron (design §7.21): sand + drinking water + seawater, stirred, make fuel for the motor pumps.
 export const FUEL = {
   recipe: { sand: 5, drink: 1, sea: 5 }, // sand (units), drinking water (mug sips), seawater (sips) for one batch

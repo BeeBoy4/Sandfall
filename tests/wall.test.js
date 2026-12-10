@@ -5,7 +5,7 @@ import { dirFromPole } from '../src/world/landmarks.js';
 import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
-import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
+import { makeWall, checkPlacement, ghostCentre, REASON_LABEL, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
   distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor, WALL_KINDS, lowestGround, settleDry } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
@@ -39,13 +39,22 @@ test('placement is invalid when the centre is on land', () => {
   const r = checkFrom(30, hf);
   expect(r).toMatchObject({ valid: false, reason: 'centre' });
 });
+test('a centre in shallow wadeable water is valid (wet is enough)', () => {
+  // walkable (wadeable) but below sea level: the old rule refused this
+  const hf = { walkable: () => true, nearLand: () => true, baseGroundHeight: () => -0.3 };
+  expect(checkPlacement(hf, at(44), 0)).toMatchObject({ valid: true, reason: null });
+  expect(checkPlacement({ ...hf, baseGroundHeight: () => 0.1 }, at(44), 0)).toMatchObject({ valid: false, reason: 'centre' });
+});
+test('every refusal has a short ghost label', () => {
+  expect(REASON_LABEL).toEqual({ centre: 'on land', land: 'too far from shore', dry: 'not enough water' });
+});
 test('placement is invalid when the wall would float free of your land', () => {
   const hf = new Heightfield();
   expect(checkFrom(48, hf)).toMatchObject({ valid: false, reason: 'land' });
 });
 test('placement is invalid when most of the inside is not water', () => {
   // a made-up world: the centre is sea and land touches, but the ground inside is dry
-  const hf = { walkable: (d) => false, nearLand: () => true, baseGroundHeight: () => 0.3 };
+  const c0 = at(44), hf = { walkable: (d) => false, nearLand: () => true, baseGroundHeight: (d) => (Math.hypot(d.x - c0.x, d.y - c0.y, d.z - c0.z) < 1e-6 ? -0.5 : 0.3) }; // only the centre is wet
   expect(checkPlacement(hf, at(44), 0)).toMatchObject({ valid: false, reason: 'dry' });
   const wet = { ...hf, baseGroundHeight: () => -0.5 };
   const ok = checkPlacement(wet, at(44), 0);

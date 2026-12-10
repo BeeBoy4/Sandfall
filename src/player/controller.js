@@ -1,6 +1,6 @@
 // First-person movement on a sphere. Pure math: no DOM, no rendering.
 import * as THREE from 'three';
-import { blocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
+import { moveBlocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
 import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY,
   SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT, SHALLOW_DEPTH, SHALLOW_SPEED } from '../config.js';
 
@@ -28,8 +28,7 @@ function tryMove(state, delta, hf, obstacles) {
   // In the air you can fly over water — landing decides what happens.
   if (state.grounded && !hf.walkable(_cand) && hf.walkable(state.pos)) return false;
   // Blocked by a solid thing — unless we're already inside one (old save, landing on the ring): then walk out freely.
-  if (obstacles.length && blocked(_cand, e - hf.groundHeight(_cand), obstacles)
-    && !blocked(state.pos, e - hf.groundHeight(state.pos), obstacles)) return false;
+  if (obstacles.length && moveBlocked(state.pos, _cand, e - hf.groundHeight(_cand), obstacles)) return false;
   state.pos.copy(_cand).multiplyScalar(R + e);
   return true;
 }
@@ -88,7 +87,7 @@ export function settleInWater(state, hf) {
 function waterMove(state, delta, hf, obstacles) {
   _cand.copy(state.pos).add(delta).normalize();
   const e = state.pos.length() - R, g = hf.groundHeight(_cand);
-  if (obstacles.length && blocked(_cand, (state.swimming ? 0 : e) - g, obstacles)) return false;
+  if (obstacles.length && moveBlocked(state.pos, _cand, (state.swimming ? 0 : e) - g, obstacles)) return false;
   if (hf.walkable(_cand)) {
     // climb out: stand on the ground there
     state.swimming = false; state.inWater = null; state.grounded = true; state.vy = 0;

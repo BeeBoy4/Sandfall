@@ -115,10 +115,24 @@ export function takeFuel(c, cs = BASE) {
   return { ok: taken > 0, taken };
 }
 
+/** E at the cauldron while you hold a motor pump that is not placed: fuel from the pot goes straight into the pump's tank (`pump.fuel`, up to `max` = fuelMax(pump)).
+ *  Returns { ok, taken, reason } (reason when nothing moved: 'empty' pot | 'full' tank). */
+export function fuelPumpFromCauldron(c, pump, max) {
+  if (c.fuel <= EPS) return { ok: false, reason: 'empty', taken: 0 };
+  const room = max - (pump.fuel || 0);
+  if (!(room > EPS)) return { ok: false, reason: 'full', taken: 0 };
+  const taken = Math.min(c.fuel, room);
+  c.fuel -= taken; pump.fuel = (pump.fuel || 0) + taken;
+  if (c.fuel < EPS) c.fuel = 0;
+  if (pump.fuel > max - EPS) pump.fuel = max;
+  return { ok: true, taken };
+}
+
 const n1 = (x) => String(Math.round(x * 10) / 10);
-/** The prompt near the cauldron. `canPour`: F would add something now. Short: what is in it, what it still wants. */
-export function cauldronHint(c, canPour, stirring = false, cs = BASE) {
+/** The prompt near the cauldron. `canPour`: F would add something now. `pumpTank` ({ fuel, max }): you hold an unplaced motor pump, so E fuels it. Short: what is in it, what it still wants. */
+export function cauldronHint(c, canPour, stirring = false, cs = BASE, pumpTank = null) {
   const ph = phase(c, cs), r = cs.recipe;
+  if (ph === 'done' && pumpTank) return `E — fuel the pump (${n1(pumpTank.fuel)}/${pumpTank.max}) · fuel ready ${n1(c.fuel)}`;
   if (ph === 'done') return `E — fill the can (${n1(c.can)}/${cs.canMax}) · fuel ready ${n1(c.fuel)}`;
   if (ph === 'ready' || ph === 'stirring') {
     const pct = Math.round(c.stir * 100);

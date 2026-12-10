@@ -39,7 +39,7 @@ import { buyItem } from './game/shop.js';
 import { newPump, pumpSpot, placeBlock, placePump, pickUpPump, pumpBlock, pumpTick, pumpPourBlock, pourPump, nearPump, setPumpStep, pumpSpec, isMotor, fuelMax, addFuel, fuelBlock } from './game/pump.js';
 import { newPail, scoopBlock, scoopSeawater, pourBlock as pailPourBlock, pourPail } from './game/pail.js';
 import { newHandSea, aimedAtOpenSea, scoopHandSea, scoopHandBlock, spillHandSea } from './game/handwater.js';
-import { newCauldron, seaAvailable, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, cauldronHint } from './game/cauldron.js';
+import { newCauldron, seaAvailable, pourIn, pourBlock as cauldronPourBlock, stirBlock, stirTick, autoStirTick, syncCauldron, takeBlock, takeFuel, fuelPumpFromCauldron, cauldronHint } from './game/cauldron.js';
 import { createCauldron } from './render/cauldron.js';
 import { setObstacleRadius, setObstacleEnabled, HUT_DOOR_ID } from './world/collision.js';
 import { createPumpStation } from './render/pumpStation.js';
@@ -47,7 +47,7 @@ import { saveGame, loadGame, hasSave, clearSave } from './game/save.js';
 import { AUTOSAVE_SECONDS, ISLAND_ANGLE, BEACH_HEIGHT, SAVE_KEY } from './config.js';
 import { CELL_COUNT, cellToDir } from './world/cubeSphere.js';
 import { angleFromPole } from './world/seabed.js';
-import { makeWall, ghostCentre, rotFacing, checkPlacement, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, settleDry, level as wallLevel } from './game/wall.js';
+import { makeWall, ghostCentre, rotFacing, checkPlacement, REASON_LABEL, aimedAtInnerWater, distanceToOutline, pickupBlock, fillBand, waterFor, settleDry, level as wallLevel } from './game/wall.js';
 import { createWallView } from './render/wall.js';
 import { createWallGauge } from './render/wallGauge.js';
 import { createWallMarker } from './render/wallMarker.js';
@@ -526,9 +526,10 @@ function frame(now) {
     if (wallHeld && !wall && !swimming) {
       wallTimer -= dt;
       const c = ghostCentre(player.pos, player.forward, stats.wallRadius), rot = rotFacing(c, player.forward);
-      if (wallTimer <= 0 || !ghostCheck) { ghostCheck = checkPlacement(heightfield, c, rot, stats.wallRadius, stats.wallMaxDepth, stats.wall); wallTimer = 0.1; }
-      const dp = ghostCheck.deepest, label = ghostCheck.reason === 'deep' ? `${dp.toFixed(1)} m — too deep` : Number.isFinite(dp) && ghostCheck.valid ? `${dp.toFixed(1)} m` : '';
-      wallView.setGhost(makeWall(c, rot, { radius: stats.wallRadius, kind: stats.wall }), ghostCheck.valid, label); // drawn every frame, checked every 0.1 s
+      if (wallTimer <= 0 || !ghostCheck) { ghostCheck = checkPlacement(heightfield, c, rot, stats.wallRadius, stats.wallMaxDepth, stats.wall); wallTimer = 0.1;
+        const dp = ghostCheck.deepest; ghostCheck.label = ghostCheck.reason === 'deep' ? `${dp.toFixed(1)} m — too deep` : Number.isFinite(dp) && ghostCheck.valid ? `${dp.toFixed(1)} m` : REASON_LABEL[ghostCheck.reason] || '';
+      }
+      wallView.setGhost(makeWall(c, rot, { radius: stats.wallRadius, kind: stats.wall }), ghostCheck.valid, ghostCheck.label); // drawn every frame, checked every 0.1 s
     } else { wallView.setGhost(null); ghostCheck = null; wallTimer = 0; }
     if (inp.throw && wallHeld && !wall && !swimming) {
       // click: put the wall down where the ghost is (only when it is allowed there)
@@ -546,7 +547,7 @@ function frame(now) {
       else if (nearShop) openShop();
       else if (nearWallBench) openBench('wallbench');
       else if (nearCloset) openBench('closet');
-      else if (nearCauldron) { if (takeFuel(cauldron, stats.cauldron).ok) { hands.scoopWater(); save(); } else refuse(); }
+      else if (nearCauldron) { if ((pumpHeld && isMotor(pump) ? fuelPumpFromCauldron(cauldron, pump, fuelMax(pump)) : takeFuel(cauldron, stats.cauldron)).ok) { hands.scoopWater(); save(); } else refuse(); }
       else if (findNow && !bagFull(treasure, stats.bagMax)) {
         // into the treasure bag (a full bag leaves it lying there)
         const kind = pickUp(treasure, findNow, stats.bagMax);
@@ -663,7 +664,7 @@ function frame(now) {
     else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) hintText = `E — take ${kindOf(shelfTakeKind).name}`;
     else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;
     else if (findNow || shelfTakeKind) hintText = `Bag full (${treasure.bag.length}/${stats.bagMax})`;
-    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: seaAvailable(src) }, stats.cauldron), stirring || autoStirring, stats.cauldron); }
+    else if (nearCauldron && !nearBench && !nearHopper) { const src = cauldronSources(); hintText = cauldronHint(cauldron, !cauldronPourBlock(cauldron, { sand: sand[src.sandKey], drink: surv.mugSips, sea: seaAvailable(src) }, stats.cauldron), stirring || autoStirring, stats.cauldron, pumpHeld && isMotor(pump) ? { fuel: pump.fuel, max: fuelMax(pump) } : null); }
     else if (nearDoor) hintText = doorPrompt(hut);
     else if (nearShop && !nearBench) hintText = 'E — open the shop';
     else if (nearWallBench) hintText = 'E — wall bench';
