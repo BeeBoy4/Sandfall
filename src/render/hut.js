@@ -56,7 +56,9 @@ export function createHut(scene, heightfield) {
   planks('x', -D + T / 2, -W, W, -0.5, H, T, [winBack]);
   planks('z', -(W - T / 2), -D + T, D - T, -0.5, H, T, [winLeft]); planks('z', W - T / 2, -D + T, D - T, -0.5, H, T, [winRight]);
   // gables (front and back): a triangle from the wall top to the ridge
-  const tri = new THREE.Shape(); tri.moveTo(-W, 0); tri.lineTo(W, 0); tri.lineTo(0, RH - H); tri.closePath();
+  // (its slope sits SINK below the roof's top surface, inside the boards, so it is never coplanar with them; its base ends where the corner plates take over)
+  const SINK = 0.09, tanA = (RH - H) / W, triX = (RH - H - SINK) / tanA;
+  const tri = new THREE.Shape(); tri.moveTo(-triX, 0); tri.lineTo(triX, 0); tri.lineTo(0, RH - H - SINK); tri.closePath();
   const triGeo = new THREE.ExtrudeGeometry(tri, { depth: T, bevelEnabled: false });
   S.add(triGeo, C.wood1, 0, H, D - T); S.add(triGeo, C.wood2, 0, H, -D);
   for (const z of [D + 0.005, -D + T - 0.005]) for (const x of [-1.4, -0.7, 0.7, 1.4]) { // dark battens on the gable ends
@@ -64,12 +66,18 @@ export function createHut(scene, heightfield) {
   }
   // corner posts, top plates, base trim
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) S.box(0.26, H + 0.55, 0.26, C.dark, sx * (W - 0.1), (H - 0.55) / 2 + 0.0, sz * (D - 0.1));
-  S.box(2 * W + 0.06, 0.13, 0.28, C.dark, 0, H + 0.03, D - 0.1); S.box(2 * W + 0.06, 0.13, 0.28, C.dark, 0, H + 0.03, -D + 0.1);
-  S.box(0.28, 0.13, 2 * D, C.dark, W - 0.1, H + 0.03, 0); S.box(0.28, 0.13, 2 * D, C.dark, -W + 0.1, H + 0.03, 0);
+  // (the roof drops away toward the eaves, so a plate must stay under its boards: the front/back plates are full height only in the middle, lower at the corners, and the side plates top out at the wall top)
+  { const mid = W - 0.3, endW = 0.3 + 0.02;
+    for (const sz of [-1, 1]) {
+      S.box(2 * mid, 0.13, 0.28, C.dark, 0, H + 0.03, sz * (D - 0.1));
+      for (const sx of [-1, 1]) S.box(endW, 0.13, 0.28, C.dark, sx * (mid + endW / 2), H - 0.075, sz * (D - 0.1));
+    }
+    for (const sx of [-1, 1]) S.box(0.26, 0.13, 2 * D, C.dark, sx * (W - 0.11), H - 0.075, 0); }
   S.box(2 * W + 0.08, 0.16, 0.05, C.dark, 0, 0.09, D + 0.02); S.box(2 * W + 0.08, 0.16, 0.05, C.dark, 0, 0.09, -D - 0.02);
   // door frame: two posts and a header, a threshold step
-  for (const sx of [-1, 1]) S.box(0.14, DOORH + 0.1, T + 0.1, C.dark, sx * (DH + 0.07), (DOORH + 0.1) / 2 - 0.05, D - T / 2);
-  S.box(2 * DH + 0.28, 0.16, T + 0.1, C.dark, 0, DOORH + 0.08, D - T / 2);
+  // (the posts reach 1 cm into the doorway and the header 1 cm below the door top, so their faces are never coplanar with the plank ends cut at +-DH and at DOORH)
+  for (const sx of [-1, 1]) S.box(0.15, DOORH + 0.1, T + 0.1, C.dark, sx * (DH + 0.065), (DOORH + 0.1) / 2 - 0.05, D - T / 2);
+  S.box(2 * DH + 0.28, 0.17, T + 0.1, C.dark, 0, DOORH + 0.075, D - T / 2);
   S.box(2 * DH + 0.5, 0.1, 0.6, C.stone, 0, 0.0, D + 0.2);
   // windows: frame, sill; the back one has open shutters
   const GLASS = new THREE.MeshLambertMaterial({ color: '#bfe6f2', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }), panes = [];
@@ -104,8 +112,12 @@ export function createHut(scene, heightfield) {
   const a = Math.atan2(RH - H, W), ca = Math.cos(a), sa = Math.sin(a), over = 0.5, roofLen = 2 * D + 0.9, Ls = (W + over) / ca, strips = 6, ws = Ls / strips;
   for (const side of [-1, 1]) for (let k = 0; k < strips; k++) {
     const sc = ws * (k + 0.5), x = side * (sc * ca - sa * 0.05), y = RH - sc * sa - ca * 0.05 + 0.02 * (k % 2);
-    S.box(ws + 0.005, 0.1 + 0.02 * (k % 2), roofLen, k % 2 ? C.roof2 : C.roof1, x, y, 0, 0, 0, -side * a);
+    // alternate boards run 4 cm longer, so the end faces of neighbouring boards are never coplanar (that z-fought as slivers along the gable edge)
+    S.box(ws + 0.005, 0.1 + 0.02 * (k % 2), roofLen + 0.04 * (k % 2), k % 2 ? C.roof2 : C.roof1, x, y, 0, 0, 0, -side * a);
   }
+  // the inside of the roof: a lining of boards under the roof boards from the ridge to the wall (tucked 2 cm into them), so you see wood from inside, not the dark underside
+  for (const side of [-1, 1]) { const off = 0.1055, len = W / ca, sc = len / 2;
+    S.box(len, 0.06, 2 * (D - T) + 0.04, C.wood1, side * (sc * ca - sa * off), RH - sc * sa - ca * off, 0, 0, 0, -side * a); }
   S.box(0.2, 0.2, roofLen + 0.05, C.dark, 0, RH + 0.02, 0, 0, 0, Math.PI / 4);
   for (const z of [-2.4, -1.2, 0, 1.2, 2.4]) S.box(2 * (W - T) + 0.1, 0.13, 0.13, C.dark, 0, H - 0.06, z); // tie beams
   // awning over the door: red / cream stripes sloping down away from the wall, a scalloped valance, two brackets
