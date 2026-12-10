@@ -283,21 +283,32 @@ cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
 
 ### 7.16 Wall and draining (money loop, slice A)
+(The better walls, the depth rule and the seabed colour are designed in `2026-12-10-better-walls-design.md`; summarised below.)
 First half of the §7.5 loop: place the wall, pump (scoop) the water out with the mug, walk on the drained seabed. The
 evaporator that turns the seawater into money comes next (slice B). No tutorial text: only short key prompts.
 - **Buying:** the branch `wall`: level 0 "No wall", level 1 **Sandbag wall**, 20 sand (`upgrades.js`), sold at the outside workbench so you can have a wall before the hut key. Gives
-  `wall: 'sandbag'`, `wallRadius` 3.2 m (octagon circumradius), `wallWater` 40. The later walls (Stone wall 60, Metal wall 150, Giant octagon 400 sand) are sold at the **wall bench inside the hut** (§7.22) as
-  "Soon" cards: they are in the data (`soon: true`) but cannot be bought yet. Old saves have no wall level (load as 0).
+  `wall: 'sandbag'`, `wallRadius` 3.2 m (octagon circumradius), `wallWater` 40. The better walls are sold for **coins** at the **wall bench inside the hut** (§7.22; `levelCurrency`, `buy(up, id, station, wallet)`).
+  Old saves have no wall level (load as 0). The whole ladder (radius = octagon circumradius; sips = base water at 0.5 m or less; depth = the deepest point inside it may have):
+
+  | wall | price | radius | sips | max depth | look |
+  |---|---|---|---|---|---|
+  | Sandbag | 20 sand (workbench) | 3.2 m | 40 | 1.5 m | burlap bags |
+  | Stone | 150 coins | 4 m | 62 | 3 m | rough grey stone blocks |
+  | Metal | 500 coins | 5 m | 98 | 5 m | dark corrugated sheets with rust |
+  | Giant octagon | 1500 coins | 7 m | 191 | 8 m | tall concrete blocks with a steel band |
+
+  A placed wall keeps its own kind, radius and water; buying a better one only affects the next placement. The kind is saved (`wall.kind`); old saves load as sandbag. Each kind has its own slot 4 icon and held piece. The design is in `docs/superpowers/specs/2026-12-10-better-walls-design.md`.
 - **Slot 4:** locked until bought. Held, it is a small burlap sandbag hanging from your fist. While the wall stands in
   the water the slot is dimmed and holding it shows the empty hand.
 - **Placing:** with slot 4 out and no wall placed, a see-through octagon ghost shows on the water, a corner 0.6 m in front
   of you (centre `radius + 0.6` m ahead). It is green when **valid**: the centre is deep water (not walkable); part of the
   outline touches your land (a sample is walkable, or dry land is within 1.5 m); and at least 30 % (`WET_MIN`) of the inside is sea (a small bay with land around it is allowed; the wall view hides the sections over land, and with no bag column over water at all it just draws no bags)
-  (checked every 0.1 s). Otherwise red. Click places it (invalid: the hotbar shakes). One wall exists for now.
+  (checked every 0.1 s); and **the deepest point inside is no deeper than the kind's max depth** (`checkPlacement(..., maxDepth, kind)` gives reason `'deep'` and `deepest`; the ghost shows a small label above it, `1.2 m`, or `2.4 m — too deep` in red). Otherwise red. Click places it (invalid: the hotbar shakes). One wall exists for now. An old wall deeper than the new limit stays.
 - **The wall:** eight straight sides of stacked low-poly sandbags (0.55 × 0.2 × 0.7 m burlap pillows, one InstancedMesh),
   from the sea floor up to **+0.6 m**. Its **top is ground** you can walk on (a 0.7 m wide band on the outline, ground
   height 0.6 m), reached from the beach, and solid to swimming. A drop bigger than 0.8 m off a bag edge is a fall, a
   smaller one just follows the ground.
+- **Seabed colour:** `render/seabedColor.js` `seabedColor(depth, out)` colours the sea floor by depth with a ramp: 0 m `#d9c48d`, 1 m `#9cc7b0`, 2.5 m `#3f9a9a`, 5 m `#1e6178`, 8 m and deeper `#0b3c66` (it replaced the old 12 m lerp in `terrainChunks.js`); the drained pit shows the same colours.
 - **Water inside:** the enclosure holds `water` units ("sips"): **40** for the sandbag wall (`WALL_WATER`) where the inside averages 0.5 m deep or less; **deeper water holds more, in proportion to the mean depth inside** (`waterFor(base, depth)`, `WALL_DEPTH_REF` 0.5 m: 1 m → 80, 3 m → 240, 10 m → 800), so walls further out need bigger pumps. `checkPlacement` records the mean depth (`w.depth`, dry spots count as 0); the amount is fixed when the wall goes down. The water
   surface inside sits between sea level (full) and the lowest sea floor inside (`floor`, empty): level = floor × (1 − water/40).
   A full enclosure is sea you cannot enter. Drained, every cell whose ground is above the level is dry and walkable
@@ -430,14 +441,13 @@ things, the shop cards, and small counters only. (It was an open market stall be
   - **Picking up:** E near the pump takes it with its sack (the pump can be placed again). Carried, the sack shows in your fist, the
     hotbar slot shows a bar for the sack. F at the evaporator or hopper dumps the sack (`F - empty the sack`).
   - `render/pumpView.js` and the nozzle in the hands are gone.
-- **More pumps:** the pump ladder (§7.20) continues with the foot pump, the motor pump and the double motor pump; the giant pump comes later (with bigger walls).
-- **Not yet:** the giant pump, wall upgrades, the suit.
+- **More pumps:** the pump ladder (§7.20) continues with the foot pump, the motor pump, the double motor pump and the giant pump.
+- **Not yet:** the suit.
 
 ### 7.20 Pump ladder (money loop, slice E)
 The pump column of the shop is a ladder; each pump **replaces** the one before it. The numbers are the `PUMPS` table in `config.js`
-(plus `PUMP_FUEL`); what you own is `upgrades.shop.pump` = 0..5 (an old save's 1 is still the hand pump; step 5 is in the data but
-not for sale, so a save is capped at `PUMP_STEPS_FOR_SALE` = 4 for now). Each entry has `kind` (hand / foot / motor: the rules), `look` (which
-model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size of its fuel tank (motor 10, double 20, giant 40 later).
+(plus `PUMP_FUEL`); what you own is `upgrades.shop.pump` = 0..5 (an old save's 1 is still the hand pump; step 5 is the giant pump, so a save is capped at `PUMP_STEPS_FOR_SALE` = 5). Each entry has `kind` (hand / foot / motor: the rules), `look` (which
+model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size of its fuel tank (motor 10, double 20, giant 40).
 
 | step | pump | price | how it works | sips/s | sack |
 |---|---|---|---|---|---|
@@ -445,10 +455,9 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
 | 2 | Foot pump | 120 | hold click: you stomp a pedal, a bellows pumps; the hands stay free | 5 | 40 (a whole wall in one trip) |
 | 3 | Motor pump | 320 | runs by itself while it has fuel; **burns cauldron fuel** (§7.21) | 8 | 80 |
 | 4 | Double motor pump | 750 | like the motor (same fuel per sip, so **2 fuel/s**), two engines, two hoses; tank 20 fuel = a full 160 sack | 16 | 160 |
-| 5 | Giant pump | 1800 | later | 40 | 400 |
+| 5 | Giant pump | 1800 | like the double motor, one size up; tank 40 fuel (the biggest walls need it) | 40 | 400 |
 
-- **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor -> Double,
-  with the Giant shown locked with "soon" (`itemState` = `'soon'`, `buyItem` refuses). Cards read `x sips / s · sack y`, motors add
+- **Buying:** each step needs the one before it (the first needs the wall). The shop's Pump column is Mug (base) -> Hand -> Foot -> Motor -> Double -> Giant (the Giant needs the Double). Cards read `x sips / s · sack y`, motors add
   `· burns fuel · tank N`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
   place (same spot, `setPumpStep` keeps the sack's water, clamped to the new sack; fuel is kept only by motors), if you carry it the carried
   one becomes the new one. Slot 5 stays: the pump while you carry it; once it stands, your free hand (for every pump; a placed motor needs none). **The fuel can has its own slot 6** (see below and §7.21; the slot icon shows the kind you own).
@@ -589,12 +598,12 @@ The money shop is inside a small wooden hut that replaces the open stall. The wo
   |---|---|---|---|
   | Shop counter | back wall, middle (3 m) | (0, -1.75), `SHOP_RANGE` 1.45 | `E — open the shop` (the money shop) |
   | **Closet** (`render/hutFurniture.js`) | back right corner, 1.4 m wide, 2.1 m tall | (2.5, -1.8), `CLOSET_RANGE` 0.95 | `E — closet`: **Boots** (moved from the workbench) and **Suit** columns |
-  | **Wall bench** (`render/hutFurniture.js`) | right wall, a 2 m long table | (2.15, 0.9), `WALLBENCH_RANGE` 1.1 | `E — wall bench`: the later **Wall** steps |
+  | **Wall bench** (`render/hutFurniture.js`) | right wall, a 2 m long table | (2.15, 0.9), `WALLBENCH_RANGE` 1.1 | `E — wall bench`: the better **Wall** steps (Stone, Metal, Giant octagon), paid in coins |
   | Trophy shelf (`render/shelf.js`) | left wall | (-2.15, 0.1), `TREASURE.shelfRange` 1.35 | its own prompts (§7.19) |
   Only inside the hut (`insideHut`) do these work. The nearest wins by construction (no circle overlaps another). **Models:** the wall bench is a sturdy table (thick top, four legs, rails, a lower shelf with two sandbags and a stone block) with sandbags, stone blocks, a stack of metal plates, a plan sheet with a red octagon and a small mallet on top; the closet is a tall wooden wardrobe (plinth, cornice, middle divider; left: shelves with yellow rubber boots, sandals, green wading boots and towels; right: a rail with two suits and a brass diving helmet on the floor) with two plank doors that **swing open while its menu is up** (`hutView.setClosetOpen`, 4.5 rad/s, 1.75 rad). All static furniture is part of the hut's one merged mesh; the two door leaves are two more meshes (about 3 extra draw calls in all).
 - **Stations and the shared bank** (`STATIONS`, `levelStation`, `stationLevels`, `buy(up, id, station)` in `game/upgrades.js`; `ui/skillTree.js` shows one menu per station, titled Workbench / Wall bench / Closet): there is **one sand bank** (`upgrades.bank`); F still puts sand in only at the outside workbench; the wall bench and the closet just open their own menus that show and spend that bank (their footer says it is paid with the sand in the workbench outside). A menu only sells its own steps (`buy` refuses a step of another station with `station`).
   - **Workbench** columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall, 20 sand: so you can have a wall before the hut key). Below the columns, just above the footer, a small **Hut key buy row** (see below).
-  - **Wall bench**: the Wall column from level 2: Stone wall (60), Metal wall (150), Giant octagon (400) sand. Not built yet: they show as dashed "Soon" cards and `buy` refuses them (`soon`); `sanitizeUpgrades` clamps the wall level to the last working step (`maxLevel`). The sandbag wall must be owned first (the later cards stay locked until then).
+  - **Wall bench**: the Wall column from level 2: Stone wall (150), Metal wall (500), Giant octagon (1500), paid in **coins** (`levelCurrency` is `'money'`; the bench header shows coins and sand), each with its radius, sips and max depth. The sandbag wall must be owned first (the later cards stay locked until then).
   - **Closet**: **Boots** (Bare feet, Sandals 5, Rubber boots 18, Wading boots 45; unchanged numbers) and **Suit** (No suit, Wetsuit 40, Diving suit 120; both "Soon", no stats yet; the suit is the §7 ladder to come).
   - **Old saves:** `levels.boots` and `levels.wall` carry over as they are (nothing refunded, nothing lost); a save has no `suit` level (0).
 - **Rules** (`game/hut.js`, pure): `hut = { key, unlocked }`. `giveKey` (the bench sold you the key), `unlockBlock` ('open' | 'nokey' | null), `unlock` (uses the key up, opens the hut for good), `doorPrompt` ('' open, `E — unlock` with the key, else `Locked`),

@@ -41,11 +41,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The hotbar uses drawn icons, centred on screen, with the sand carry counter ("5 / 8") on its left and the treasure counter (a chest, finds in the bag / net size) on its right.
 - **Workbench (skill tree):**
   - F puts the sand you're holding into the bench; E opens the upgrade screen. Its columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall). Below the columns sits a small buy row for the **Hut key** (key icon, 60 sand, Buy button; greyed "need 60" when short); once bought (or the hut is open) the row disappears.
-  - Inside the shop hut two more stations pay from the **same sand bank** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the later walls Stone, Metal, Giant octagon: shown as "Soon", not buyable yet) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
+  - Inside the shop hut two more stations pay from the **same sand bank** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the Stone wall (150 coins), Metal wall (500) and Giant octagon (1500) are bought here with coins; its header shows coins and sand) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
   - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
   - See §4 for the ladders.
 - **The wall (money loop, slice A):**
-  - The workbench sells a **Sandbag wall** for 20 sand (the later walls are for the wall bench inside the hut, not built yet). Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
+  - The workbench sells a **Sandbag wall** for 20 sand (the better walls are for the wall bench inside the hut, for coins). Slot 4 holds it; a green or red ghost octagon shows where it can go; click places it in the sea, touching your land.
   - It stands 0.6 m above the sea, its top is a path you can walk on. Picking it up (E near it) lets the sea back in.
   - Thrown sand only builds in water shallower than 1.5 m (the ring turns red deeper than that); inside a drained wall you can always build, but while any water is still in the wall no sand goes in it or on it (pump it dry first). Aim into (or at the top of) a drained wall and the ring becomes an octagon matching its inside: thrown sand then goes only inside, lowest spots first, keeping the shape. Pick the wall up and the ring of ground under it becomes sand where the inside was filled, so the filled shape stays whole.
   - The wall comes with a **bailing scoop** (slot 5): E at the water inside scoops 4 sips of **seawater** (the mug is fresh water only). The water inside drops (40 sips near the shore, more the deeper the wall stands: 2x at 1 m, 6x at 3 m), and when it's empty you can walk down onto the dry seabed. The wall can only be picked up once all the water is out, the inside has been filled up with sand (no cell below sea level) and no pump stands on it.
@@ -56,7 +56,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near.
 - **The shop and the hand pump (money loop, slice C):**
   - The shop is inside a small wooden hut in the work yard on the home island (21 m from the hourglass); the workbench stands against its front wall beside the door. The hut's door is **chained and padlocked** until you buy the **Hut key** at the workbench (60 sand, its own node) and press E at the door (`E — unlock`; the key goes in, the chains fall, the door swings open, for good). Walk in and press E at the counter inside to open the shop (E / Esc closes). Old saves that already bought something in the shop start with the hut open.
-  - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750); the Giant shows as "soon".
+  - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750), Giant pump (1800).
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
   - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F (or click, with slot 5 = the fuel can once it stands) next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. The **Double motor pump** (16 sips/s, sack 160, fuel tank 20 = 2 fuel/s) has two engines, two exhausts that smoke and two hoses; it drains a wall in about 2.5 s. See spec §7.20.
@@ -81,7 +81,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
    - Still to come, with the monsters: a monster grabs you and pulls you under if you stay in too long.
 4. **Money loop:** (slice A, the sandbag wall, placing it, scooping with the mug and walking on the drained seabed, is ✅ done; slice B, the evaporator and money, is ✅ done; slice C, the shop (sand tools) and the hand pump, is ✅ done; next: treasure and the shelf, then more pumps, wall and evaporator upgrades and the suit)
    - Place an **octagonal wall** in the water touching your land.
-   - **Pump** the water out: mug → hand pump (✅) → foot pump (✅) → motor pump (✅, burns cauldron fuel) → double motor pump (✅, two engines, two hoses) → giant pump (in the config but "soon").
+   - **Pump** the water out: mug → hand pump (✅) → foot pump (✅) → motor pump (✅, burns cauldron fuel) → double motor pump (✅, two engines, two hoses) → giant pump (✅).
    - The **evaporator** on the island boils the water into **steam**, and steam sells for **money**.
    - The drained seabed holds **treasure**: sell it or keep it on the trophy **shelf**.
    - Fill the hole with sand, then pick the wall up and reuse it.
@@ -113,7 +113,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Boots (sold at the closet in the hut) | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
 | Net | bare hands (carry 1 find) → Small net (3) → Fishing net (6) → Big net (10) | 30, 80, 160 coins (shop) |
-| Pump | bailing scoop (slot 5, free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall) → foot pump (5, sack 40) → motor pump (8, sack 80, burns fuel, tank 10) → double motor pump (16, sack 160, tank 20); the giant pump comes later | 50 / 120 / 320 / 750 coins (shop) |
+| Pump | bailing scoop (slot 5, free with the wall) → placed hand pump (2.5 sips/s, sack 20, needs the wall) → foot pump (5, sack 40) → motor pump (8, sack 80, burns fuel, tank 10) → double motor pump (16, sack 160, tank 20) → giant pump (40, sack 400, tank 40) | 50 / 120 / 320 / 750 / 1800 coins (shop) |
 | Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
 | Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
 | Cauldron: bigger pot | fuel per batch 10 → 20 → 40 → 80 (drink, sea scale) | 150/20, 400/50, 1000/100 |
@@ -122,7 +122,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |
 | Hut key (buy row, not a column) | no key → Hut key (opens the shop hut's chained door; gates nothing else) | 60 sand |
-| Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips in shallow water, more when deeper); stone, metal and giant come with the money shop | 20 |
+| Wall | none → sandbag wall (octagon 3.2 m, holds 40 sips in shallow water, more when deeper); stone (150 coins, 4 m, 62 sips, max depth 3 m), metal (500 coins, 5 m, 98, 5 m) and giant octagon (1500 coins, 7 m, 191, 8 m) at the wall bench; a wall can't be placed where the inside is deeper than its max depth (sandbag 1.5 m) | 20 sand, then coins |
 
 ## 5. Controls
 | Key | Action |
@@ -183,6 +183,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `world/collision.js` | Solid things (circles and wall segments, e.g. the hut) and pushing the player around them; the hut's door blocker |
 | `player/controller.js` | Walking on the sphere, jumping, wading in shallow water, swimming, sliding along water and obstacles, the camera |
 | `player/input.js` | Keyboard and mouse, pointer lock, held-button drinking |
+| `render/seabedColor.js` | The seabed colour ramp by depth (0 m sand, 1 m turquoise, 2.5 m teal, 5 m blue, 8 m+ deep navy); used by the terrain and the drained pit |
 | `render/terrainChunks.js` | Terrain meshes in chunks, low detail far away, horizon culling |
 | `render/visibility.js` | The "past the horizon?" and level-of-detail tests |
 | `render/scenery.js` | Sky, light, fog, the ocean |
@@ -206,7 +207,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/place.js` | Stands objects upright on the planet |
 | `render/wallMarker.js` | The octagon throw marker shown when you aim into a drained wall (the sand fills the inside evenly) |
 | `render/wallGauge.js` | The pie-chart water gauge floating over a placed wall (one sprite, canvas redrawn only when the percent changes; check mark when empty) |
-| `render/wall.js` | The wall's sandbags, the placement ghost, the water level inside, the ocean patch |
+| `render/wall.js` | The wall's blocks per kind (sandbags, stone, corrugated metal, concrete octagon), the placement ghost with its depth label, the water level inside, the ocean patch |
 | `ui/menu.js` | Title and pause menus |
 | `ui/floatLabel.js` | A reusable floating icon-and-text label that follows a point in the world |
 | `ui/benchLabel.js`, `ui/evapLabel.js` | The floating sand counter at the workbench and the tank level at the evaporator |
@@ -225,7 +226,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - `perf-check.mjs`: walks in a circle for 10 s and checks draw calls and chunks.
 
 **`docs/superpowers/`:**
-- `specs/` and `plans/`: the game design, the part 1 and part 1b fix designs, and the implementation plans for each.
+- `specs/` and `plans/`: the game design, the part 1 and part 1b fix designs, the better walls design (`specs/2026-12-10-better-walls-design.md`: wall ladder, depth rule, seabed colour), and the implementation plans for each.
 
 **Not in git (on purpose):**
 - `scratch/`: 82 test screenshots and test pages.

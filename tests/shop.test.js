@@ -99,3 +99,11 @@ test('furnace purchases survive save and load; an old numeric furnace is ignored
   const l = deserialize(serialize({ heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { water: 50, mugSips: 3 }, upgrades: up, wallet: { money: 0 } }), new Heightfield());
   expect(l.upgrades.shop.furnace).toEqual({ size: 2, speed: 1, money: 4 }); expect(l.evap.levels).toEqual({ size: 2, speed: 1, money: 4 });
 });
+
+test('the giant pump can be bought after the double motor pump', () => {
+  const up = newUpgrades(), w = { money: 1800 };
+  up.levels.wall = 1; up.shop.pump = 4;
+  expect(itemState(up, w.money, item('giant'))).toBe('ready');
+  expect(buyItem(up, w, 'giant').ok).toBe(true);
+  expect(up.shop.pump).toBe(5); expect(w.money).toBe(0);
+});

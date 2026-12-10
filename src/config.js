@@ -78,15 +78,15 @@ export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall to
 //   kind: how it works ('hand' lever, 'foot' pedal, 'motor' burns fuel); rate: sips per second; tank: sips the water sack holds;
 //   fuel: fuel the motor's tank holds (motors only); look: which model (placed, ghost, carried, icons) it has;
 //   back / fwd: how far its parts reach along the wall top behind / ahead of its foot (metres; the whole footprint must be on the wall top);
-//   soon: in the data but not for sale yet (the Giant pump comes later, with bigger walls).
+//   soon: (optional) in the data but not for sale yet; none right now, the Giant pump is for sale.
 export const PUMPS = [
   { id: 'pump', name: 'Hand pump', kind: 'hand', look: 'hand', price: 50, rate: 2.5, tank: 20, back: 0.9, fwd: 0.6 },
   { id: 'foot', name: 'Foot pump', kind: 'foot', look: 'foot', price: 120, rate: 5, tank: 40, back: 0.9, fwd: 0.65 },
   { id: 'motor', name: 'Motor pump', kind: 'motor', look: 'motor', price: 320, rate: 8, tank: 80, fuel: 10, back: 0.85, fwd: 0.7 },
   { id: 'motor2', name: 'Double motor pump', kind: 'motor', look: 'motor2', price: 750, rate: 16, tank: 160, fuel: 20, back: 0.85, fwd: 0.78 },
-  { id: 'giant', name: 'Giant pump', kind: 'motor', look: 'motor2', price: 1800, rate: 40, tank: 400, fuel: 40, back: 0.85, fwd: 0.78, soon: true },
+  { id: 'giant', name: 'Giant pump', kind: 'motor', look: 'motor2', price: 1800, rate: 40, tank: 400, fuel: 40, back: 0.85, fwd: 0.78 },
 ];
-export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how many steps can be bought (4)
+export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how many steps can be bought (5)
 export const PUMP_FUEL = { sipsPerFuel: 8 }; // motors: 1 fuel (made in the cauldron, §7.21) is burnt per 8 sips pumped; the tank size is PUMPS[..].fuel (10 motor, 20 double)
 // The fuel cauldron (design §7.21): sand + drinking water + seawater, stirred, make fuel for the motor pumps.
 export const FUEL = {

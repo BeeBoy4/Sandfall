@@ -200,17 +200,17 @@ import { spawnState } from '../src/player/controller.js';
 const stepPump = (w, step) => { const p = placedPump(w); setPumpStep(p, step); return p; };
 const item = (id) => SHOP_ITEMS.find((i) => i.id === id);
 
-test('the ladder: Hand 50, Foot 120, Motor 320 for sale; Double 750 for sale too; Giant 1800 is in the data but "soon"', () => {
+test('the ladder: Hand 50, Foot 120, Motor 320 for sale; Double 750 and Giant 1800 for sale too', () => {
   expect(PUMPS.map((p) => [p.name, p.price, p.rate, p.tank])).toEqual([['Hand pump', 50, 2.5, 20], ['Foot pump', 120, 5, 40], ['Motor pump', 320, 8, 80], ['Double motor pump', 750, 16, 160], ['Giant pump', 1800, 40, 400]]);
   expect(PUMPS.map((p) => p.kind)).toEqual(['hand', 'foot', 'motor', 'motor', 'motor']);
-  expect(PUMP_STEPS_FOR_SALE).toBe(4);
+  expect(PUMP_STEPS_FOR_SALE).toBe(5);
   expect(PUMPS.map((p) => p.fuel || 0)).toEqual([0, 0, 10, 20, 40]); // the motor's fuel tank (per step)
   expect(PUMPS.map((p) => p.look)).toEqual(['hand', 'foot', 'motor', 'motor2', 'motor2']);
-  expect(SHOP_ITEMS.filter((i) => i.group === 'pump').map((i) => [i.id, i.step, i.price, !!i.soon])).toEqual([['pump', 1, 50, false], ['foot', 2, 120, false], ['motor', 3, 320, false], ['motor2', 4, 750, false], ['giant', 5, 1800, true]]);
+  expect(SHOP_ITEMS.filter((i) => i.group === 'pump').map((i) => [i.id, i.step, i.price, !!i.soon])).toEqual([['pump', 1, 50, false], ['foot', 2, 120, false], ['motor', 3, 320, false], ['motor2', 4, 750, false], ['giant', 5, 1800, false]]);
   expect(PUMP_FUEL).toEqual({ sipsPerFuel: 8 });
 });
 
-test('each pump needs the one before it (and the wall); soon steps cannot be bought', () => {
+test('each pump needs the one before it (and the wall); the giant needs the double motor pump', () => {
   const up = newUpgrades(), w = { money: 5000 };
   expect(buyItem(up, w, 'foot').reason).toBe('locked'); expect(buyItem(up, w, 'pump').reason).toBe('locked'); // no wall yet
   up.levels.wall = 1;
@@ -220,10 +220,10 @@ test('each pump needs the one before it (and the wall); soon steps cannot be bou
   expect(buyItem(up, w, 'foot').ok).toBe(true); expect(w.money).toBe(4830); expect(up.shop.pump).toBe(2);
   expect(itemState(up, w.money, item('pump'))).toBe('owned'); expect(buyItem(up, w, 'pump').reason).toBe('owned');
   expect(buyItem(up, w, 'motor').ok).toBe(true); expect(w.money).toBe(4510); expect(up.shop.pump).toBe(3);
-  expect(buyItem(up, w, 'giant').reason).toBe('soon'); expect(itemState(up, w.money, item('motor2'))).toBe('ready');
+  expect(buyItem(up, w, 'giant').reason).toBe('locked'); expect(itemState(up, w.money, item('motor2'))).toBe('ready');
   expect(buyItem(up, w, 'motor2').ok).toBe(true); expect(w.money).toBe(3760); expect(up.shop.pump).toBe(4);
-  expect(buyItem(up, w, 'giant').reason).toBe('soon'); expect(itemState(up, w.money, item('giant'))).toBe('soon'); expect(up.shop.pump).toBe(4);
-  expect(statsFor(up).pumpStep).toBe(4); expect(statsFor(up).cauldronOn).toBe(true);
+  expect(itemState(up, w.money, item('giant'))).toBe('ready'); expect(buyItem(up, w, 'giant').ok).toBe(true); expect(w.money).toBe(1960); expect(up.shop.pump).toBe(5);
+  expect(statsFor(up).pumpStep).toBe(5); expect(statsFor(up).cauldronOn).toBe(true);
 });
 
 test('buying a new pump replaces the old one in place: the sack keeps its water (clamped), the spot stays', () => {
@@ -293,8 +293,8 @@ test('save and load: the pump step comes back with the upgrades; an old save wit
   const old = JSON.parse(str); old.upgrades.shop.pump = 1; delete old.pump.fuel; old.pump.sack = 12;
   const o = deserialize(JSON.stringify(old), new Heightfield());
   expect(o.upgrades.shop.pump).toBe(1); expect(o.pump).toMatchObject({ step: 1, sack: 12, fuel: 0 }); expect(statsFor(o.upgrades).pumpStep).toBe(1);
-  // steps that are not for sale yet, or a pump without the wall, are not loaded
-  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { pump: 5 } }).shop.pump).toBe(4);
+  // steps past the ladder, or a pump without the wall, are not loaded
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { pump: 6 } }).shop.pump).toBe(5);
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { pump: 2 } }).shop.pump).toBe(0);
 });
 

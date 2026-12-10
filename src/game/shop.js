@@ -1,6 +1,6 @@
 // The shop (design §7.18): things bought with money. Pure rules, no DOM.
 //   Sand tools continue the workbench ladder (Shovel → Sand sack → Bucket, in order, after the Toy shovel);
-//   the pump ladder (Hand pump → Foot pump → Motor pump → Double motor pump, then the Giant pump marked 'soon') needs the sandbag wall for its first step
+//   the pump ladder (Hand pump → Foot pump → Motor pump → Double motor pump, Giant pump) needs the sandbag wall for its first step
 //   and each step the one before it; a new pump replaces the old one; the furnace has three ladders (size, speed, money) of 5 steps and the fuel cauldron four (pot size, recipe, can: 3 steps; self-stirring paddle: 1),
 //   each step bought in order on its own ladder and paid in coins AND sand (the workbench's bank, `up.bank`).
 //   the treasure net has 3 steps (Small net, Fishing net, Big net: how many finds the bag holds, TREASURE.net), each needing the one before.
