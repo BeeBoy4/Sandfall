@@ -4,9 +4,13 @@ import * as THREE from 'three';
 import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS } from '../config.js';
 import { corners, localToDir, visualLevel, columnOnLand, sideColumns, BAG_LEN } from '../game/wall.js';
 import { oceanPoint } from './ocean.js';
+import { BRANCHES } from '../game/upgrades.js';
 
 const HALF = WALL_THICKNESS / 2;
-const BAG_H = 0.2, MAX_LAYERS = 40;
+const BAG_H = 0.2;
+// courses a column may have: enough for the deepest wall you can place (the largest wallMaxDepth) plus 1.5 m of margin for the seabed
+// dipping under the footprint and the giant's taller blocks
+export const MAX_LAYERS = Math.ceil((WALL_TOP + Math.max(...BRANCHES.find((b) => b.id === 'wall').levels.map((l) => l.wallMaxDepth || 0)) + 1.5) / BAG_H);
 
 /** A low-poly pillow of burlap: a box (w × h × d) with its top and bottom edges pulled in and the middle puffed up. */
 export function makeBagGeometry(w = 1, h = 1, d = 1) {

@@ -41,7 +41,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - The hotbar uses drawn icons, centred on screen, with the sand carry counter ("5 / 8") on its left and the treasure counter (a chest, finds in the bag / net size) on its right.
 - **Workbench (skill tree):**
   - F puts the sand you're holding into the bench; E opens the upgrade screen. Its columns: Hourglass crack, Sand tools, Mug, Wall (only the Sandbag wall). Below the columns sits a small buy row for the **Hut key** (key icon, 60 sand, Buy button; greyed "need 60" when short); once bought (or the hut is open) the row disappears.
-  - Inside the shop hut two more stations pay from the **same sand bank** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the Stone wall (150 coins), Metal wall (500) and Giant octagon (1500) are bought here with coins; its header shows coins and sand) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
+  - Inside the shop hut two more stations: the **closet** pays from the **sand bank**, the **wall bench** takes **coins** (F still only works at the outside workbench): the **wall bench** (`E — wall bench`; the Stone wall (150 coins), Metal wall (500) and Giant octagon (1500) are bought here with coins; its header shows coins and sand) and the **closet** (`E — closet`, its doors swing open; the **Boots** ladder moved here, plus a **Suit** column with Wetsuit and Diving suit as "Soon"). Old saves keep their boots and wall levels.
   - Upgrades are paid with that sand for now. Every upgrade shows on your character (the boots on your legs when you look down).
   - See §4 for the ladders.
 - **The wall (money loop, slice A):**
@@ -59,7 +59,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750), Giant pump (1800).
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
-  - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F (or click, with slot 5 = the fuel can once it stands) next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. The **Double motor pump** (16 sips/s, sack 160, fuel tank 20 = 2 fuel/s) has two engines, two exhausts that smoke and two hoses; it drains a wall in about 2.5 s. See spec §7.20.
+  - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F (or click, with slot 5 = the fuel can once it stands) next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 8 sips), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. The **Double motor pump** (16 sips/s, sack 160, fuel tank 20 = 2 fuel/s) has two engines, two exhausts that smoke and two hoses; it drains a wall in about 2.5 s. The **Giant pump** (40 sips/s, sack 400, fuel tank 40, 1800 coins) looks like the double motor pump and drains a giant octagon's 191 sips in about 5 s. See spec §7.20.
   - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as the amber bar and number on slot 6). Four shop upgrades (coins + banked sand) improve it: bigger pot (10 → 80 fuel a batch, the model grows), better recipe (sand per 10 fuel 5 → 2), bigger can (10 → 80) and a self-stirring paddle (a crank beside the pot; it stirs by itself, also while you are away). The cauldron only appears (model, solid circle, prompts, shop section) once you own the motor pump. Spec §7.21.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
@@ -140,7 +140,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 - **Opus** (main session) writes the plan and the brief for each task, advises, steps in on repeat errors, and gives the final sign-off (reviews the diff and the screenshots, runs the checks).
 - **Sonnet** subagents write the code. **Haiku** subagents search and check in parallel.
 - **Checks before every commit:**
-  - `npx vitest run` (326 tests)
+  - `npx vitest run` (350 tests)
   - `npx vite build`
   - `node scripts/perf-check.mjs` (PASS)
   - Playwright screenshots of what changed
@@ -218,7 +218,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `ui/adminPanel.js` | The F3 numbers panel and the layer list |
 | `ui/treasureIcons.js` | Drawn icons of the eight finds for the shop's Treasure section |
 
-**`tests/`** (26 files, 326 tests):
+**`tests/`** (28 files, 350 tests):
 - `admin`, `collision`, `controller`, `cubeSphere`, `evaporator`, `heightfield`, `hut`, `input`, `inventory`, `ocean`, `pail`, `sand`, `pump`, `save`, `seabed`, `shop`, `survival`, `treasure`, `terrainChunks`, `upgrades`, `visibility`, `wall`.
 
 **`scripts/`:**
