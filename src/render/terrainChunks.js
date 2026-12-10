@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GRID_N, CHUNK_CELLS, PLANET_RADIUS, GRASS_HEIGHT } from '../config.js';
 import { faceUVToDir } from '../world/cubeSphere.js';
+import { seabedColor } from './seabedColor.js';
 import { beyondHorizon, pickLod } from './visibility.js';
 
 const R = PLANET_RADIUS;
@@ -13,8 +14,6 @@ const MAX_BUILDS_PER_FRAME = 12;
 const C_GRASS = new THREE.Color('#6cc56a');
 const C_SAND = new THREE.Color('#f1d9a0');
 const C_PLAYER = new THREE.Color('#ffe9a8');
-const C_DEEP = new THREE.Color('#0b3c66');
-const C_SHALLOW = new THREE.Color('#d9c48d');
 
 export class TerrainChunks {
   constructor(scene, heightfield) {
@@ -76,7 +75,7 @@ export class TerrainChunks {
       const r = R + h, k = (b * n + a) * 3;
       pos[k] = d.x * r; pos[k + 1] = d.y * r; pos[k + 2] = d.z * r;
       if (h >= 0) c.copy(playerSand ? C_PLAYER : h > GRASS_HEIGHT ? C_GRASS : C_SAND);
-      else c.copy(C_SHALLOW).lerp(C_DEEP, Math.min(1, -h / 12));
+      else seabedColor(-h, c);
       col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
     }
     const idx = [];
