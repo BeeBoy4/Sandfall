@@ -1,5 +1,5 @@
 // F3 info panel: the numbers behind the world.
-import { adminLayerLine } from '../game/admin.js';
+import { adminLayerLine, adminGiftLine } from '../game/admin.js';
 import { KIND_IDS } from '../game/treasure.js';
 
 export function createAdminPanel() {
@@ -31,6 +31,7 @@ export function createAdminPanel() {
         `fps      ${i.fps}`,
         '',
         `layers   ${i.layers ? adminLayerLine(i.layers) : ''}`,
+        `give     ${adminGiftLine()}`,
         'green = walk   blue = wade   yellow = almost   red = water',
       ].join('\n');
     },

@@ -403,7 +403,8 @@ function frame(now) {
   if (window.__debug.autoWalk) { inp.moveZ = 1; inp.sprint = true; inp.lookDX = 0.08 * dt; }
   hud.setVisible(playing);
   if (inp.admin) { adminOn = !adminOn; applyAdminLayers(); adminPanel.setVisible(adminOn); }
-  { const r = routeNumberKey(adminOn, adminLayers, inp.slot); inp.slot = r.slot; if (r.toggled) applyAdminLayers(); } // admin mode: the number keys toggle layers, not hotbar slots
+  { const r = routeNumberKey(adminOn, adminLayers, inp.slot); inp.slot = r.slot; if (r.toggled) applyAdminLayers();
+    if (r.gift) { if (r.gift.id === 'coins') wallet.money += r.gift.amount; else upgrades.bank = (upgrades.bank || 0) + r.gift.amount; hud.toast(r.gift.name); save(); } } // admin: 3 = coins, 4 = sand // admin mode: the number keys toggle layers, not hotbar slots
   if (adminOn) {
     if (adminLayers.grid) adminOverlay.update(dt, player.pos);
     const cell = heightfield.cellAt(player.pos);

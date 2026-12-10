@@ -13,7 +13,7 @@ import { newUpgrades, statsFor, sanitizeUpgrades } from '../src/game/upgrades.js
 import { serialize, deserialize } from '../src/game/save.js';
 import { spawnState } from '../src/player/controller.js';
 import { newSurvival } from '../src/game/survival.js';
-import { ADMIN_LAYERS, newAdminLayers, toggleAdminLayer, adminLayerLine, routeNumberKey } from '../src/game/admin.js';
+import { ADMIN_LAYERS, ADMIN_GIFTS, newAdminLayers, toggleAdminLayer, adminLayerLine, adminGiftLine, routeNumberKey } from '../src/game/admin.js';
 
 const CPF = GRID_N / TREASURE.world.cellCells;
 const FACE_AREA = 4 * Math.PI * R * R / 6;
@@ -369,14 +369,23 @@ test('admin keys: 1 grid, 2 treasure; they never reach the hotbar while admin is
   expect(l).toEqual({ grid: true, treasure: false });
   expect(ADMIN_LAYERS.map((x) => x.id)).toEqual(['grid', 'treasure']);
   expect(adminLayerLine(l)).toBe('1 Grid ✓ · 2 Treasure glow ✗');
-  expect(routeNumberKey(true, l, 1)).toEqual({ slot: -1, toggled: 'treasure' }); expect(l.treasure).toBe(true);
-  expect(routeNumberKey(true, l, 0)).toEqual({ slot: -1, toggled: 'grid' }); expect(l.grid).toBe(false);
+  expect(routeNumberKey(true, l, 1)).toEqual({ slot: -1, toggled: 'treasure', gift: null }); expect(l.treasure).toBe(true);
+  expect(routeNumberKey(true, l, 0)).toEqual({ slot: -1, toggled: 'grid', gift: null }); expect(l.grid).toBe(false);
   expect(adminLayerLine(l)).toBe('1 Grid ✗ · 2 Treasure glow ✓');
-  expect(routeNumberKey(true, l, 6)).toEqual({ slot: -1, toggled: null }); // no layer on that key
-  expect(routeNumberKey(true, l, -1)).toEqual({ slot: -1, toggled: null });
+  expect(routeNumberKey(true, l, 6)).toEqual({ slot: -1, toggled: null, gift: null }); // no layer on that key
+  expect(routeNumberKey(true, l, -1)).toEqual({ slot: -1, toggled: null, gift: null });
   expect(toggleAdminLayer(l, 8)).toBeNull();
   // not in admin mode: slots 1..5 reach the hotbar, nothing toggles
   const before = { ...l };
-  expect(routeNumberKey(false, l, 1)).toEqual({ slot: 1, toggled: null }); expect(routeNumberKey(false, l, 4)).toEqual({ slot: 4, toggled: null });
-  expect(routeNumberKey(false, l, 5)).toEqual({ slot: 5, toggled: null }); expect(routeNumberKey(false, l, 7)).toEqual({ slot: -1, toggled: null }); expect(l).toEqual(before);
+  expect(routeNumberKey(false, l, 1)).toEqual({ slot: 1, toggled: null, gift: null }); expect(routeNumberKey(false, l, 4)).toEqual({ slot: 4, toggled: null, gift: null });
+  expect(routeNumberKey(false, l, 5)).toEqual({ slot: 5, toggled: null, gift: null }); expect(routeNumberKey(false, l, 7)).toEqual({ slot: -1, toggled: null, gift: null }); expect(l).toEqual(before);
+});
+
+
+test('admin keys 3 and 4 give 50 coins and 50 sand (and never reach the hotbar)', () => {
+  const l = newAdminLayers();
+  expect(routeNumberKey(true, l, 2)).toEqual({ slot: -1, toggled: null, gift: ADMIN_GIFTS[0] }); expect(ADMIN_GIFTS[0]).toMatchObject({ id: 'coins', amount: 50 });
+  expect(routeNumberKey(true, l, 3)).toEqual({ slot: -1, toggled: null, gift: ADMIN_GIFTS[1] }); expect(ADMIN_GIFTS[1]).toMatchObject({ id: 'sand', amount: 50 });
+  expect(routeNumberKey(false, l, 2).gift).toBeNull();
+  expect(adminGiftLine()).toBe('3 +50 coins \u00b7 4 +50 sand');
 });

@@ -32,14 +32,22 @@ export function toggleAdminLayer(layers, slot) {
   layers[l.id] = !layers[l.id];
   return l.id;
 }
+/** The keys after the layers give you things (admin only): key 3 = 50 coins, key 4 = 50 sand in the workbench bank. */
+export const ADMIN_GIFTS = [
+  { id: 'coins', name: '+50 coins', amount: 50 },
+  { id: 'sand', name: '+50 sand', amount: 50 },
+];
 /** "1 Grid ✓ · 2 Treasure glow ✗" */
 export function adminLayerLine(layers) {
   return ADMIN_LAYERS.map((l, i) => `${i + 1} ${l.name} ${layers[l.id] ? '\u2713' : '\u2717'}`).join(' \u00b7 ');
 }
-/** Where a number key goes (slot 0..8 = keys 1..9, -1 = none): in admin mode it toggles a layer and never reaches the hotbar; otherwise only
- *  keys 1..6 reach it. Returns { slot, toggled } (the hotbar slot to use or -1, and the layer id that was switched or null). */
+/** "3 +50 coins · 4 +50 sand" */
+export const adminGiftLine = () => ADMIN_GIFTS.map((g, i) => `${ADMIN_LAYERS.length + i + 1} ${g.name}`).join(' \u00b7 ');
+/** Where a number key goes (slot 0..8 = keys 1..9, -1 = none): in admin mode it toggles a layer (or, for the keys after the layers, gives a
+ *  gift) and never reaches the hotbar; otherwise only keys 1..6 reach it. Returns { slot, toggled, gift } (the hotbar slot to use or -1, the
+ *  layer id that was switched or null, the ADMIN_GIFTS entry to hand out or null). */
 export function routeNumberKey(adminOn, layers, slot) {
-  if (slot < 0) return { slot: -1, toggled: null };
-  if (adminOn) return { slot: -1, toggled: toggleAdminLayer(layers, slot) };
-  return { slot: slot <= 5 ? slot : -1, toggled: null };
+  if (slot < 0) return { slot: -1, toggled: null, gift: null };
+  if (adminOn) return { slot: -1, toggled: toggleAdminLayer(layers, slot), gift: ADMIN_GIFTS[slot - ADMIN_LAYERS.length] || null };
+  return { slot: slot <= 5 ? slot : -1, toggled: null, gift: null };
 }
