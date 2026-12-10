@@ -1,6 +1,6 @@
 # Better walls (stone, metal, giant octagon), depth you can see, Giant pump — design
 
-Date: 2026-12-10. Status: DRAFT, waiting on two designer answers (how close deep water is to the island; whether a wall must be filled before pickup). Otherwise agreed in conversation; numbers marked *(call)* are Opus's proposals and can be tuned later.
+Date: 2026-12-10. Status: agreed with the designer in conversation; numbers marked *(call)* are Opus's proposals and can be tuned later.
 
 ## Intent
 The wall bench in the hut shows three walls as "Soon" cards. Make them real. A better wall is what lets you go into
@@ -15,6 +15,13 @@ inside a wall once the water is out.
 - The placing ghost tells you the depth and refuses walls that are too deep for the wall you own.
 - Each wall looks different (material and model).
 - The Giant pump in the shop becomes buyable (it was "soon").
+
+## Decided after the builder check
+- **Deep water stays where it is.** The seabed (src/world/seabed.js) gets deep slowly: about 1.5 m at 330 m out, 3 m at
+  740 m, 5 m at 950 m and 8 m at 1300 m. The stone, metal and giant walls are **long-term goals** you grow into as your
+  land spreads outward. The seabed shape and the treasure placement do not change.
+- **The fill rule stays.** A wall can only be picked up once the pit is filled back to sea level (`pickupBlock`),
+  whatever its size. Bigger sand tools (the big loader machine on the roadmap) are what will make big fills quick.
 
 ## Non-goals
 - A new water shader (depth-based water colour, approach B): not now.
@@ -94,6 +101,8 @@ inside a wall once the water is out.
 - A placed wall keeps its own type, radius and water. A saved wall with no type loads as sandbag.
 
 ## Left to the builder
+- Screenshots at 3, 5 and 8 m need a debug way to stand there (e.g. teleport the player to a far point of the seabed and
+  place the wall without the touch-land rule, test-only), because a real game won't reach those depths for a long time.
 - The exact seabed colours and how they blend with today's shading. Check with screenshots at 0.5, 1.5, 3, 5 and 8 m,
   and of a drained pit.
 - The wall models' details.
