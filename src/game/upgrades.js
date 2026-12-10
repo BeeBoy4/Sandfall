@@ -60,20 +60,20 @@ export const BRANCHES = [
     show: (l) => `${l.mugSips} sips`,
   },
   {
-    // The wall (design §7.5 / §7.16): an octagon of sandbags placed in the water touching your land (hotbar slot 4).
-    // Level 0 = no wall. The first wall (sandbags) is sold at the outside workbench so you can have one before the hut key; the later walls are
-    // sold at the wall bench inside the hut (§7.22). Stone, metal and the giant octagon are not built yet: `soon` cards that can't be bought.
+    // The wall (design §7.5 / §7.16): an octagon placed in the water touching your land (hotbar slot 4). Level 0 = no wall.
+    // The sandbag wall is sold for sand at the outside workbench so you can have one before the hut key; stone, metal and the giant octagon
+    // are sold for coins at the wall bench inside the hut (§7.22). `wallMaxDepth` is the deepest water it can be placed in (metres).
     id: 'wall', title: 'Wall',
     levels: [
-      { name: 'No wall', wall: null, wallRadius: 0, wallWater: 0 },
-      { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER },
-      { name: 'Stone wall', soon: true, station: 'wallbench' },
-      { name: 'Metal wall', soon: true, station: 'wallbench' },
-      { name: 'Giant octagon', soon: true, station: 'wallbench' },
+      { name: 'No wall', wall: null, wallRadius: 0, wallWater: 0, wallMaxDepth: 0 },
+      { name: 'Sandbag wall', wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER, wallMaxDepth: 1.5 },
+      { name: 'Stone wall', wall: 'stone', wallRadius: 4, wallWater: 62, wallMaxDepth: 3, station: 'wallbench', currency: 'coins' },
+      { name: 'Metal wall', wall: 'metal', wallRadius: 5, wallWater: 98, wallMaxDepth: 5, station: 'wallbench', currency: 'coins' },
+      { name: 'Giant octagon', wall: 'giant', wallRadius: 7, wallWater: 191, wallMaxDepth: 8, station: 'wallbench', currency: 'coins' },
     ],
-    costs: [20, 60, 150, 400],
+    costs: [20, 150, 500, 1500],
     value: (l) => l.wallRadius || 0,
-    show: (l) => (l.soon ? 'coming soon' : l.wall ? `octagon ${l.wallRadius} m · holds ${l.wallWater} sips` : 'nothing to place yet'),
+    show: (l) => (l.soon ? 'coming soon' : l.wall ? `octagon ${l.wallRadius} m · ${l.wallMaxDepth} m deep` : 'nothing to place yet'),
   },
   {
     // The suit (design §7.12 ladder, not built yet): sold at the closet in the shop hut. Only the first level (no suit) works; the rest are `soon` cards.
@@ -125,6 +125,8 @@ export function stationLevels(id, station) {
   const b = byId[id];
   return b.levels.map((_, i) => i).filter((i) => levelStation(b, i) === station);
 }
+/** What level `i` of branch `id` is paid with: 'coins' (the wallet) or the default 'sand' (the bank). */
+export const levelCurrency = (id, i) => byId[id].levels[i]?.currency || 'sand';
 /** The highest level of a branch that actually works (the `soon` cards after it can't be bought). */
 export const maxLevel = (b) => { let m = b.levels.length - 1; while (m > 0 && b.levels[m].soon) m--; return m; };
 
@@ -139,7 +141,7 @@ export function statsFor(up) {
   const s = {};
   for (const b of BRANCHES) {
     const lvl = b.levels[Math.min(up.levels[b.id] || 0, b.levels.length - 1)];
-    for (const [k, v] of Object.entries(lvl)) if (k !== 'name' && k !== 'soon' && k !== 'station') s[k] = v;
+    for (const [k, v] of Object.entries(lvl)) if (k !== 'name' && k !== 'soon' && k !== 'station' && k !== 'currency') s[k] = v;
   }
   const st = up.shop?.tool || 0;
   if (st > 0) for (const [k, v] of Object.entries(SHOP_TOOLS[Math.min(st, SHOP_TOOLS.length) - 1])) if (k !== 'name') s[k] = v; // the shop's steps look and work like the last workbench step, but more
@@ -160,14 +162,20 @@ export function nextCost(up, id) {
   return l < b.costs.length ? b.costs[l] : null;
 }
 
-/** Buy the next level of a branch with banked sand (the one shared bank, whichever station you stand at). `station` (optional) is the station whose menu was used:
+/** Buy the next level of a branch with banked sand (the one shared bank, whichever station you stand at), or for coins from `wallet` when the level's currency is 'coins'. `station` (optional) is the station whose menu was used:
  *  a level sold at another station is refused. Returns {ok} or {ok:false, reason:'max'|'soon'|'station'|'poor'}. */
-export function buy(up, id, station = null) {
+export function buy(up, id, station = null, wallet = null) {
   const cost = nextCost(up, id);
   if (cost === null) return { ok: false, reason: 'max' };
   const b = byId[id], next = b.levels[up.levels[id] + 1];
   if (station && levelStation(b, up.levels[id] + 1) !== station) return { ok: false, reason: 'station' };
   if (next?.soon) return { ok: false, reason: 'soon' }; // not built yet
+  if (levelCurrency(id, up.levels[id] + 1) === 'coins') { // coin levels are paid from the wallet
+    if (!wallet || wallet.money + 1e-9 < cost) return { ok: false, reason: 'poor' };
+    wallet.money = Math.max(0, wallet.money - cost);
+    up.levels[id]++;
+    return { ok: true };
+  }
   if (up.bank + 1e-9 < cost) return { ok: false, reason: 'poor' };
   up.bank = Math.max(0, up.bank - cost);
   up.levels[id]++;

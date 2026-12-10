@@ -1,11 +1,11 @@
 import { test, expect } from 'vitest';
 import { cauldronStats } from '../src/game/cauldron.js';
-import { BRANCHES, STATIONS, SHOP_TOOLS, newUpgrades, stationLevels, levelStation, maxLevel, statsFor, nextCost, buy, deposit, sanitizeUpgrades } from '../src/game/upgrades.js';
+import { BRANCHES, STATIONS, SHOP_TOOLS, newUpgrades, stationLevels, levelStation, maxLevel, statsFor, nextCost, buy, deposit, sanitizeUpgrades, levelCurrency } from '../src/game/upgrades.js';
 import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, suit: null, hutKey: false, pump: false, pumpStep: 0, cauldronOn: false, netLevel: 0, bagMax: 1, furnace: { size: 0, speed: 0, money: 0 }, cauldronLevels: { size: 0, recipe: 0, can: 0, stir: 0 }, cauldron: cauldronStats() });
+    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, wallMaxDepth: 0, suit: null, hutKey: false, pump: false, pumpStep: 0, cauldronOn: false, netLevel: 0, bagMax: 1, furnace: { size: 0, speed: 0, money: 0 }, cauldronLevels: { size: 0, recipe: 0, can: 0, stir: 0 }, cauldron: cauldronStats() });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -134,13 +134,13 @@ test('the wall branch: level 0 has no wall, the sandbag wall costs 20 sand and g
   up.bank = 25; expect(buy(up, 'wall').ok).toBe(true);
   expect(up.bank).toBe(5);
   expect(statsFor(up)).toMatchObject({ wall: 'sandbag', wallRadius: WALL_RADIUS, wallWater: WALL_WATER });
-  expect(buy(up, 'wall')).toEqual({ ok: false, reason: 'soon' }); // the stone wall is not built yet
+  expect(buy(up, 'wall')).toEqual({ ok: false, reason: 'poor' }); // the stone wall costs coins (and is sold at the wall bench)
 });
 test('old saves without a wall level load with no wall', () => {
   const up = sanitizeUpgrades({ bank: 3, levels: { crack: 2, tool: 1, boots: 0, mug: 1 } });
   expect(up.levels.wall).toBe(0);
   expect(up.levels.crack).toBe(2);
-  expect(sanitizeUpgrades({ levels: { wall: 7 } }).levels.wall).toBe(1); // clamped
+  expect(sanitizeUpgrades({ levels: { wall: 7 } }).levels.wall).toBe(4); // clamped
   expect(sanitizeUpgrades({ levels: { wall: -2 } }).levels.wall).toBe(0);
 });
 
@@ -176,8 +176,8 @@ test('the wall is split: the sandbag wall at the workbench, the later walls at t
   const wall = BRANCHES.find((b) => b.id === 'wall');
   expect(levelStation(wall, 1)).toBe('bench');
   expect(wall.levels.slice(2).map((l) => l.name)).toEqual(['Stone wall', 'Metal wall', 'Giant octagon']);
-  expect(wall.levels.slice(2).every((l) => l.soon)).toBe(true); // not built yet
-  expect(wall.costs.slice(1)).toEqual([60, 150, 400]);
+  expect(wall.levels.slice(2).every((l) => !l.soon && l.currency === 'coins')).toBe(true);
+  expect(wall.costs).toEqual([20, 150, 500, 1500]);
 });
 test('the suit column exists with only "coming soon" cards: nothing to buy, no stats', () => {
   const suit = BRANCHES.find((b) => b.id === 'suit');
@@ -195,7 +195,7 @@ test('every station pays from the same bank; a menu only sells its own steps', (
   expect(buy(up, 'boots', 'closet')).toEqual({ ok: true }); expect(up.bank).toBe(25); // 5 sand from the shared bank
   expect(buy(up, 'wall', 'wallbench')).toEqual({ ok: false, reason: 'station' }); // the first wall is at the workbench
   expect(buy(up, 'wall', 'bench')).toEqual({ ok: true }); expect(up.bank).toBe(5);
-  expect(buy(up, 'wall', 'wallbench')).toEqual({ ok: false, reason: 'soon' }); // the stone wall is next here but not built yet
+  expect(buy(up, 'wall', 'wallbench')).toEqual({ ok: false, reason: 'poor' }); // the stone wall is next here, for coins
   expect(buy(up, 'wall', 'bench')).toEqual({ ok: false, reason: 'station' });
   up.bank = 1; expect(buy(up, 'boots', 'closet')).toEqual({ ok: false, reason: 'poor' }); // 18 for the rubber boots
   up.bank = 18; expect(buy(up, 'boots', 'closet').ok).toBe(true); expect(up.bank).toBe(0);
@@ -209,4 +209,36 @@ test('old saves keep their owned boots and wall levels, nothing refunded or lost
   expect(up.bank).toBe(12);
   expect(statsFor(up)).toMatchObject({ bootsLook: 'waders', wadeDist: 3, wall: 'sandbag' });
   expect(sanitizeUpgrades(JSON.parse(JSON.stringify(up))).levels).toEqual(up.levels); // save round trip
+});
+
+// ---- the wall ladder: depth limits, sizes and coin prices ----
+test('wall ladder: depth limits, radii, water and coin prices', () => {
+  const up = newUpgrades(); const got = { d: [], r: [], w: [], k: [] };
+  for (let l = 1; l <= 4; l++) { up.levels.wall = l; const s = statsFor(up); got.d.push(s.wallMaxDepth); got.r.push(s.wallRadius); got.w.push(s.wallWater); got.k.push(s.wall); }
+  expect(got.d).toEqual([1.5, 3, 5, 8]);
+  expect(got.r).toEqual([3.2, 4, 5, 7]);
+  expect(got.w).toEqual([40, 62, 98, 191]);
+  expect(got.k).toEqual(['sandbag', 'stone', 'metal', 'giant']);
+  expect(levelCurrency('wall', 1)).toBe('sand');
+  expect(levelCurrency('wall', 2)).toBe('coins');
+});
+test('stone wall is bought with coins at the wall bench, not sand', () => {
+  const up = newUpgrades(); up.levels.wall = 1; up.bank = 1000;
+  const wallet = { money: 100 };
+  expect(buy(up, 'wall', 'wallbench', wallet)).toEqual({ ok: false, reason: 'poor' });
+  expect(up.bank).toBe(1000);
+  wallet.money = 150;
+  expect(buy(up, 'wall', 'wallbench', wallet)).toEqual({ ok: true });
+  expect(wallet.money).toBe(0); expect(up.bank).toBe(1000); expect(up.levels.wall).toBe(2);
+  const up2 = newUpgrades(); up2.levels.wall = 1; up2.bank = 1000;
+  expect(buy(up2, 'wall', 'wallbench')).toEqual({ ok: false, reason: 'poor' });
+});
+test('sandbag wall still costs 20 sand at the workbench and ignores coins', () => {
+  const up = newUpgrades(); up.bank = 20; const wallet = { money: 999 };
+  expect(buy(up, 'wall', 'bench', wallet)).toEqual({ ok: true });
+  expect(up.bank).toBe(0); expect(wallet.money).toBe(999);
+});
+test('old saves keep wall levels up to 4', () => {
+  expect(sanitizeUpgrades({ levels: { wall: 4 } }).levels.wall).toBe(4);
+  expect(sanitizeUpgrades({ levels: { wall: 9 } }).levels.wall).toBe(4);
 });

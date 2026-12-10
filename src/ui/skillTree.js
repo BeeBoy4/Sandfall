@@ -1,7 +1,8 @@
 // The upgrade screens (skill tree): the workbench outside the hut, the wall bench and the closet inside it. One column per upgrade branch the
 // station sells, bottom to top. Owned levels are filled, the next one can be bought with the sand in the one shared bank (what you put in at the
 // workbench), later ones are shown greyed out; steps that aren't built yet say "soon" and can't be bought.
-import { BRANCHES, STATIONS, nextCost, stationLevels } from '../game/upgrades.js';
+import { BRANCHES, STATIONS, nextCost, stationLevels, levelCurrency } from '../game/upgrades.js';
+import { COIN } from './shop.js';
 
 const ICONS = {
   // cracked hourglass
@@ -35,6 +36,11 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     #skilltree .bank { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: 700; background: rgba(0,0,0,.22);
       padding: 6px 12px; border-radius: 10px; }
     #skilltree .grain { width: 18px; height: 18px; }
+    #skilltree .coin { width: 18px; height: 18px; }
+    #skilltree .bank.coins { display: none; }
+    #skilltree.wallbench .bank.coins { display: flex; }
+    #skilltree .heads { display: flex; gap: 8px; }
+    #skilltree .cost .coin { width: 13px; height: 13px; }
     #skilltree .msg { min-height: 16px; margin: -6px 0 6px; color: #fff3c4; font-size: 15px; }
     #skilltree .cols { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(122px, 1fr)); gap: 12px; }
     #skilltree .col { background: rgba(0,0,0,.18); border-radius: 12px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; }
@@ -73,7 +79,7 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     @keyframes st-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   </style>
   <div class="board">
-    <header><h2>Workbench</h2><div class="bank">${GRAIN}<span class="n">0</span>&nbsp;sand</div></header>
+    <header><h2>Workbench</h2><div class="heads"><div class="bank coins">${COIN}<span class="cn">0</span>&nbsp;coins</div><div class="bank sand">${GRAIN}<span class="n">0</span>&nbsp;sand</div></div></header>
     <div class="msg"></div>
     <div class="cols"></div>
     <div class="keyrow" style="display:none"></div>
@@ -81,13 +87,15 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
       <button class="close">Back to work (E)</button></footer>
   </div>`;
   document.body.append(el);
-  const cols = el.querySelector('.cols'), bankN = el.querySelector('.bank .n'), msg = el.querySelector('.msg'), keyRow = el.querySelector('.keyrow');
+  const cols = el.querySelector('.cols'), bankN = el.querySelector('.bank .n'), coinN = el.querySelector('.bank .cn'), msg = el.querySelector('.msg'), keyRow = el.querySelector('.keyrow');
   el.querySelector('.close').onclick = () => onClose();
-  let up = null, msgTimer = 0, station = 'bench';
+  let up = null, wallet = null, msgTimer = 0, station = 'bench';
   const title = el.querySelector('h2'), hint = el.querySelector('.hint');
 
   function render() {
     bankN.textContent = String(Math.floor(up.bank + 1e-6));
+    coinN.textContent = String(Math.floor((wallet?.money || 0) + 1e-6));
+    el.classList.toggle('wallbench', station === 'wallbench');
     const branches = STATIONS[station].columns.map((id) => BRANCHES.find((b) => b.id === id));
     cols.style.setProperty('--n', String(branches.length));
     cols.innerHTML = branches.map((b) => {
@@ -95,11 +103,12 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
       const nodes = idx.map((i) => {
         const l = b.levels[i], body = `<b>${l.name}</b><span>${b.show(l)}</span>`;
         if (i <= lvl) return `<div class="node owned">${body}</div>`;
-        const price = `<div class="cost">${GRAIN}${b.costs[i - 1]}</div>`;
+        const icon = (n) => (levelCurrency(b.id, n) === 'coins' ? COIN : GRAIN), have = (n) => (levelCurrency(b.id, n) === 'coins' ? wallet?.money || 0 : up.bank);
+        const price = `<div class="cost">${icon(i)}${b.costs[i - 1]}</div>`;
         if (l.soon) return `<div class="node soon"><b>${l.name}</b>${price}<i>Soon</i></div>`;
         if (i === lvl + 1) {
-          const poor = up.bank + 1e-9 < cost;
-          return `<button class="node ${poor ? 'poor' : ''}" data-b="${b.id}">${body}<div class="cost">${GRAIN}${cost}</div></button>`;
+          const poor = have(i) + 1e-9 < cost;
+          return `<button class="node ${poor ? 'poor' : ''}" data-b="${b.id}">${body}<div class="cost">${icon(i)}${cost}</div></button>`;
         }
         return `<div class="node later">${body}${price}</div>`;
       }).join('');
@@ -126,10 +135,10 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     get open() { return el.style.display !== 'none' && el.style.display !== ''; },
     /** Which station's menu is up ('bench', 'wallbench' or 'closet'). */
     get station() { return station; },
-    show(upgrades, which = 'bench') {
-      up = upgrades; station = which; el.style.display = 'grid';
+    show(upgrades, which = 'bench', w = null) {
+      up = upgrades; wallet = w; station = which; el.style.display = 'grid';
       title.textContent = STATIONS[station].title;
-      hint.textContent = station === 'bench' ? "Bring sand here to pay for upgrades: press F at the bench to put in the sand you're holding." : 'Paid with the sand in the workbench outside.';
+      hint.textContent = station === 'bench' ? "Bring sand here to pay for upgrades: press F at the bench to put in the sand you're holding." : station === 'wallbench' ? 'Walls are paid for with coins; sand upgrades use the workbench outside.' : 'Paid with the sand in the workbench outside.';
       render();
       say(station === 'bench' && up.bank < 3 ? 'Scoop sand at the hourglass, bring it here and press F to put it in.' : '');
     },
@@ -138,7 +147,7 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     result(r, id) {
       if (r.ok) { const b = BRANCHES.find((x) => x.id === id), l = b.levels[up.levels[id]]; say(id === 'key' ? 'Hut key: it is in your hand.' : `${b.title}: ${l.name}!${l.tool ? ' Press 3 to hold it.' : ''}`); }
       else if (r.reason === 'soon') say('Not built yet.');
-      else if (r.reason === 'poor') { say('Not enough sand in the bench yet.'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+      else if (r.reason === 'poor') { say(levelCurrency(id, up.levels[id] + 1) === 'coins' ? 'Not enough coins yet.' : 'Not enough sand in the bench yet.'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
       render();
     },
   };

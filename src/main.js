@@ -192,7 +192,7 @@ let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
 const skillTree = createSkillTree({
   onBuy(id) {
-    const r = buy(upgrades, id, skillTree.station); // the menu you opened only sells its own steps; the sand is the one shared bank
+    const r = buy(upgrades, id, skillTree.station, wallet); // the menu you opened only sells its own steps; the sand is the one shared bank
     if (r.ok) { if (id === 'key') giveKey(hut); applyStats(); save(); }
     skillTree.result(r, id);
   },
@@ -201,7 +201,7 @@ const skillTree = createSkillTree({
 });
 /** Open a station's menu: 'bench' (the workbench outside), 'wallbench' or 'closet' (inside the hut). */
 function openBench(station = 'bench') {
-  benchOpen = true; input.menuOpen = true; skillTree.show(upgrades, station); hutView.setClosetOpen(station === 'closet');
+  benchOpen = true; input.menuOpen = true; skillTree.show(upgrades, station, wallet); hutView.setClosetOpen(station === 'closet');
   if (document.pointerLockElement) document.exitPointerLock(); // free the cursor to click upgrades
 }
 function closeBench() {
