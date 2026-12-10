@@ -169,12 +169,32 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
   const _rot = new THREE.Matrix4();
   const GOOD = new THREE.Color('#7ee08a'), BAD = new THREE.Color('#ff6a5a');
 
+  // the depth label: one sprite over the ghost centre, its canvas redrawn only when the text changes
+  const lblCanvas = document.createElement('canvas'); lblCanvas.width = 256; lblCanvas.height = 64;
+  const lblTex = new THREE.CanvasTexture(lblCanvas); lblTex.colorSpace = THREE.SRGBColorSpace;
+  const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true, depthTest: false, depthWrite: false }));
+  lblSprite.scale.set(2.4, 0.6, 1); lblSprite.renderOrder = 3; lblSprite.frustumCulled = false; lblSprite.visible = false; scene.add(lblSprite);
+  let lblKey = null;
+  function drawLabel(text, valid) {
+    const key = text + (valid ? '|ok' : '|bad');
+    if (key === lblKey) return;
+    lblKey = key;
+    const g = lblCanvas.getContext('2d');
+    g.clearRect(0, 0, 256, 64);
+    g.fillStyle = 'rgba(20,18,16,0.75)'; g.beginPath(); if (g.roundRect) g.roundRect(4, 6, 248, 52, 26); else g.rect(4, 6, 248, 52); g.fill();
+    g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = valid ? '#ffffff' : '#ff6a5a'; g.fillText(text, 128, 33);
+    lblTex.needsUpdate = true;
+  }
+
   return {
     sync, setWater,
     /** Show the ghost for wall `w` (from checkPlacement), green when valid, or hide it with null. */
-    setGhost(w, valid) {
+    setGhost(w, valid, label = '') {
       ghost.visible = !!w;
+      lblSprite.visible = !!w && !!label;
       if (!w) return;
+      if (label) { drawLabel(label, valid); lblSprite.position.set(w.c.x * (R + 1.6), w.c.y * (R + 1.6), w.c.z * (R + 1.6)); }
       ghostMat.color.copy(valid ? GOOD : BAD); ghostFill.color.copy(valid ? GOOD : BAD);
       const cs = corners(w);
       for (let k = 0; k < 8; k++) {

@@ -10,6 +10,8 @@ import { cellToDir } from '../world/cubeSphere.js';
 import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH } from '../config.js';
 
 export { WALL_TOP };
+/** The kinds of wall, weakest to strongest. */
+export const WALL_KINDS = ['sandbag', 'stone', 'metal', 'giant'];
 const HALF = WALL_THICKNESS / 2;
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 
@@ -22,13 +24,13 @@ function frameOf(c) {
 }
 
 /** A wall (no water or floor yet unless given). `dir` need not be normalised. */
-export function makeWall(dir, rot, { radius = WALL_RADIUS, water = WALL_WATER, cap = water, floor = -0.1 } = {}) {
+export function makeWall(dir, rot, { radius = WALL_RADIUS, water = WALL_WATER, cap = water, floor = -0.1, kind = 'sandbag' } = {}) {
   const l = Math.hypot(dir.x, dir.y, dir.z), c = { x: dir.x / l, y: dir.y / l, z: dir.z / l };
   const { t1, t2 } = frameOf(c);
   const apothem = radius * Math.cos(Math.PI / 8);
   const nx = [], ny = [];
   for (let k = 0; k < 8; k++) { const a = rot + (k + 0.5) * Math.PI / 4; nx.push(Math.cos(a)); ny.push(Math.sin(a)); }
-  return { c, t1, t2, rot, radius, apothem, nx, ny, cosMin: Math.cos((radius + 3) / R), water, cap, floor };
+  return { c, t1, t2, rot, radius, apothem, nx, ny, cosMin: Math.cos((radius + 3) / R), water, cap, floor, kind };
 }
 
 /** The octagonal "norm" of a point: how far out it is measured along the nearest edge normal (apothem = on the outline),
@@ -153,12 +155,14 @@ const _d = { x: 0, y: 0, z: 0 };
 export const WET_MIN = 0.3;
 
 /** Can a wall go here? Rules: the centre is deep water (not walkable), part of the outline touches your land (walkable
- *  ground, or dry land within WALL_TOUCH), and at least WET_MIN (30%) of the inside is water (a bay with land around it is fine). Returns { valid, reason, floor }.
+ *  ground, or dry land within WALL_TOUCH), and at least WET_MIN (30%) of the inside is water (a bay with land around it is fine), and
+ *  the deepest sea floor inside is no deeper than `maxDepth` m. Returns { valid, reason: null|'centre'|'land'|'dry'|'deep', wall, deepest }
+ *  (deepest = metres below sea level of the lowest interior sample, >= 0; NaN when 'centre', 'land' or 'dry' stopped it first).
  *  The heightfield must not have a wall set (the ground is read as it is without it). */
-export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
-  const w = makeWall(dir, rot, { radius });
+export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS, maxDepth = Infinity, kind = 'sandbag') {
+  const w = makeWall(dir, rot, { radius, kind });
   const ground = (x, y) => (hf.baseGroundHeight || hf.groundHeight).call(hf, localToDir(w, x, y, _d));
-  if (hf.walkable(w.c)) return { valid: false, reason: 'centre', wall: w };
+  if (hf.walkable(w.c)) return { valid: false, reason: 'centre', wall: w, deepest: NaN };
   const cs = corners(w);
   let touches = false;
   outer: for (let i = 0; i < 8; i++) {
@@ -168,14 +172,16 @@ export function checkPlacement(hf, dir, rot, radius = WALL_RADIUS) {
       if (hf.walkable(d) || hf.nearLand(d, WALL_TOUCH)) { touches = true; break outer; }
     }
   }
-  if (!touches) return { valid: false, reason: 'land', wall: w };
+  if (!touches) return { valid: false, reason: 'land', wall: w, deepest: NaN };
   const pts = interiorSamples(w);
   let wet = 0, floor = 0, deep = 0;
   for (const [x, y] of pts) { const g = ground(x, y); if (g < 0) { wet++; deep -= g; } if (g < floor) floor = g; }
-  if (wet < WET_MIN * pts.length) return { valid: false, reason: 'dry', wall: w };
+  if (wet < WET_MIN * pts.length) return { valid: false, reason: 'dry', wall: w, deepest: NaN };
+  const deepest = Math.max(0, -floor);
+  if (deepest > maxDepth + 1e-9) return { valid: false, reason: 'deep', wall: w, deepest };
   w.floor = Math.min(floor, -0.05);
   w.depth = deep / pts.length; // mean water depth over the whole inside (dry spots count as 0)
-  return { valid: true, reason: null, wall: w };
+  return { valid: true, reason: null, wall: w, deepest };
 }
 
 /** Sips of seawater a wall holds: `base` (the wall's WALL_WATER) up to WALL_DEPTH_REF of mean depth inside, more in proportion when
@@ -228,7 +234,7 @@ export function aimedAtInnerWater(w, eye, view, reach = 4.5) {
 
 /** The part of a wall that goes in a save. */
 export function wallToSave(w) {
-  return { dir: [w.c.x, w.c.y, w.c.z], rot: w.rot, water: w.water, cap: w.cap, floor: w.floor, radius: w.radius, cols: w.cols };
+  return { dir: [w.c.x, w.c.y, w.c.z], rot: w.rot, water: w.water, cap: w.cap, floor: w.floor, radius: w.radius, kind: w.kind, cols: w.cols };
 }
 /** Rebuild from a save, or null when it isn't a sane wall. */
 export function wallFromSave(d) {
@@ -237,7 +243,8 @@ export function wallFromSave(d) {
   const radius = fin(d.radius) && d.radius > 0.5 && d.radius < 60 ? d.radius : WALL_RADIUS;
   const cap = fin(d.cap) && d.cap > 0 ? d.cap : WALL_WATER;
   const floor = fin(d.floor) && d.floor < 0 && d.floor > -200 ? d.floor : -1;
-  const w = makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor });
+  const kind = WALL_KINDS.includes(d.kind) ? d.kind : 'sandbag';
+  const w = makeWall({ x: d.dir[0], y: d.dir[1], z: d.dir[2] }, d.rot, { radius, cap, water: Math.max(0, Math.min(cap, d.water)), floor, kind });
   // the frozen bag columns (older saves have none: Heightfield.setWall works them out from the terrain)
   if (Array.isArray(d.cols) && d.cols.length === 8 && d.cols.every((s, k) => typeof s === 'string' && /^[01]+$/.test(s) && s.length === sideColumns(w, k).n)) w.cols = d.cols.slice();
   return w;

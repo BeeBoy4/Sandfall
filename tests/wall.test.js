@@ -6,7 +6,7 @@ import { stepPlayer } from '../src/player/controller.js';
 import { newSurvival, slurp, drink, usePond } from '../src/game/survival.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { makeWall, checkPlacement, ghostCentre, rotFacing, drain, pickupBlock, visualLevel, MIN_SCOOP_DROP, level, inside, onBand, localToDir, corners,
-  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor } from '../src/game/wall.js';
+  distanceToOutline, insideCells, bagAt, aimedAtInnerWater, columnOnLand, wallToSave, wallFromSave, fillBand, waterFor, WALL_KINDS } from '../src/game/wall.js';
 import { PLANET_RADIUS as R, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, MUG_SIPS } from '../src/config.js';
 import { POND_DIR } from '../src/world/landmarks.js';
 import { cellToDir as cellCentre } from '../src/world/cubeSphere.js';
@@ -331,4 +331,35 @@ test('a half-filled wall only raises the ring where it borders filled ground', (
   const { band } = wallCells(hf, w);
   const stillWet = [...band].filter((c) => hf.height(c) < 0);
   expect(stillWet.length).toBeGreaterThan(5); // the empty side keeps its water
+});
+
+test('a wall deeper than its limit is refused as deep; at the limit it is fine', () => {
+  const base = { walkable: () => false, nearLand: () => true };
+  const sea = (g) => ({ ...base, baseGroundHeight: () => g });
+  const ok = checkPlacement(sea(-1.5), at(44), 0, WALL_RADIUS, 1.5);
+  expect(ok.valid).toBe(true); expect(ok.deepest).toBeCloseTo(1.5, 2);
+  const deep = checkPlacement(sea(-1.6), at(44), 0, WALL_RADIUS, 1.5);
+  expect(deep).toMatchObject({ valid: false, reason: 'deep' }); expect(deep.deepest).toBeCloseTo(1.6, 2);
+  expect(checkPlacement(sea(-1.6), at(44), 0, WALL_RADIUS, 3).valid).toBe(true);
+});
+test('without a maxDepth placement works as before', () => {
+  const hf = { walkable: () => false, nearLand: () => true, baseGroundHeight: () => -40 };
+  expect(checkPlacement(hf, at(44), 0).valid).toBe(true);
+});
+test('wall kind survives a save; missing or unknown kind loads as sandbag', () => {
+  const w = makeWall(at(44), 0, { kind: 'metal' });
+  expect(makeWall(at(44), 0).kind).toBe('sandbag');
+  const s = wallToSave(w);
+  expect(wallFromSave(s).kind).toBe('metal');
+  const { kind, ...old } = s;
+  expect(wallFromSave(old).kind).toBe('sandbag');
+  expect(wallFromSave({ ...s, kind: 'lava' }).kind).toBe('sandbag');
+  expect(WALL_KINDS).toEqual(['sandbag', 'stone', 'metal', 'giant']);
+});
+test('an old deep sandbag wall loads and keeps its radius and water', () => {
+  const w = wallFromSave({ dir: [at(44).x, at(44).y, at(44).z], rot: 0, water: 120, cap: 120, floor: -2.5, radius: 3.2 });
+  expect(w.kind).toBe('sandbag'); expect(w.radius).toBe(3.2); expect(w.water).toBe(120);
+  expect(pickupBlock(w)).toBe('water');
+  w.water = 0;
+  expect(pickupBlock(w)).toBeNull();
 });

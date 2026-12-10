@@ -516,16 +516,17 @@ function frame(now) {
     if (wallHeld && !wall && !swimming) {
       wallTimer -= dt;
       const c = ghostCentre(player.pos, player.forward, stats.wallRadius), rot = rotFacing(c, player.forward);
-      if (wallTimer <= 0 || !ghostCheck) { ghostCheck = checkPlacement(heightfield, c, rot, stats.wallRadius); wallTimer = 0.1; }
-      wallView.setGhost(makeWall(c, rot, { radius: stats.wallRadius }), ghostCheck.valid); // drawn every frame, checked every 0.1 s
+      if (wallTimer <= 0 || !ghostCheck) { ghostCheck = checkPlacement(heightfield, c, rot, stats.wallRadius, stats.wallMaxDepth, stats.wall); wallTimer = 0.1; }
+      const dp = ghostCheck.deepest, label = ghostCheck.reason === 'deep' ? `${dp.toFixed(1)} m — too deep` : Number.isFinite(dp) && ghostCheck.valid ? `${dp.toFixed(1)} m` : '';
+      wallView.setGhost(makeWall(c, rot, { radius: stats.wallRadius, kind: stats.wall }), ghostCheck.valid, label); // drawn every frame, checked every 0.1 s
     } else { wallView.setGhost(null); ghostCheck = null; wallTimer = 0; }
     if (inp.throw && wallHeld && !wall && !swimming) {
       // click: put the wall down where the ghost is (only when it is allowed there)
-      const c = ghostCentre(player.pos, player.forward, stats.wallRadius), r = checkPlacement(heightfield, c, rotFacing(c, player.forward), stats.wallRadius);
+      const c = ghostCentre(player.pos, player.forward, stats.wallRadius), r = checkPlacement(heightfield, c, rotFacing(c, player.forward), stats.wallRadius, stats.wallMaxDepth, stats.wall);
       if (r.valid) {
         r.wall.cap = r.wall.water = waterFor(stats.wallWater, r.wall.depth); // deeper inside → more water to pump
         heightfield.setWall(r.wall); wallView.sync(r.wall); hands.throwFlick(); save();
-      } else refuse();
+      } else refuse(r.reason);
     }
     if (inp.interact && !swimming) {
       if (nearDoor) {
