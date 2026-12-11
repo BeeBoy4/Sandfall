@@ -127,3 +127,12 @@ test('the giant pump can be bought after the double motor pump', () => {
   expect(buyItem(up, w, 'giant').ok).toBe(true);
   expect(up.shop.pump).toBe(5); expect(w.money).toBe(0);
 });
+
+import { priceParts } from '../src/game/shop.js';
+test('priceParts: coins and sand are reported missing on their own', () => {
+  const up = newUpgrades(), f = item('size1');
+  expect(priceParts(up, f.price, f)).toEqual({ coins: false, sand: true });
+  up.bank = f.sand; expect(priceParts(up, f.price, f)).toEqual({ coins: false, sand: false });
+  expect(priceParts(up, f.price - 1, f)).toEqual({ coins: true, sand: false });
+  expect(priceParts(up, 0, item('shovel'))).toEqual({ coins: true, sand: false }); // no sand price: never missing
+});

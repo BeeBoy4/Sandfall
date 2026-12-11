@@ -62,13 +62,12 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     #skilltree button.node.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
     #skilltree .cost { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-weight: 700; font-size: 13px; }
     #skilltree .cost .grain { width: 13px; height: 13px; }
-    #skilltree .poor .cost { color: #ffb38a; }
+    #skilltree .cost.missing { color: #ffb38a; }
     #skilltree .keyrow { display: grid; grid-template-columns: 36px 1fr auto auto; align-items: center; column-gap: 10px; margin-top: 8px; max-width: 420px;
       background: rgba(0,0,0,.18); border-radius: 9px; padding: 5px 10px; font-size: 13px; }
     #skilltree .keyrow svg { width: 32px; height: 32px; }
     #skilltree .keyrow small { display: block; font-size: 12px; opacity: .85; }
     #skilltree .keyrow .cost { margin: 0; }
-    #skilltree .keyrow.poor .cost { color: #ffb38a; }
     #skilltree button.buy { font-family: inherit; font-weight: 700; font-size: 13px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
     #skilltree button.buy:hover { background: #ffd052; }
     #skilltree button.buy:disabled { background: rgba(255,255,255,.18); color: #ffd9c2; cursor: not-allowed; }
@@ -108,7 +107,7 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
         if (l.soon) return `<div class="node soon"><b>${l.name}</b>${price}<i>Soon</i></div>`;
         if (i === lvl + 1) {
           const poor = have(i) + 1e-9 < cost;
-          return `<button class="node ${poor ? 'poor' : ''}" data-b="${b.id}">${body}<div class="cost">${icon(i)}${cost}</div></button>`;
+          return `<button class="node ${poor ? 'poor' : ''}" data-b="${b.id}">${body}<div class="cost${poor ? ' missing' : ''}">${icon(i)}${cost}</div></button>`;
         }
         return `<div class="node later">${body}${price}</div>`;
       }).join('');
@@ -121,11 +120,16 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
     if (offer) {
       const kc = nextCost(up, 'key'), poor = up.bank + 1e-9 < kc;
       keyRow.className = `keyrow ${poor ? 'poor' : ''}`;
-      keyRow.innerHTML = `${ICONS.key}<div><b>Hut key</b><small>opens the shop hut</small></div><div class="cost">${GRAIN}${kc}</div><button class="buy" ${poor ? 'disabled' : ''}>${poor ? `need ${kc}` : 'Buy'}</button>`;
+      keyRow.innerHTML = `${ICONS.key}<div><b>Hut key</b><small>opens the shop hut</small></div><div class="cost${poor ? ' missing' : ''}">${GRAIN}${kc}</div><button class="buy" ${poor ? 'disabled' : ''}>${poor ? `need ${kc}` : 'Buy'}</button>`;
       keyRow.querySelector('button').onclick = () => onBuy('key');
     }
     cols.querySelectorAll('button.node').forEach((btn) => { btn.onclick = () => onBuy(btn.dataset.b); });
+    lastShape = shape();
   }
+  // what render() depends on apart from the numbers: the levels, the station and whether the key row shows
+  const shape = () => `${station}|${BRANCHES.map((b) => up.levels[b.id]).join(',')}|${station === 'bench' && keyOffer()}`;
+  let lastShape = '';
+  const haveFor = (id, n) => (levelCurrency(id, n) === 'coins' ? wallet?.money || 0 : up.bank);
   function say(text) {
     msg.textContent = text; clearTimeout(msgTimer);
     msgTimer = setTimeout(() => { msg.textContent = ''; }, 2500);
@@ -141,6 +145,23 @@ export function createSkillTree({ onBuy, onClose, keyOffer = () => false }) {
       hint.textContent = station === 'bench' ? "Bring sand here to pay for upgrades: press F at the bench to put in the sand you're holding." : station === 'wallbench' ? 'Walls are paid for with coins; sand upgrades use the workbench outside.' : 'Paid with the sand in the workbench outside.';
       render();
       say(station === 'bench' && up.bank < 3 ? 'Scoop sand at the hourglass, bring it here and press F to put it in.' : '');
+    },
+    /** Per frame while open: the header numbers and each buy button's poor / missing look are updated in place (never rebuilt, a click under the
+     *  cursor would be lost); only a change of owned levels (or the key row) redraws. */
+    sync() {
+      if (!this.open) return;
+      if (shape() !== lastShape) { render(); return; }
+      bankN.textContent = String(Math.floor(up.bank + 1e-6));
+      coinN.textContent = String(Math.floor((wallet?.money || 0) + 1e-6));
+      cols.querySelectorAll('button.node[data-b]').forEach((btn) => {
+        const id = btn.dataset.b, poor = haveFor(id, up.levels[id] + 1) + 1e-9 < nextCost(up, id);
+        btn.classList.toggle('poor', poor); btn.querySelector('.cost')?.classList.toggle('missing', poor);
+      });
+      if (keyRow.style.display !== 'none') {
+        const kc = nextCost(up, 'key'), poor = up.bank + 1e-9 < kc, buy = keyRow.querySelector('button');
+        keyRow.classList.toggle('poor', poor); keyRow.querySelector('.cost')?.classList.toggle('missing', poor);
+        buy.disabled = poor; buy.textContent = poor ? `need ${kc}` : 'Buy';
+      }
     },
     hide() { el.style.display = 'none'; },
     /** After a buy attempt: redraw, or shake the bank when there isn't enough sand. */

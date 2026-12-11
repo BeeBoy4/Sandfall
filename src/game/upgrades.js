@@ -38,14 +38,14 @@ export const BRANCHES = [
   {
     id: 'boots', title: 'Boots', unit: 'm', station: 'closet', // the closet in the shop hut (§7.22)
     levels: [
-      { name: 'Bare feet', wadeDist: WADE_DIST, speedMult: 1, bootsLook: 'bare' },
-      { name: 'Sandals', wadeDist: 1.2, speedMult: 1.08, bootsLook: 'sandals' },
-      { name: 'Rubber boots', wadeDist: 2, speedMult: 1.16, bootsLook: 'rubber' },
-      { name: 'Wading boots', wadeDist: 3, speedMult: 1.24, bootsLook: 'waders' },
+      { name: 'Bare feet', wadeDist: WADE_DIST, speedMult: 1, swimMult: 1, bootsLook: 'bare' },
+      { name: 'Sandals', wadeDist: 1.2, speedMult: 1.08, swimMult: 1.06, bootsLook: 'sandals' },
+      { name: 'Rubber boots', wadeDist: 2, speedMult: 1.16, swimMult: 1.12, bootsLook: 'rubber' },
+      { name: 'Wading boots', wadeDist: 3, speedMult: 1.24, swimMult: 1.18, bootsLook: 'waders' },
     ],
     costs: [5, 18, 45],
     value: (l) => l.wadeDist,
-    show: (l) => `wade ${l.wadeDist} m out` + (l.speedMult > 1 ? ` · +${Math.round((l.speedMult - 1) * 100)}% speed` : ''),
+    show: (l) => `wade ${l.wadeDist} m out` + (l.speedMult > 1 ? ` · +${Math.round((l.speedMult - 1) * 100)}% speed · +${Math.round((l.swimMult - 1) * 100)}% swim` : ''),
   },
   {
     id: 'mug', title: 'Mug', unit: 'sips',

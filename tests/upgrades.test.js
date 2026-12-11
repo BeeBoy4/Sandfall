@@ -5,7 +5,7 @@ import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, 
 
 test('starting stats are the slow-start config values', () => {
   expect(statsFor(newUpgrades())).toEqual({ pileRate: PILE_RATE, carryMax: CARRY_MAX, carryLook: 'one', mugLook: 'mug', bootsLook: 'bare', glove: false, tool: null, handAmount: THROW_AMOUNT, handRadius: THROW_RADIUS,
-    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, wallMaxDepth: 0, suit: null, hutKey: false, pump: false, pumpStep: 0, cauldronOn: false, netLevel: 0, bagMax: 1, furnace: { size: 0, reserve: 0, speed: 0, money: 0 }, cauldronLevels: { size: 0, recipe: 0, can: 0, stir: 0 }, cauldron: cauldronStats() });
+    toolAmount: 0, toolRadius: 0, toolCarry: 0, wadeDist: WADE_DIST, speedMult: 1, swimMult: 1, mugSips: MUG_SIPS, wall: null, wallRadius: 0, wallWater: 0, wallMaxDepth: 0, suit: null, hutKey: false, pump: false, pumpStep: 0, cauldronOn: false, netLevel: 0, bagMax: 1, furnace: { size: 0, reserve: 0, speed: 0, money: 0 }, cauldronLevels: { size: 0, recipe: 0, can: 0, stir: 0 }, cauldron: cauldronStats() });
 });
 test('every branch gets better each level and costs go up', () => {
   for (const b of BRANCHES) {
@@ -255,4 +255,12 @@ test('sandbag wall still costs 20 sand at the workbench and ignores coins', () =
 test('old saves keep wall levels up to 4', () => {
   expect(sanitizeUpgrades({ levels: { wall: 4 } }).levels.wall).toBe(4);
   expect(sanitizeUpgrades({ levels: { wall: 9 } }).levels.wall).toBe(4);
+});
+
+test('boots: each level adds a smaller swim bonus (1, 1.06, 1.12, 1.18) and the card says so', () => {
+  const up = newUpgrades(), got = [];
+  for (let i = 0; i < 4; i++) { up.levels.boots = i; got.push(statsFor(up).swimMult); }
+  expect(got).toEqual([1, 1.06, 1.12, 1.18]);
+  const b = BRANCHES.find((x) => x.id === 'boots');
+  expect(b.show(b.levels[2])).toContain('+12% swim'); expect(b.show(b.levels[0])).not.toContain('swim');
 });

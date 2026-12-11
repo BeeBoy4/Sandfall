@@ -380,3 +380,9 @@ test('boots speedMult scales walking and sprinting on land (default 1x)', () => 
   expect(dist(1.24, true) / dist(1, true)).toBeCloseTo(1.24, 2);
   expect(dist(1, true)).toBeCloseTo(SPRINT_SPEED * 0.5, 1);
 });
+test('swimMult speeds up swimming (normal and sprint) and defaults to 1', () => {
+  const h = pondWorld();
+  const dist = (mult, sprint) => { const s = swimmerAtPond(h); if (mult) s.swimMult = mult; const st = s.pos.clone(); run(s, { ...idle, moveX: 1, sprint }, 0.5, h, undefined, []); return s.pos.distanceTo(st); };
+  expect(dist(1.18, false)).toBeGreaterThan(dist(0, false) * 1.12);
+  expect(dist(1.18, true)).toBeGreaterThan(dist(0, true) * 1.12);
+});

@@ -81,6 +81,11 @@ export function itemState(up, money, item) {
   return 'ready';
 }
 
+/** Which parts of an item's price you can't pay yet: `{ coins, sand }`, true = missing (sand is always false for items with no sand price). */
+export function priceParts(up, money, item) {
+  return { coins: money + 1e-9 < item.price, sand: !!item.sand && (up.bank || 0) + 1e-9 < item.sand };
+}
+
 /** Buy by id with wallet.money (and, for the furnace, sand from up.bank). Returns {ok:true} or {ok:false, reason:'unknown'|'owned'|'soon'|'locked'|'poor'}. */
 export function buyItem(up, wallet, id) {
   const item = shopItem(id);

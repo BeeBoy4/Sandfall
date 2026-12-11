@@ -238,3 +238,18 @@ test('throwTarget moves smoothly as the eye walks (no 0.25 m hops from the ray m
   }
   expect(Math.abs(maxJump)).toBeLessThan(0.05);
 });
+
+import { putBack } from '../src/game/sand.js';
+test('putBack: moves the held sand onto the pile near the hourglass, from the pool you name', () => {
+  const s = newSandState(); s.pile = 5; s.carried = 2; s.sack = 7;
+  expect(putBack(s, atAngle(0.001), 'sack')).toBe(7); expect(s.pile).toBe(12); expect(s.sack).toBe(0); expect(s.carried).toBe(2);
+  expect(putBack(s, atAngle(0.001))).toBe(2); expect(s.pile).toBe(14); expect(s.carried).toBe(0);
+  expect(putBack(s, atAngle(0.001))).toBe(0); // nothing held
+});
+test('putBack: out of reach nothing happens, and the pile cap is respected', () => {
+  const s = newSandState(); s.pile = 5; s.carried = 3;
+  expect(putBack(s, atAngle(0.5))).toBe(0); expect(s.pile).toBe(5); expect(s.carried).toBe(3);
+  s.pile = PILE_MAX - 1; s.carried = 3;
+  expect(putBack(s, atAngle(0.001))).toBe(1); expect(s.pile).toBe(PILE_MAX); expect(s.carried).toBe(2);
+  expect(putBack(s, atAngle(0.001))).toBe(0); expect(s.carried).toBe(2);
+});

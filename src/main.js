@@ -5,11 +5,11 @@ import { createScenery } from './render/scenery.js';
 import { MAX_DT } from './config.js';
 import { spawnState, stepPlayer, cameraFromPlayer, settleInWater } from './player/controller.js';
 import { createInput } from './player/input.js';
-import { newSandState, tickPile, scoop, throwTarget, throwSand, canBuildAt, wallThrow, distanceToHourglass } from './game/sand.js';
+import { newSandState, tickPile, putBack, scoop, throwTarget, throwSand, canBuildAt, wallThrow, distanceToHourglass } from './game/sand.js';
 import { createHourglass } from './render/hourglass.js';
 import { createProps } from './render/props.js';
 import { createThrowFx } from './render/throwFx.js';
-import { PLANET_RADIUS, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
+import { PLANET_RADIUS, PILE_MAX, SCOOP_RANGE, WATER_MAX, THROW_RADIUS, EYE_HEIGHT, SWIM_EYE_HEIGHT, SWIM_BOB, SWIM_BOB_HZ } from './config.js';
 import { newSurvival, survivalContext, tickSurvival, slurp, usePond, nearPond, respawn, loseCoins } from './game/survival.js';
 import { createHud } from './ui/hud.js';
 import { createHotbar } from './ui/hotbar.js';
@@ -114,7 +114,7 @@ function syncCauldronView() {
 }
 function applyStats() {
   stats = statsFor(upgrades);
-  heightfield.wadeDist = stats.wadeDist; player.speedMult = stats.speedMult ?? 1;
+  heightfield.wadeDist = stats.wadeDist; player.speedMult = stats.speedMult ?? 1; player.swimMult = stats.swimMult ?? 1;
   inv.tool = stats.tool; hands.setTool(stats.tool);
   inv.wall = stats.wall; inv.pump = !!stats.pump && !!stats.wall; inv.motor = !!stats.cauldronOn; // slot 6 (the fuel can) opens with the motor pump
   if (furnaceReady) { syncFurnace(); syncPump(); syncCauldronView(); }
@@ -435,7 +435,7 @@ function frame(now) {
     hud.update({ surv, hintText: '', swimming: false, money: wallet.money, showMoney: evap.used });
     inv.wallPlaced = !!heightfield.wall; inv.pumpPlaced = !!pump.placed; updateHotbar();
     updatePumpView(dt, false);
-    if (shopOpen) shopScreen.sync();
+    if (shopOpen) shopScreen.sync(); else skillTree.sync();
     hourglass.update(dt, sand.pile, upgrades.levels.crack); terrain.update(camera); renderAll(false);
     signalReady(); requestAnimationFrame(frame); return;
   }
@@ -603,6 +603,10 @@ function frame(now) {
         hands.throwFlick(); save();
       }
     }
+    // F at the hourglass: put the sand you're holding back onto the pile (the pile's cap applies; the bench, funnel, tank and cauldron keep F where they overlap)
+    if (inp.deposit && nearGlass && !nearBench && !nearHopper && !nearTank && !nearCauldron && !swimming && holdsSand(held(inv))) {
+      if (putBack(sand, player.pos, poolNow()) > 0) { hands.throwFlick(); save(); } else refuse();
+    }
     // F at the evaporator: pour the pail in, or dump the carried pump's sack (the mug never holds seawater)
     if (inp.deposit && (nearHopper || nearTank) && !nearBench && !swimming) { // (the funnel first, its overflow goes into the reserve tank; at the tank itself straight into it)
       if (pailHeld && pourPail(evap, pail, !nearHopper).ok) { hands.throwFlick(); if (nearHopper) evaporator.splash(handPoint(_pourPt)); save(); }
@@ -682,6 +686,7 @@ function frame(now) {
       else if (handHeld && !pumpBlock(pump, wall)) hintText = `Hold click — pump · ${hintText}`;
     }
     else if (wallPickupNow) hintText = 'E — pick up the wall';
+    else if (nearGlass && holdsSand(held(inv)) && poolAmount() > 0 && sand.pile < PILE_MAX) hintText = poolAmount() < carryLimit(stats, held(inv)) && sand.pile >= 1 ? 'E — scoop sand · F — put sand back' : 'F — put sand back';
     else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });

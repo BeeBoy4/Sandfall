@@ -25,6 +25,17 @@ export function scoop(sand, playerPos, carryMax = CARRY_MAX, key = 'carried') {
   return sand;
 }
 
+/** Put sand from `key` back onto the pile (all of it, as far as the pile's PILE_MAX cap has room). Only within SCOOP_RANGE of the hourglass.
+ *  Returns how much went back. */
+export function putBack(sand, playerPos, key = 'carried') {
+  if (distanceToHourglass(playerPos) > SCOOP_RANGE) return 0;
+  const put = Math.min(sand[key] || 0, Math.max(0, PILE_MAX - sand.pile));
+  if (put <= 0) return 0;
+  sand.pile += put; sand[key] = Math.max(0, sand[key] - put);
+  if (sand[key] < 1e-4) sand[key] = 0;
+  return put;
+}
+
 const _p = new THREE.Vector3(), _up = new THREE.Vector3(), _h = new THREE.Vector3();
 
 /** Where thrown sand lands: first point where the view ray meets ground/sea within range, else max range ahead. */

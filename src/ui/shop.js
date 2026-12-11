@@ -1,7 +1,7 @@
 // The shop screen (design §7.18), styled like the workbench skill tree: wooden board, one column per ladder, cards with
 // drawn icons, a coin price and a Buy button. A card is greyed with a padlock when the step before it (or the wall) is missing,
 // shows "Owned" once bought. No instructions: the cards say it all.
-import { SHOP_ITEMS, itemState, cauldronStands, furnaceText, cauldronText, bagCounts, bagValue } from '../game/shop.js';
+import { SHOP_ITEMS, itemState, priceParts, cauldronStands, furnaceText, cauldronText, bagCounts, bagValue } from '../game/shop.js';
 import { kindOf } from '../game/treasure.js';
 import { TREASURE_ICONS } from './treasureIcons.js';
 import { BRANCHES } from '../game/upgrades.js';
@@ -29,7 +29,8 @@ const HANDS_ICON = `<svg viewBox="0 0 32 32"><path d="M8 26V13a2 2 0 0 1 4 0v-3a
 const MUG_ICON = `<svg viewBox="0 0 32 32"><path d="M7 8h15l-1.400 19a2 2 0 0 1-2 1.800H10.400a2 2 0 0 1-2-1.800z" fill="#c26b43" stroke="#5a2c16" stroke-width="1.400" stroke-linejoin="round"/><path d="M21.600 12h2.400a3.200 3.200 0 0 1 0 6.400h-2.800" fill="none" stroke="#5a2c16" stroke-width="1.600"/><ellipse cx="14.500" cy="8" rx="7.500" ry="1.800" fill="#8a3f22" stroke="#5a2c16" stroke-width="1.200"/></svg>`;
 
 const stat = (item) => (item.group === 'furnace' || item.group === 'cauldron' || item.group === 'net' ? item.stat : item.info ? `carry ${item.id === 'sack' || item.id === 'bigsack' ? item.info.carryMax : item.info.toolCarry} · throw ${item.info.toolAmount}` : `${item.pump.rate} sips / s · sack ${item.pump.tank}${item.pump.kind === 'motor' ? ` · burns fuel · tank ${item.pump.fuel}` : ''}`);
-const priceRow = (item) => `<span class="price">${COIN}${item.price}${item.sand ? `<span class="sandp">${SAND}${item.sand}</span>` : ''}</span>`;
+// each part of the price is its own span, so the part you can't pay is coloured on its own (.missing, toggled in place by sync)
+const priceRow = (item, miss = { coins: false, sand: false }) => `<span class="price"><span class="pc${miss.coins ? ' missing' : ''}">${COIN}${item.price}</span>${item.sand ? `<span class="sandp${miss.sand ? ' missing' : ''}">${SAND}${item.sand}</span>` : ''}</span>`;
 
 export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
   const el = document.createElement('div');
@@ -66,7 +67,8 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     #shopscreen button.card { cursor: pointer; border-color: #ffe08a; background: rgba(255,224,138,.18); }
     #shopscreen button.card:hover { background: rgba(255,224,138,.32); }
     #shopscreen button.card.poor { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.08); cursor: not-allowed; }
-    #shopscreen button.card.poor .price { color: #ffb38a; }
+    #shopscreen .price .pc { display: inline-flex; align-items: center; gap: 4px; }
+    #shopscreen .price .missing { color: #ffb38a; }
     #shopscreen button.card.bought { animation: sh-pop .4s; }
     #shopscreen footer { display: flex; justify-content: flex-end; margin-top: 14px; }
     #shopscreen .close { font-family: inherit; font-weight: 700; font-size: 15px; color: #3a2a10; background: #ffe08a; border: none; border-radius: 9px; padding: 8px 16px; cursor: pointer; }
@@ -119,7 +121,7 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
     if (st === 'owned') return `<div class="card owned">${body}<span class="price">${TICK}</span></div>`;
     if (st === 'soon') return `<div class="card locked soon">${body}<span class="price">soon</span>${LOCK}</div>`;
     if (st === 'locked') return `<div class="card locked">${body}${priceRow(item)}${LOCK}</div>`;
-    return `<button class="card ${st === 'poor' ? 'poor' : ''} ${bought === item.id ? 'bought' : ''}" data-id="${item.id}">${body}${priceRow(item)}</button>`;
+    return `<button class="card ${st === 'poor' ? 'poor' : ''} ${bought === item.id ? 'bought' : ''}" data-id="${item.id}">${body}${priceRow(item, priceParts(up, wallet.money, item))}</button>`;
   };
   // the card for a step you already have (the workbench's last tool, the mug): context at the bottom of the ladder
   const base = (name, key, icon, text) => `<div class="card base"><svg class="ic" viewBox="0 0 32 32">${icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><b>${name}</b><span class="st">${text}</span></div>`;
@@ -157,6 +159,9 @@ export function createShopScreen({ onBuy, onClose, onSell, onSellAll }) {
       cols.querySelectorAll('button.card[data-id]').forEach((b) => {
         const item = SHOP_ITEMS.find((i) => i.id === b.dataset.id);
         b.classList.toggle('poor', itemState(up, wallet.money, item) === 'poor');
+        const miss = priceParts(up, wallet.money, item);
+        b.querySelector('.pc')?.classList.toggle('missing', miss.coins);
+        b.querySelector('.sandp')?.classList.toggle('missing', miss.sand);
       });
     },
     hide() { el.style.display = 'none'; },
