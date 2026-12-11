@@ -74,7 +74,7 @@ export const WALLBENCH_RANGE = 1.1; // metres from the spot in front of the wall
 export const CLOSET_RANGE = 0.95; // metres from the spot in front of the closet (inside the hut) where E opens its menu
 export const HUT_KEY_PRICE = 60; // sand from the workbench's bank: the Hut key opens the shop hut's chained door
 export const HUT_DOOR_RANGE = 1.7; // metres from the spot just outside the door where the locked door prompt works
-export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
+export const SHOP_PRICES = { shovel: 40, sack: 90, bucket: 180, bigsack: 400, pump: 50 }; // coins (the treasure net's prices are in TREASURE.net)
 export const PUMP_RANGE = 2; // metres: stand this close to a placed hand pump to work it (hold click) or pick it up (E)
 export const PUMP_PLACE_REACH = 5; // metres: the pump can be put on the wall top this far from where you stand
 // The pump ladder (design §7.20): owned step = upgrades.shop.pump (0 = none, 1..5). Each step replaces the one before it.
@@ -93,7 +93,7 @@ export const PUMP_STEPS_FOR_SALE = PUMPS.filter((p) => !p.soon).length; // how m
 export const PUMP_FUEL = { sipsPerFuel: 16 }; // motors: 1 fuel (made in the cauldron, §7.21) is burnt per 16 sips pumped; the tank size is PUMPS[..].fuel (10 motor, 20 double)
 // The fuel cauldron (design §7.21): sand + drinking water + seawater, stirred, make fuel for the motor pumps.
 export const FUEL = {
-  recipe: { sand: 5, drink: 1, sea: 5 }, // sand (units), drinking water (mug sips), seawater (sips) for one batch
+  recipe: { sand: 5, drink: 1, sea: 5 }, // level 0 of the Recipe ladder (sandPer10 / drinkPer10 / seaPer10 below); sand (units), drinking water (mug sips), seawater (sips) for one batch
   batch: 10, // fuel one batch makes
   stirTime: 3, // seconds of holding click at the cauldron to stir a complete batch
   canMax: 10, // fuel the jerrycan holds
@@ -101,6 +101,8 @@ export const FUEL = {
   // the four cauldron upgrades (shop column "Cauldron", §7.21): level 0 = what you start with (recipe / batch / canMax above)
   batchSteps: [10, 20, 40, 80], // Pot size: fuel per batch (drink 1 and sea 5 per 10 fuel scale with it)
   sandPer10: [5, 4, 3, 2], // Recipe: sand per 10 fuel
+  seaPer10: [5, 4, 3, 2], // Recipe: seawater (sips) per 10 fuel
+  drinkPer10: [1, 0.75, 0.5, 0.5], // Recipe: drinking water (mug sips) per 10 fuel (a batch's share is rounded to whole sips, at least 1)
   canSteps: [10, 20, 40, 80], // Fuel can: how much the jerrycan holds
   scaleSteps: [1, 1.15, 1.3, 1.45], // Pot size: how much bigger the cauldron model (and its collision circle) is
   // [coins, sand banked at the workbench] per step, each ladder in order

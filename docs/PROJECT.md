@@ -56,11 +56,11 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
   - A coin counter (top right) appears once you have used it. A floating "12 / 30" shows the tank level when you're near.
 - **The shop and the hand pump (money loop, slice C):**
   - The shop is inside a small wooden hut in the work yard on the home island (21 m from the hourglass); the workbench stands against its front wall beside the door. The hut's door is **chained and padlocked** until you buy the **Hut key** at the workbench (60 sand, its own node) and press E at the door (`E — unlock`; the key goes in, the chains fall, the door swings open, for good). Walk in and press E at the counter inside to open the shop (E / Esc closes). Old saves that already bought something in the shop start with the hut open.
-  - It sells, for coins, the Shovel (40), Sand sack (90) and Bucket (180), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750), Giant pump (1800).
+  - It sells, for coins, the Shovel (40), Sand sack (90), Bucket (180) and Big sack (400, holds 30), in that order after the workbench's Toy shovel, and the pump ladder: Hand pump (50, needs the wall), Foot pump (120), Motor pump (320), Double motor pump (750), Giant pump (1800).
   - The shop's **Furnace** column has three ladders of 5 steps (pot size, fire speed, coins per sip), each step costs coins and banked sand.
   - The hand pump is a real device: with it out a ghost shows on the wall top, click places it. Hold click next to it (slot 5 = your free hand) and the handle pumps 2.5 sips/s into its canvas sack (20 sips); E picks it up with the sack; F at the evaporator dumps the sack.
   - **Pump ladder:** each pump replaces the one before it (swapped in place if it stands on the wall; the sack's water stays). The **Foot pump** (5 sips/s, sack 40, a whole wall in one trip) is worked by holding click: a hinged pedal and a rubber bellows. The **Motor pump** (8 sips/s, sack 80) runs by itself and **burns fuel** from the cauldron: F (or click, with slot 5 = the fuel can once it stands) next to it pours fuel from your can into its tank (10 fuel, 1 fuel per 16 sips; E at the cauldron with the pump still in your hands fills its tank straight from the pot), it stops when the sack is full, the wall is dry or the fuel is out, E picks it up. The **Double motor pump** (16 sips/s, sack 160, fuel tank 20 = 1 fuel/s) has two engines, two exhausts that smoke and two hoses; it drains a wall in about 2.5 s. The **Giant pump** (40 sips/s, sack 400, fuel tank 40, 1800 coins) looks like the double motor pump and drains a giant octagon's 191 sips in about 5 s. See spec §7.20.
-  - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as the amber bar and number on slot 6). Four shop upgrades (coins + banked sand) improve it: bigger pot (10 → 80 fuel a batch, the model grows), better recipe (sand per 10 fuel 5 → 2), bigger can (10 → 80) and a self-stirring paddle (a crank beside the pot; it stirs by itself, also while you are away). The cauldron only appears (model, solid circle, prompts, shop section) once you own the motor pump. Spec §7.21.
+  - **Fuel cauldron:** a black iron cauldron on a small fire at the back of the work yard. F pours in 5 sand + 1 mug sip of water + 5 sips of seawater (only what is missing), hold click to stir for 3 s, E fills your fuel can (max 10; shown as the amber bar and number on slot 6). Four shop upgrades (coins + banked sand) improve it: bigger pot (10 → 80 fuel a batch, the model grows), better recipe (sand and seawater per 10 fuel 5 → 2, drinking water 1 → 0.5, poured in whole sips), bigger can (10 → 80) and a self-stirring paddle (a crank beside the pot; it stirs by itself, also while you are away). The cauldron only appears (model, solid circle, prompts, shop section) once you own the motor pump. Spec §7.21.
 - **Menus and saving:**
   - Title menu (Continue / New game) and pause menu.
   - Saves automatically every 30 s, when you pause and when you close the tab. Old saves are converted when they load.
@@ -109,7 +109,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Ladder | Steps | Cost (sand) |
 |---|---|---|
 | Hourglass crack | 8 → 15 → 27 → 45 → 72 → 120 sand/min (the hole and stream grow) | 4, 12, 30, 70, 150 |
-| Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20, 8) → Bucket (24, 12) | 3, 6, 12, 25 sand; then 40, 90, 180 coins |
+| Sand tools | One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) → Spoon (6, 4) → Toy shovel (8, 5); then in the money shop: Shovel (10, 8) → Sand sack (20, 8) → Bucket (24, 12) → Big sack (sack 30, bucket stats) | 3, 6, 12, 25 sand; then 40, 90, 180, 400 coins |
 | Boots (sold at the closet in the hut) | wade 0.6 → 1.2 → 2 → 3 m out; you see them on your legs when you look down: bare feet → sandals → rubber boots → waders | 5, 18, 45 |
 | Mug | small mug 3 → big mug 4 → water bottle 6 → canteen 8 sips | 5, 16, 40 |
 | Net | bare hands (carry 1 find) → Small net (3) → Fishing net (6) → Big net (10) | 30, 80, 160 coins (shop) |
@@ -117,7 +117,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | Furnace: pot size | tank 30 → 45 → 60 → 90 → 120 → 160 sips | 60/10, 150/25, 350/50, 800/90, 1800/150 (coins/sand) |
 | Furnace: fire speed | 0.5 → 0.8 → 1.2 → 1.8 → 2.6 → 3.5 sips/s | same prices |
 | Cauldron: bigger pot | fuel per batch 10 → 20 → 40 → 80 (drink, sea scale) | 150/20, 400/50, 1000/100 |
-| Cauldron: better recipe | sand per 10 fuel 5 → 4 → 3 → 2 | 120/15, 300/40, 700/80 |
+| Cauldron: better recipe | sand and sea per 10 fuel 5 → 4 → 3 → 2, drink 1 → .75 → .5 → .5 | 120/15, 300/40, 700/80 |
 | Cauldron: bigger can | 10 → 20 → 40 → 80 fuel | 80/10, 200/30, 500/60 |
 | Cauldron: self-stirring paddle | stirs by itself once everything is in | 250/40 |
 | Furnace: coins per sip | 1 → 1.5 → 2 → 3 → 4 → 6 | same prices |

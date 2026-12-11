@@ -21,10 +21,15 @@ test('Pot size 10 -> 20 -> 40 -> 80, drink and sea scale with it, sand per 10 st
   expect(cs({ size: 2 })).toMatchObject({ batch: 40, recipe: { sand: 20, drink: 4, sea: 20 }, scale: 1.3 });
   expect(cs({ size: 3 })).toMatchObject({ batch: 80, recipe: { sand: 40, drink: 8, sea: 40 }, scale: 1.45 });
 });
-test('Recipe 5 -> 4 -> 3 -> 2 sand per 10 fuel (batch sand = per10 x batch/10)', () => {
+test('Recipe 5 -> 4 -> 3 -> 2 sand and sea per 10 fuel, drink 1 -> .75 -> .5 -> .5 (batch = per10 x batch/10, water in whole sips, at least 1)', () => {
   expect([0, 1, 2, 3].map((r) => cs({ recipe: r }).recipe.sand)).toEqual([5, 4, 3, 2]);
-  expect(cs({ recipe: 3, size: 3 }).recipe).toEqual({ sand: 16, drink: 8, sea: 40 });
-  expect(cs({ recipe: 2, size: 1 }).recipe.sand).toBe(6);
+  expect([0, 1, 2, 3].map((r) => cs({ recipe: r }).recipe.sea)).toEqual([5, 4, 3, 2]);
+  expect([0, 1, 2, 3].map((r) => cs({ recipe: r }).recipe.drink)).toEqual([1, 1, 1, 1]); // a 10-fuel batch never needs less than one sip
+  expect([0, 1, 2, 3].map((r) => cs({ recipe: r, size: 3 }).recipe.drink)).toEqual([8, 6, 4, 4]);
+  expect([0, 1, 2, 3].map((r) => cs({ recipe: r, size: 1 }).recipe.drink)).toEqual([2, 2, 1, 1]);
+  for (const r of [0, 1, 2, 3]) for (const s of [0, 1, 2, 3]) { const { drink, sea } = cs({ recipe: r, size: s }).recipe; expect([Number.isInteger(drink), Number.isInteger(sea), drink >= 1, sea >= 1]).toEqual([true, true, true, true]); }
+  expect(cs({ recipe: 3, size: 3 }).recipe).toEqual({ sand: 16, drink: 4, sea: 16 });
+  expect(cs({ recipe: 2, size: 1 }).recipe).toEqual({ sand: 6, drink: 1, sea: 6 });
 });
 test('Fuel can 10 -> 20 -> 40 -> 80, and the can caps there', () => {
   expect([0, 1, 2, 3].map((c) => cs({ can: c }).canMax)).toEqual([10, 20, 40, 80]);
@@ -57,11 +62,19 @@ test('partial batch is kept across a size upgrade; the pot just asks for more', 
   // finished fuel is untouched by a recipe change
   const d = newCauldron(); d.fuel = 10; d.can = 4; syncCauldron(d, cs({ size: 3, can: 3 })); expect(d).toMatchObject({ fuel: 10, can: 4 });
 });
+test('the recipe cards show the per-10 numbers', () => {
+  expect(['recipe1', 'recipe2', 'recipe3'].map((id) => shopItem(id).stat)).toEqual(['per 10: sand 4 · sea 4 · drink 0.75', 'per 10: sand 3 · sea 3 · drink 0.5', 'per 10: sand 2 · sea 2 · drink 0.5']);
+});
+test('a saved pot is clamped to the better recipe (less water, whole sips)', () => {
+  const k = cs({ size: 2, recipe: 3 });
+  expect(cauldronFromSave({ sand: 99, drink: 4, sea: 20, stir: 0.5 }, k)).toMatchObject({ sand: 8, drink: 2, sea: 8, stir: 0.5 });
+  expect(cauldronFromSave({ drink: 1, sea: -3, sand: 'x' }, k)).toMatchObject({ drink: 1, sea: 0, sand: 0 });
+});
 test('prompts show the new numbers', () => {
   const k = cs({ size: 2, recipe: 3 }), c = newCauldron(); pourIn(c, { ...src(), sand: { sack: 2 }, surv: { mugSips: 0 }, seaFrom: null }, k);
-  expect(cauldronHint(c, true, false, k)).toBe('F — add sand 2/8 · water 0/4 · sea 0/20');
+  expect(cauldronHint(c, true, false, k)).toBe('F — add sand 2/8 · water 0/2 · sea 0/8');
   c.fuel = 40; expect(cauldronHint(c, false, false, cs({ size: 2, can: 2 }))).toBe('E — fill the can (0/40) · fuel ready 40');
-  expect(cauldronHint(Object.assign(newCauldron(), { sand: 8, drink: 4, sea: 20 }), false, true, k)).toBe('Stirring… 0%');
+  expect(cauldronHint(Object.assign(newCauldron(), { sand: 8, drink: 2, sea: 8 }), false, true, k)).toBe('Stirring… 0%');
 });
 
 test('shop: ids, prices (coins and sand), order, both deducted', () => {
@@ -80,7 +93,7 @@ test('shop: ids, prices (coins and sand), order, both deducted', () => {
   expect(up.shop.cauldron).toEqual({ size: 3, recipe: 3, can: 3, stir: 1 });
   expect(w.money).toBe(100000 - (150 + 400 + 1000 + 120 + 300 + 700 + 80 + 200 + 500 + 250)); expect(up.bank).toBe(1000 - (20 + 50 + 100 + 15 + 40 + 80 + 10 + 30 + 60 + 40));
   expect(up.shop.furnace).toEqual({ size: 0, speed: 0, money: 0 }); // not mixed up with the furnace's 'size'
-  expect(statsFor(up).cauldron).toMatchObject({ batch: 80, canMax: 80, auto: true, recipe: { sand: 16, drink: 8, sea: 40 } });
+  expect(statsFor(up).cauldron).toMatchObject({ batch: 80, canMax: 80, auto: true, recipe: { sand: 16, drink: 4, sea: 16 } });
 });
 test('shop: either coins or sand short means poor, and nothing is taken', () => {
   const up = newUpgrades(), w = { money: 1000 }; up.shop.pump = 3;
@@ -95,7 +108,7 @@ test('save round trip, clamping and old saves', () => {
   const str = serialize({ heightfield: hf, player: spawnState(hf), sand: { pile: 1, carried: 0 }, surv: { water: 50, mugSips: 3 }, upgrades: up, wallet: { money: 1 }, pump: newPump(), cauldron: c });
   const l = deserialize(str, new Heightfield());
   expect(l.upgrades.shop.cauldron).toEqual({ size: 2, recipe: 1, can: 3, stir: 1 });
-  expect(l.cauldron).toMatchObject({ sand: 16, drink: 4, sea: 20, can: 55 }); expect(l.cauldron.stir).toBeCloseTo(1 / 3, 3);
+  expect(l.cauldron).toMatchObject({ sand: 16, drink: 3, sea: 16, can: 55 }); expect(l.cauldron.stir).toBeCloseTo(1 / 3, 3);
   const old = JSON.parse(str); delete old.upgrades.shop.cauldron;
   expect(deserialize(JSON.stringify(old), new Heightfield()).upgrades.shop.cauldron).toEqual({ size: 0, recipe: 0, can: 0, stir: 0 });
   expect(sanitizeUpgrades({ shop: { cauldron: { size: 99, recipe: -2, can: 1.5, stir: 5, bogus: 3 } } }).shop.cauldron).toEqual({ size: 3, recipe: 0, can: 0, stir: 1 });

@@ -9,7 +9,8 @@ export function cauldronStats(l = {}) {
   const lv = (k, max) => Math.max(0, Math.min(max, (l && l[k] | 0) || 0));
   const si = lv('size', FUEL.batchSteps.length - 1), ri = lv('recipe', FUEL.sandPer10.length - 1), ci = lv('can', FUEL.canSteps.length - 1);
   const batch = FUEL.batchSteps[si], k = batch / 10;
-  return { batch, recipe: { sand: FUEL.sandPer10[ri] * k, drink: FUEL.recipe.drink * k, sea: FUEL.recipe.sea * k }, canMax: FUEL.canSteps[ci], auto: lv('stir', 1) >= 1, scale: FUEL.scaleSteps[si] };
+  const sips = (per10) => Math.max(1, Math.round(per10 * k)); // water is poured in whole sips
+  return { batch, recipe: { sand: FUEL.sandPer10[ri] * k, drink: sips(FUEL.drinkPer10[ri]), sea: sips(FUEL.seaPer10[ri]) }, canMax: FUEL.canSteps[ci], auto: lv('stir', 1) >= 1, scale: FUEL.scaleSteps[si] };
 }
 const BASE = cauldronStats();
 

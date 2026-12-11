@@ -101,12 +101,13 @@ export const BRANCHES = [
   },
 ];
 /** The next steps of the sand-tool ladder, sold for money in the shop (src/game/shop.js; prices in config SHOP_PRICES).
- *  up.shop.tool says how many you own (0..3); they come after the workbench's last step, in order.
+ *  up.shop.tool says how many you own (0..4); they come after the workbench's last step, in order.
  *  Wheelbarrow, sand cannon, truck and the big machine follow later. */
 export const SHOP_TOOLS = [
       { name: 'Shovel', glove: true, carryLook: 'both', carryMax: 5, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
       { name: 'Sand sack', glove: true, carryLook: 'sack', carryMax: 20, tool: 'shovel', handAmount: 3, handRadius: 1.5, toolAmount: 8, toolRadius: 2.3, toolCarry: 10 },
       { name: 'Bucket', glove: true, carryLook: 'sack', carryMax: 20, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
+      { name: 'Big sack', glove: true, carryLook: 'bigsack', carryMax: 30, tool: 'bucket', handAmount: 3, handRadius: 1.5, toolAmount: 12, toolRadius: 2.8, toolCarry: 24 },
 ];
 
 const byId = Object.fromEntries(BRANCHES.map((b) => [b.id, b]));
@@ -131,7 +132,7 @@ export const levelCurrency = (id, i) => byId[id].levels[i]?.currency || 'sand';
 export const maxLevel = (b) => { let m = b.levels.length - 1; while (m > 0 && b.levels[m].soon) m--; return m; };
 
 export function newUpgrades() {
-  // shop: what was bought with money. tool = shop tool steps owned (0..3, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump, 4 double motor pump, 5 giant pump);
+  // shop: what was bought with money. tool = shop tool steps owned (0..4, see SHOP_TOOLS); pump = the pump you own (0 none, 1 hand pump, 2 foot pump, 3 motor pump, 4 double motor pump, 5 giant pump);
   // net = treasure net steps owned (0..3, TREASURE.net in config.js: how many finds the bag holds); furnace = the three evaporator ladders you own { size, speed, money }, each 0..5 (FURNACE in config.js); cauldron = the four fuel cauldron ladders { size, recipe, can: 0..3, stir: 0..1 } (FUEL.upgrades)
   return { bank: 0, levels: Object.fromEntries(BRANCHES.map((b) => [b.id, 0])), shop: { tool: 0, pump: 0, net: 0, furnace: { size: 0, speed: 0, money: 0 }, cauldron: { size: 0, recipe: 0, can: 0, stir: 0 } } };
 }
@@ -233,7 +234,7 @@ export function sanitizeUpgrades(d) {
 }
 
 /** How much sand you can hold right now: the sand tool in hand carries only what the tool itself holds (a sack doesn't add to it;
- *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20 once you own it, whatever tool you buy after). */
+ *  the bucket is a container, so it holds its own 24); with your hands (or anything else) it is carryMax (the sack's 20, the big sack's 30 once you own it, whatever tool you buy after). */
 export function carryLimit(stats, holding) {
   return holding === 'tool' ? stats.toolCarry : stats.carryMax;
 }
@@ -241,7 +242,7 @@ export function carryLimit(stats, holding) {
 /** Do you own the sand sack (shop tool step 2+)? Then it is its own store: slot 1 scoops into and throws from the sack
  *  (`sand.sack`, up to carryMax), the tool in slot 3 has its own load (`sand.carried`, up to toolCarry), and you can swap
  *  to the mug, wall or pump with sand in the sack. Without it there is a single pool (`sand.carried`). */
-export const hasSack = (stats) => stats.carryLook === 'sack';
+export const hasSack = (stats) => stats.carryLook === 'sack' || stats.carryLook === 'bigsack';
 /** Which pool of `sand` the held item uses: 'sack' (slot 1 and every non-tool slot, once you own the sack) or 'carried'. */
 export function poolKey(stats, holding) {
   return hasSack(stats) && holding !== 'tool' ? 'sack' : 'carried';

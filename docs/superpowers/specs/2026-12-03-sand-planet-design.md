@@ -258,7 +258,7 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
 - **Sand tools** (the §7.3 ladder with carrying merged in, designer request): each step carries more and throws more.
   On the workbench (paid with sand): One hand (carry 2, throw 1) → Both hands (4, 2) → Work gloves (5, 3) →
   Spoon (6, 4) → Toy shovel (8, 5); costs 3, 6, 12, 25. Then in the shop, paid with money (designer request):
-  Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12), then wheelbarrow, cannon, truck, big machine. From the spoon on,
+  Shovel (10, 8) → Sand sack (20, shovel 8) → Bucket (24, 12) → Big sack (30 in the sack, the bucket stays the tool), then wheelbarrow, cannon, truck, big machine. From the spoon on,
   the tool sits in hotbar slot 3 and is drawn in your hand with its own scoop and throw swing. **The carry limit follows what you hold** (`carryLimit(stats, held)`): with the sand tool out you carry only the tool's own
   capacity (`toolCarry`: spoon 6, toy shovel 8, shovel 10, sand sack's shovel 10, bucket 24, since the bucket is a container); with your hands
   out it is `carryMax`: bare hands top out at 5 (work gloves; the spoon, toy shovel and shovel steps keep it at 5), the sack's 20 once you own it. So a sack doesn't make the shovel carry more. **Without the sand sack sand is one pool** (`sand.carried`): if you hold more than the
@@ -277,7 +277,7 @@ Five branches, each a ladder (first step cheap, then steadily more expensive):
   **Boots now live in the closet** and the later walls in the wall bench, both inside the shop hut (§7.22); the closet pays from the one sand bank, the wall bench takes coins.
 - **Mug:** 3 → 4 → 6 → 8 sips (5, 16, 40); each sip gives 15.9 of the 100 water points (`SIP_RESTORE`), so the 8-sip canteen fills the bar
 What you buy shows on you (designer request): bare skin and a shirt sleeve until the work gloves; Both hands adds a
-mirrored left hand that carries, scoops and throws with the right; the sand sack is a burlap money-bag hanging from the left fist (gathered ruffled neck above the fist, rope tie under it, body widest at
+mirrored left hand that carries, scoops and throws with the right; the big sack is a tall olive canvas duffel (leather handle in the fist, strap with a brass buckle) hanging the same way; the sand sack is a burlap money-bag hanging from the left fist (gathered ruffled neck above the fist, rope tie under it, body widest at
 the bottom) that swings with your walk and swells as it fills; a carry counter next to the hotbar shows what you carry in and how full it is (e.g. "5 / 8"); the big mug is bigger blue enamel, the bottle is see-through (water level visible), the canteen a round
 cloth-covered flask. Hotbar icons change to match.
 All numbers live in `src/game/upgrades.js`.
@@ -413,10 +413,10 @@ things, the shop cards, and small counters only. (It was an open market stall be
   the HUD coin counter and the hotbar keep updating behind the see-through board, `applyStats()` runs on every buy so boots, net, tool and mug looks change immediately.
   **HUD animations:** the toast and coin-pop CSS animations drop their trigger classes on `animationend` (and when the HUD is hidden), because a finished
   animation restarts when its element goes display:none -> shown, which replayed "+ Shell" and the coin bounce after Esc / Continue.
-- **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Hand pump 50 (Foot pump 120 and Motor pump 320: the pump ladder, §7.20).
+- **Prices (coins, `SHOP_PRICES` in `config.js`):** Shovel 40, Sand sack 90, Bucket 180, Big sack 400, Hand pump 50 (Foot pump 120 and Motor pump 320: the pump ladder, §7.20).
 - **Sand tools:** bought in order after the workbench ladder is at its last step (Toy shovel): Shovel (carry 10, throw 8) →
-  Sand sack (carry 20, throw 8, the money-bag sack look in your left fist) → Bucket (carry 24, throw 12). They are `SHOP_TOOLS` in
-  `game/upgrades.js`; what you own is `upgrades.shop.tool` (0..3) and `statsFor` lets the owned shop step override the tool stats
+  Sand sack (carry 20, throw 8, the money-bag sack look in your left fist) → Bucket (carry 24, throw 12) → Big sack (the sack holds 30, tool stats of the bucket; `carryLook` 'bigsack': a tall olive canvas duffel with a leather handle, a strap with a brass buckle and a darker flap, in the hand, on the hotbar and on its shop card; it counts as a sack, `hasSack`). They are `SHOP_TOOLS` in
+  `game/upgrades.js`; what you own is `upgrades.shop.tool` (0..4) and `statsFor` lets the owned shop step override the tool stats
   (so the hands, hotbar and carry counter follow). The workbench column shows them as dashed "in the shop" nodes, filled once bought.
   The workbench's own `levels.tool` still ends at the toy shovel (old saves keep loading; the old refund of a bench-bought
   shovel/sack/bucket is unchanged).
@@ -528,7 +528,7 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
   at the surface: its level rises as you add ingredients, its colour is sand-beige / sea-blue by the mix (clear for water alone), shifts to dark
   oil while you stir, and is a glossy dark amber once the fuel is done (the level then sinks as you take fuel). While you stir the paddle stands
   in the middle and circles and 7 reused bubbles pop on the surface. About 40 meshes, no per-frame allocation.
-- **Recipe (`FUEL.recipe`):** 5 sand + 1 drinking water (mug sip) + 5 seawater (sips) = `FUEL.batch` 10 fuel.
+- **Recipe (`FUEL.recipe`):** 5 sand + 1 drinking water (mug sip) + 5 seawater (sips) = `FUEL.batch` 10 fuel (level 0 of the Recipe ladder; its levels also need less sea and drinking water, see below).
 - **F (pour in):** takes only what the batch still lacks, never more than you have, all that applies in one press: sand from the pool you hold
   (the sack or the tool/hands pool, else the other one: `fuelPool` in `main.js`), drinking water from the mug's sips (slot 2 need not be out),
   seawater from the bailing scoop (before you own a pump) or from the sack of the pump you carry (a placed pump's sack is not reachable: pick it
@@ -561,8 +561,8 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
 
   | ladder | effect | steps (coins, sand) |
   |---|---|---|
-  | Bigger pot | fuel per batch 10, 20, 40, 80 (1 drink + 5 sea per 10 fuel scale with it); model x1, 1.15, 1.3, 1.45 | [150, 20], [400, 50], [1000, 100] |
-  | Better recipe | sand per 10 fuel 5, 4, 3, 2 (batch sand = per10 x batch/10; e.g. size 3 + recipe 3 = 16 sand, 8 drink, 40 sea for 80 fuel) | [120, 15], [300, 40], [700, 80] |
+  | Bigger pot | fuel per batch 10, 20, 40, 80 (the water per 10 fuel scales with it, rounded to whole sips); model x1, 1.15, 1.3, 1.45 | [150, 20], [400, 50], [1000, 100] |
+  | Better recipe | per 10 fuel: sand 5, 4, 3, 2 (`sandPer10`), sea 5, 4, 3, 2 (`seaPer10`), drink 1, .75, .5, .5 (`drinkPer10`); batch = per10 x batch/10, the two waters rounded to whole sips, at least 1 (size 3 + recipe 3 = 16 sand, 4 drink, 16 sea for 80 fuel); the card shows the per-10 numbers | [120, 15], [300, 40], [700, 80] |
   | Bigger can | fuel can holds 10, 20, 40, 80 | [80, 10], [200, 30], [500, 60] |
   | Self-stirring paddle | once all ingredients are in, the pot stirs itself (same 3 s) | [250, 40] |
 
@@ -574,7 +574,7 @@ numbers in `FUEL` in `config.js`, wired in `main.js`).
   - **Look:** the model grows with Pot size (`render/cauldron.js` `setScale`; the solid circle grows with it, 0.75 m x scale, `setObstacleRadius` in
     `collision.js`; fully grown 1.09 m, `FUEL.range` stays 2.0 m so you can still stand against it in range; `collision.test.js` checks it stays
     clear of every other circle). With the paddle a wooden post with a gear and a crank handle stands beside the pot and turns with the paddle while it stirs.
-  - **Prompts / HUD:** the numbers use the pot's recipe (`F — add sand 2/8 · water 0/4 · sea 0/20`, `E — fill the can (0/80) · fuel ready 80`); the can's number on
+  - **Prompts / HUD:** the numbers use the pot's recipe (`F — add sand 2/8 · water 0/2 · sea 0/8`, `E — fill the can (0/80) · fuel ready 80`); the can's number on
     slot 6 counts up to the can's size.
   - **Shop UI:** a "Cauldron" section under Furnace: four small ladders (Pot size, Recipe, Fuel can, Paddle), each with a "Start" card and its steps, icons
     drawn as SVG (bigger pot, recipe scroll, red jerrycan, paddle with a circular arrow), cost shows coins + sand.

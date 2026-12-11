@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { SHOP_ITEMS, itemState, buyItem } from '../src/game/shop.js';
-import { newUpgrades, statsFor, sanitizeUpgrades, SHOP_TOOLS } from '../src/game/upgrades.js';
+import { newUpgrades, statsFor, sanitizeUpgrades, hasSack, SHOP_TOOLS } from '../src/game/upgrades.js';
 import { SHOP_PRICES, FURNACE } from '../src/config.js';
 import { serialize, deserialize } from '../src/game/save.js';
 import { Heightfield } from '../src/world/heightfield.js';
@@ -11,9 +11,9 @@ const F0 = { size: 0, speed: 0, money: 0 };
 const C0 = { size: 0, recipe: 0, can: 0, stir: 0 };
 const fullBench = () => { const up = newUpgrades(); up.levels.tool = 4; return up; };
 
-test('prices: shovel 40, sand sack 90, bucket 180, hand pump 50', () => {
-  expect(SHOP_PRICES).toEqual({ shovel: 40, sack: 90, bucket: 180, pump: 50 });
-  expect(SHOP_ITEMS.filter((i) => i.group !== 'furnace' && i.group !== 'cauldron' && i.group !== 'net').map((i) => [i.id, i.price])).toEqual([['shovel', 40], ['sack', 90], ['bucket', 180], ['pump', 50], ['foot', 120], ['motor', 320], ['motor2', 750], ['giant', 1800]]);
+test('prices: shovel 40, sand sack 90, bucket 180, big sack 400, hand pump 50', () => {
+  expect(SHOP_PRICES).toEqual({ shovel: 40, sack: 90, bucket: 180, bigsack: 400, pump: 50 });
+  expect(SHOP_ITEMS.filter((i) => i.group !== 'furnace' && i.group !== 'cauldron' && i.group !== 'net').map((i) => [i.id, i.price])).toEqual([['shovel', 40], ['sack', 90], ['bucket', 180], ['bigsack', 400], ['pump', 50], ['foot', 120], ['motor', 320], ['motor2', 750], ['giant', 1800]]);
 });
 
 test('the shovel needs the workbench tool ladder at its last step (toy shovel)', () => {
@@ -36,6 +36,11 @@ test('shop tools go in order and raise the tool stats; money is deducted', () =>
   expect(statsFor(up).carryLook).toBe('sack');
   expect(buyItem(up, w, 'bucket').ok).toBe(true); expect(w.money).toBe(90);
   expect(statsFor(up).tool).toBe('bucket'); expect(statsFor(up).toolAmount).toBe(12);
+  expect(buyItem(up, w, 'bigsack').reason).toBe('poor'); w.money = 400;
+  expect(buyItem(up, w, 'bigsack').ok).toBe(true); expect(w.money).toBe(0);
+  const s = statsFor(up); expect(up.shop.tool).toBe(4);
+  expect(s).toMatchObject({ carryLook: 'bigsack', carryMax: 30, tool: 'bucket', toolAmount: 12, toolCarry: 24 }); expect(hasSack(s)).toBe(true);
+  expect(buyItem(up, w, 'bigsack').reason).toBe('owned');
 });
 
 test("can't afford: nothing is bought, nothing is spent", () => {
@@ -61,7 +66,7 @@ test('unknown item', () => { expect(buyItem(newUpgrades(), { money: 9 }, 'jetpac
 test('sanitize: old saves have no shop; bad shop data is repaired', () => {
   expect(sanitizeUpgrades({ bank: 3, levels: { tool: 2 } }).shop).toEqual({ tool: 0, pump: 0, net: 0, furnace: F0, cauldron: C0 });
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { tool: 2, pump: 1 } }).shop).toEqual({ tool: 2, pump: 0, net: 0, furnace: F0, cauldron: C0 }); // pump needs the wall
-  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { tool: 9, pump: 1 } }).shop).toEqual({ tool: 3, pump: 1, net: 0, furnace: F0, cauldron: C0 });
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4, wall: 1 }, shop: { tool: 9, pump: 1 } }).shop).toEqual({ tool: 4, pump: 1, net: 0, furnace: F0, cauldron: C0 });
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 3 }, shop: { tool: 2 } }).shop.tool).toBe(0); // shop tools only on top of the toy shovel
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { tool: 'x', pump: null } }).shop).toEqual({ tool: 0, pump: 0, net: 0, furnace: F0, cauldron: C0 });
   // the refund of the old workbench shovel/sack/bucket still only applies to old (level > 4) saves

@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import { cauldronStats } from '../src/game/cauldron.js';
-import { BRANCHES, STATIONS, SHOP_TOOLS, newUpgrades, stationLevels, levelStation, maxLevel, statsFor, nextCost, buy, deposit, sanitizeUpgrades, levelCurrency } from '../src/game/upgrades.js';
+import { BRANCHES, STATIONS, SHOP_TOOLS, newUpgrades, stationLevels, levelStation, maxLevel, statsFor, nextCost, buy, deposit, sanitizeUpgrades, levelCurrency, hasSack, poolKey } from '../src/game/upgrades.js';
 import { PILE_RATE, CARRY_MAX, THROW_AMOUNT, THROW_RADIUS, WADE_DIST, MUG_SIPS, WALL_RADIUS, WALL_WATER } from '../src/config.js';
 
 test('starting stats are the slow-start config values', () => {
@@ -84,7 +84,7 @@ const dirFromPoleT = (m) => dirFromPole(m, 0);
 test('sand tools (carry merged in): workbench ladder goes up to the toy shovel; shovel, sack and bucket are for the shop', () => {
   const b = BRANCHES.find((x) => x.id === 'tool');
   expect(b.levels.map((l) => l.name)).toEqual(['One hand', 'Both hands', 'Work gloves', 'Spoon', 'Toy shovel']);
-  expect(SHOP_TOOLS.map((l) => l.name)).toEqual(['Shovel', 'Sand sack', 'Bucket']);
+  expect(SHOP_TOOLS.map((l) => l.name)).toEqual(['Shovel', 'Sand sack', 'Bucket', 'Big sack']);
   expect(BRANCHES.find((x) => x.id === 'carry')).toBeUndefined();
   const up = newUpgrades(); up.bank = 1e6;
   expect(statsFor(up).tool).toBe(null);
@@ -112,6 +112,7 @@ test('the carry limit follows what you hold: the tool its own capacity, bare han
   up.shop.tool = 1; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 5]); // shovel
   up.shop.tool = 2; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([10, 20]); // sack: shovel still 10
   up.shop.tool = 3; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 20]); // bucket is a container holding its own 24; the sack stays 20
+  up.shop.tool = 4; expect([carryLimit(statsFor(up), 'tool'), carryLimit(statsFor(up), 'hands')]).toEqual([24, 30]); // the big sack holds 30, the bucket stays the tool
   expect(carryLimit(statsFor(newUpgrades()), 'hands')).toBe(2);
 });
 
@@ -123,6 +124,19 @@ test('the sack stays at 20 once you own the bucket; the bucket has its own 24', 
   const s = statsFor(up);
   expect(s.tool).toBe('bucket'); expect(s.carryMax).toBe(20); expect(s.toolCarry).toBe(24);
   expect(SHOP_TOOLS[1].carryMax).toBe(SHOP_TOOLS[2].carryMax);
+});
+
+test('the big sack: carryLook bigsack, 30 sand, the bucket stays the tool, counts as a sack', () => {
+  const up = newUpgrades(); up.bank = 1e6;
+  for (let i = 0; i < 4; i++) buy(up, 'tool');
+  up.shop.tool = 3; expect(hasSack(statsFor(up))).toBe(true);
+  up.shop.tool = 4;
+  const s = statsFor(up);
+  expect(s).toMatchObject({ carryLook: 'bigsack', carryMax: 30, tool: 'bucket', toolAmount: 12, toolCarry: 24 });
+  expect(hasSack(s)).toBe(true); expect(poolKey(s, 'hands')).toBe('sack'); expect(poolKey(s, 'tool')).toBe('carried');
+  expect(hasSack({ carryLook: 'both' })).toBe(false);
+  expect(sanitizeUpgrades({ levels: { tool: 4, wall: 0 }, shop: { tool: 4 } }).shop.tool).toBe(4);
+  expect(sanitizeUpgrades({ levels: { tool: 4 }, shop: { tool: 5 } }).shop.tool).toBe(4);
 });
 
 test('the wall branch: level 0 has no wall, the sandbag wall costs 20 sand and gives the wall stats', () => {

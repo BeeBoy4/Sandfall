@@ -237,6 +237,20 @@ function buildBag(kind) {
     add(body, new THREE.SphereGeometry(0.045, 10, 8), LEATHER, 0, 0, 0).scale.set(1, 1.05, 0.85);
     add(body, new THREE.SphereGeometry(0.02, 6, 4), SAND, 0, 0.04, 0).scale.set(1, 0.35, 1);
     body.position.y = -0.075;
+  } else if (kind === 'bigsack') {
+    // a tall olive canvas duffel: a short leather handle in the fist, a strap with a brass buckle round the middle, a darker flap on top
+    const olive = new THREE.MeshLambertMaterial({ color: '#5f6b4a', emissive: '#12160c', flatShading: true });
+    const oliveDark = new THREE.MeshLambertMaterial({ color: '#46503a', emissive: '#0c0f08', flatShading: true });
+    const BRASS = new THREE.MeshLambertMaterial({ color: '#d9b24c', emissive: '#2a2008', flatShading: true });
+    add(bag, new THREE.TorusGeometry(0.03, 0.006, 4, 10), LEATHER, 0, -0.03, 0).scale.set(0.8, 1.1, 1);
+    add(bag, new THREE.CylinderGeometry(0.03, 0.04, 0.03, 8), oliveDark, 0, -0.045, 0);
+    const duf = add(body, new THREE.CylinderGeometry(0.105, 0.12, 0.34, 12), olive, 0, -0.23, 0); duf.scale.z = 0.72;
+    add(body, new THREE.CylinderGeometry(0.098, 0.105, 0.04, 12), oliveDark, 0, -0.07, 0).scale.z = 0.72;
+    const band = add(body, new THREE.CylinderGeometry(0.113, 0.113, 0.04, 12, 1, true), LEATHER, 0, -0.2, 0); band.scale.z = 0.74; band.material = LEATHER.clone(); band.material.side = THREE.DoubleSide;
+    add(body, new THREE.BoxGeometry(0.044, 0.05, 0.012), BRASS, 0, -0.2, 0.086);
+    add(body, new THREE.BoxGeometry(0.02, 0.026, 0.014), LEATHER, 0, -0.2, 0.09);
+    for (const sx of [-1, 1]) add(body, new THREE.BoxGeometry(0.012, 0.09, 0.012), LEATHER, sx * 0.05, -0.1, 0.075, -0.2);
+    body.position.y = -0.03;
   } else {
     // a burlap money-bag sack hanging from the fist: the hand grips the gathered, tied neck, a ruffled flare sticks out above the fist,
     // a rope tie sits just under it, and the body below is a plump pear: narrow neck, wide low shoulders, flat-ish rounded base
@@ -276,7 +290,8 @@ function buildBag(kind) {
     sack.scale.set(1.08, 1, 0.72);
     body.position.y = -0.03;
   }
-  if (kind === 'sack') bag.scale.setScalar(0.36); // not so big it fills the screen
+  if (kind === 'sack') bag.scale.setScalar(0.36);
+  if (kind === 'bigsack') bag.scale.setScalar(0.28); // not so big it fills the screen
   return {
     bag, kind,
     setFill(f) { const k = 0.72 + 0.28 * f; body.scale.set(k, kind === 'pouch' ? k : 0.78 + 0.22 * f, k); },
@@ -613,12 +628,12 @@ export function createHands() {
 
   return {
     scene, camera,
-    /** What your upgrades look like: glove on or bare hands, carry ('one'|'both'|'pockets'|'pouch'|'sack'),
+    /** What your upgrades look like: glove on or bare hands, carry ('one'|'both'|'pockets'|'pouch'|'sack'|'bigsack'),
      *  mug ('mug'|'bigMug'|'bottle'|'canteen'). */
     setLook({ glove = false, carry = 'one', mug: mugKind = 'mug' }) {
       setGlove(glove);
       carryLook = carry;
-      const bagKind = carry === 'pouch' || carry === 'sack' ? carry : null;
+      const bagKind = carry === 'pouch' || carry === 'sack' || carry === 'bigsack' ? carry : null;
       if ((bag?.kind || null) !== bagKind) {
         if (bag) scene.remove(bag.bag);
         bag = bagKind ? buildBag(bagKind) : null;
@@ -1046,7 +1061,7 @@ export function createHands() {
         }
       } else if (bag) {
         // left fist holding the pouch or the sack by its neck: both hang down and swing a little with the walk
-        const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind === 'sack';
+        const lb = Math.cos(bobT + 1) * bobAmp, sack = bag.kind !== 'pouch'; // the sack and the big sack hang the same way
         armL.visible = sack;
         leftRig.position.set(sack ? -0.25 : -0.19, (sack ? -0.075 : -0.12) + Math.abs(Math.sin(bobT + 1)) * bobAmp, (sack ? -0.4 : -0.37) + lb);
         leftRig.rotation.order = 'XYZ';
