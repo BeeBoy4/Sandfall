@@ -145,19 +145,30 @@ test('an old save with a position in the sea (no lastSafe) loads at home', () =>
 
 test('evaporator tank and money round trip', () => {
   const g = makeGame();
-  g.evap = { tank: 17.5, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } }; g.wallet = { money: 42 };
+  g.evap = { tank: 17.5, reserve: 0, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0, reserve: 0 } }; g.wallet = { money: 42 };
   const back = deserialize(serialize(g), new Heightfield());
   expect(back.money).toBe(42);
-  expect(back.evap).toEqual({ tank: 17.5, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0 } });
+  expect(back.evap).toEqual({ tank: 17.5, reserve: 0, sipFrac: 0, coinFrac: 0.5, used: true, levels: { size: 0, speed: 0, money: 0, reserve: 0 } });
   expect(typeof back.evapAt).toBe('number');
 });
 
+test('the reserve water tank round trips with the shop steps and is clamped to its size; old saves load with none', () => {
+  const g = makeGame(); g.upgrades = _newUp(); g.upgrades.shop.furnace.reserve = 2; g.evap = { tank: 5, reserve: 150, sipFrac: 0, coinFrac: 0, used: true, levels: { size: 0, speed: 0, money: 0, reserve: 2 } };
+  const back = deserialize(serialize(g), new Heightfield());
+  expect(back.evap.reserve).toBe(150); expect(back.evap.levels.reserve).toBe(2);
+  const raw = JSON.parse(serialize(g)); raw.evap.reserve = 99999;
+  expect(deserialize(JSON.stringify(raw), new Heightfield()).evap.reserve).toBe(200); // the tank of step 2 holds 200
+  raw.upgrades.shop.furnace.reserve = 0; // no tank owned: whatever the file says, nothing is in it
+  expect(deserialize(JSON.stringify(raw), new Heightfield()).evap.reserve).toBe(0);
+  delete raw.evap.reserve; delete raw.upgrades.shop.furnace.reserve;
+  expect(deserialize(JSON.stringify(raw), new Heightfield()).evap.reserve).toBe(0);
+});
 test('old saves load with no money and an empty tank', () => {
   const old = JSON.parse(serialize(makeGame()));
   delete old.money; delete old.evap;
   const back = deserialize(JSON.stringify(old), new Heightfield());
   expect(back.money).toBe(0);
-  expect(back.evap).toEqual({ tank: 0, sipFrac: 0, coinFrac: 0, used: false, levels: { size: 0, speed: 0, money: 0 } });
+  expect(back.evap).toEqual({ tank: 0, reserve: 0, sipFrac: 0, coinFrac: 0, used: false, levels: { size: 0, speed: 0, money: 0, reserve: 0 } });
   expect(back.evapAt).toBeNull();
 });
 

@@ -379,17 +379,29 @@ coins is the next slice; nothing spends them yet. No tutorial text: only a key p
 - **Pouring:** F within `EVAP_RANGE` = 2.8 m of the evaporator, or `HOPPER_RANGE` = 2.2 m of its hopper (a funnel on a post beside
   the pot; the splash shows there), with the pail (or the carried pump's sack) out pours **all** of it in, the hands play the throw
   flick. Only what fits goes in (tank size from the furnace ladder, base `EVAP_TANK` = 30 sips); the rest stays in the pail.
-  An empty pail or a full tank: nothing, the hotbar shakes.
+  An empty pail or a full tank: nothing, the hotbar shakes. **With a reserve water tank (below) the pot fills first and the overflow goes
+  into the reserve tank**; F within `HOPPER_RANGE` of the reserve tank itself (and not of the funnel) pours straight into it (`pourAmount(evap, amount, reserveOnly)`,
+  `pourFull`; the pail / pump `*PourBlock` checks say 'full' only when the pot and the reserve tank are both full, or the reserve tank is full when you stand at it).
+  The same hint shows (`F — pour seawater in`, `F — empty the sack`), also when the pot is full and only the tank has room.
 - **Boiling:** `EVAP_RATE` = 0.5 sips/s, `MONEY_PER_SIP` = 1 coin, so a full 30-sip tank takes 60 s and pays 30 coins. It boils
   while you are at the workbench, in the menus, and **while the game is closed** (on load, the time since the save, capped at
   `EVAP_OFFLINE_MAX` = 12 h, is boiled). Pure rules in `game/evaporator.js`: `newEvaporator()`, `pourAmount(evap, amount)`, `evapStats`, `lookStage`,
-  `tickEvaporator(evap, dt)` (returns whole coins), `catchUp`. **Coins are paid per whole boiled sip:** the part-sip boiling now is `evap.sipFrac`; each time a sip has boiled whole, its coins (`money` per sip) go into `coinFrac` and `floor(coinFrac)` is paid, so with 2 coins a sip the HUD shows "+2" per sip (1.5 alternates +1 / +2; the total is unchanged). When the tank empties the leftover part-sip is paid pro rata, so no coins are lost.
+  `tickEvaporator(evap, dt)` (returns whole coins; first the reserve tank tops the pot up, see below), `catchUp` (counts the reserve tank too: a long stretch is boiled in pot-fulls, so a full tank keeps boiling while you are away, capped by `EVAP_OFFLINE_MAX` as before). **Coins are paid per whole boiled sip:** the part-sip boiling now is `evap.sipFrac`; each time a sip has boiled whole, its coins (`money` per sip) go into `coinFrac` and `floor(coinFrac)` is paid, so with 2 coins a sip the HUD shows "+2" per sip (1.5 alternates +1 / +2; the total is unchanged). When the tank empties the leftover part-sip is paid pro rata, so no coins are lost.
 - **Money:** a top-level save value `money` (whole coins). The HUD shows a gold coin and the number at the top right once you
   have any money or have used the evaporator; a "+n" floats under it and the counter bounces when coins come in.
   The workbench still uses sand as its currency.
 - **Floating label:** near the evaporator (within `EVAP_RANGE`, hidden in menus) a water-drop icon with "12 / 30" floats above
   it. It shares the generic `createFloatLabel` with the workbench's sand counter.
 - **Key prompt:** `F — pour seawater in`, only with the mug out holding seawater, near the evaporator, with room in the tank.
+- **Water gauge (`render/evaporator.js`):** every stage has a vertical glass sight tube on a pale board with brass fittings top and bottom, in front of the pot
+  (on a small wooden foot for the cauldron stages, against the brick front from stage 2). Its blue water column is one mesh scaled to `evap.tank / capacity`
+  (`setFill(pot, reserve)`, called each frame from `tickBoiling`); readable from several metres. The floating label stays as it is.
+- **Reserve water tank (4th furnace ladder, `ladder: 'reserve'`, ids `tank1..tank4`):** you start with none (level 0). `FURNACE.reserve` = [0, 100, 200, 400, 800] sips,
+  `FURNACE.reservePrices` = [100, 15], [250, 35], [600, 70], [1400, 120] (coins, sand), `FURNACE.feedRate` = 10 sips/s. `evap.reserve` = sips in it (saved, clamped to the size you
+  own; old saves load with 0). Each tick the reserve feeds the pot by itself at `feedRate` while the pot has room, then the pot boils as before.
+  **Model:** hidden until bought; a riveted metal cylinder on a wooden stand at `EVAP_TANK_LOCAL` = (2.5, -1.1) m in the furnace's frame (behind and beside the hopper, away from the hut),
+  piped into the back of the pot, with its own sight gauge facing the front; a little bigger with each step. A solid circle (`EVAP_TANK_DIR`, radius 0.7 m) in `world/collision.js` is
+  switched on with `setObstacleEnabled` only when owned. The admin panel's `evap` line shows the reserve too.
 - **Furnace ladders (shop, §7.18):** three ladders of 5 steps, `FURNACE` in `config.js`: pot size (tank 30, 45, 60, 90, 120, 160 sips), fire
   speed (0.5, 0.8, 1.2, 1.8, 2.6, 3.5 sips/s) and coins per sip (1, 1.5, 2, 3, 4, 6; paid per whole sip, fractions kept in `coinFrac`). `evap.levels`
   mirrors `upgrades.shop.furnace`. The look follows `lookStage` = floor(average of the three levels), 0 (cauldron on a campfire)
@@ -423,7 +435,8 @@ things, the shop cards, and small counters only. (It was an open market stall be
 - **Furnace column:** three ladders (Pot size / Fire speed / Coin rate), each with a "Start" base card and 5 steps. Every step costs
   coins **and** sand (the sand banked at the workbench, `upgrades.bank`), `FURNACE.prices` = [60, 10], [150, 25], [350, 50],
   [800, 90], [1800, 150] (coins, sand), needs the step before it on its own ladder; the header purse shows coins and banked sand.
-  `upgrades.shop.furnace` = `{size, speed, money}` (0..5); an old numeric `furnace` is ignored.
+  `upgrades.shop.furnace` = `{size, speed, money, reserve}` (the first three 0..5, `reserve` 0..4; an old numeric `furnace` is ignored, a save without `reserve` loads it as 0).
+  **Water tank ladder:** a 4th ladder (4 steps, "No tank" base card, then holds 100 / 200 / 400 / 800) with its own prices (see §7.17); the Furnace column shows four ladders.
 - **Cauldron column:** four ladders (Bigger pot, Better recipe, Bigger can, Self-stirring paddle), coins and banked sand like the furnace, `upgrades.shop.cauldron`; see §7.21.
 - **Hand pump** (a real placed device; needs the sandbag wall, `upgrades.shop.pump` 0 or 1):
   - **Slots 4 and 5:** slot 4 = the wall (dimmed once placed). Slot 5 = the bailing scoop from owning the wall (padlock before), until you own the pump (the scoop is gone for good), then the pump while you carry it, your free hand (`hand`, hotbar icon: a hand under a red lever, with the sack bar) once it stands. With no wall placed you can hold the pump but not place it (no ghost; click is refused with the shake). E with slot 4 or 5 out near the wall picks the wall up (same rules, `pickupBlock`).

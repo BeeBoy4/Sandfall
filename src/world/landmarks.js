@@ -76,6 +76,10 @@ export const HUT_DOOR_LOCAL = [0, HUT.hd + 0.5];
 export const HUT_DOOR_DIR = hutPoint(...HUT_DOOR_LOCAL);
 export const EVAPORATOR_SPOT = [24.95, 0.3181];
 export const EVAPORATOR_DIR = dirFromPole(...EVAPORATOR_SPOT);
+/** Where the reserve water tank stands: (x, z) metres in the evaporator's own frame (+z its front, toward the hourglass; the hopper is on +x), behind and beside the hopper (the hut and the workbench are on the other side). */
+export const EVAP_TANK_LOCAL = [2.5, -1.1];
+const _eq = frameQuat(EVAPORATOR_DIR, Math.PI + EVAPORATOR_SPOT[1]); // (the same turn as render/evaporator.js)
+export const EVAP_TANK_DIR = new THREE.Vector3(EVAP_TANK_LOCAL[0], 0, EVAP_TANK_LOCAL[1]).applyQuaternion(_eq).addScaledVector(EVAPORATOR_DIR, R).normalize();
 /** The fuel cauldron (§7.21): at the back of the yard, behind the gap between the workbench and the trophy shelf: 5 m or more from every station's circle and 12 m from any palm. */
 export const CAULDRON_SPOT = [23, 0.1];
 export const CAULDRON_DIR = dirFromPole(...CAULDRON_SPOT);

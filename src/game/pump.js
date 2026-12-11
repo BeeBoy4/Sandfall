@@ -5,7 +5,7 @@
 // Which step it is (1..5, config PUMPS) is `pump.step`, kept in step with upgrades.shop.pump. Pure rules, no DOM and no rendering.
 import { PLANET_RADIUS as R, PUMP_RANGE, PUMP_PLACE_REACH, PUMPS, PUMP_FUEL, WALL_TOP } from '../config.js';
 import { corners, localToDir, drain } from './wall.js';
-import { pourAmount, evapStats } from './evaporator.js';
+import { pourAmount, pourFull } from './evaporator.js';
 
 /** step: which pump of the ladder you own (1..5). sack: sips of seawater in the water sack. fuel in a motor's tank.
  *  running: a motor is pumping right now (not saved). placed: null while you carry the pump, else { x, y, n } where (x, y) is the spot on
@@ -165,16 +165,16 @@ export function addFuel(pump, cauldron) {
 }
 
 /** null when F can dump the carried pump's sack into the evaporator, else 'empty' | 'full'. */
-export function pumpPourBlock(evap, pump) {
+export function pumpPourBlock(evap, pump, reserveOnly = false) {
   if (pump.sack <= 1e-6) return 'empty';
-  if (evap.tank >= evapStats(evap).tank - 1e-6) return 'full';
+  if (pourFull(evap, reserveOnly)) return 'full';
   return null;
 }
-/** Dump the sack into the evaporator (only what fits; the rest stays in the sack). */
-export function pourPump(evap, pump) {
-  const block = pumpPourBlock(evap, pump);
+/** Dump the sack into the evaporator: the pot first, the overflow into the reserve tank (only what fits; the rest stays in the sack). */
+export function pourPump(evap, pump, reserveOnly = false) {
+  const block = pumpPourBlock(evap, pump, reserveOnly);
   if (block) return { ok: false, reason: block, poured: 0 };
-  const poured = pourAmount(evap, pump.sack);
+  const poured = pourAmount(evap, pump.sack, reserveOnly);
   pump.sack -= poured;
   if (pump.sack < 1e-6) pump.sack = 0;
   return { ok: poured > 0, poured };

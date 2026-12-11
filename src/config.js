@@ -126,8 +126,13 @@ export const FURNACE = {
   money: [1, 1.5, 2, 3, 4, 6], // coins paid per boiled sip
   // [coins, sand] for steps 1..5 (the same on every ladder)
   prices: [[60, 10], [150, 25], [350, 50], [800, 90], [1800, 150]],
+  // the reserve water tank (4th ladder, 4 steps): you start with none; sips it holds at each step, and what each step costs [coins, sand]
+  reserve: [0, 100, 200, 400, 800],
+  reservePrices: [[100, 15], [250, 35], [600, 70], [1400, 120]],
+  feedRate: 10, // sips per second the reserve tank tops the pot up with (while the pot has room)
 };
 export const FURNACE_MAX = 5;
+export const RESERVE_MAX = FURNACE.reserve.length - 1; // 4
 export const HOPPER_RANGE = 2.2; // metres from the hopper (the funnel beside the pot) where F pours
 // Treasure on the drained seabed, and the trophy shelf (§7.19)
 export const TREASURE = {

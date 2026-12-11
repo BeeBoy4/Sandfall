@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest';
-import { SHOP_ITEMS, itemState, buyItem } from '../src/game/shop.js';
+import { SHOP_ITEMS, itemState, buyItem, furnaceText } from '../src/game/shop.js';
 import { newUpgrades, statsFor, sanitizeUpgrades, hasSack, SHOP_TOOLS } from '../src/game/upgrades.js';
 import { SHOP_PRICES, FURNACE } from '../src/config.js';
 import { serialize, deserialize } from '../src/game/save.js';
@@ -7,7 +7,7 @@ import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState } from '../src/player/controller.js';
 
 const item = (id) => SHOP_ITEMS.find((i) => i.id === id);
-const F0 = { size: 0, speed: 0, money: 0 };
+const F0 = { size: 0, speed: 0, money: 0, reserve: 0 };
 const C0 = { size: 0, recipe: 0, can: 0, stir: 0 };
 const fullBench = () => { const up = newUpgrades(); up.levels.tool = 4; return up; };
 
@@ -92,17 +92,32 @@ test('furnace ladders: in order, coins AND banked sand, stats follow', () => {
   up.bank = 10; w.money = 59; expect(buyItem(up, w, 'size1').reason).toBe('poor');
   w.money = 100; expect(buyItem(up, w, 'size1')).toEqual({ ok: true });
   expect(w.money).toBe(100 - FURNACE.prices[0][0]); expect(up.bank).toBe(0);
-  expect(statsFor(up).furnace).toEqual({ size: 1, speed: 0, money: 0 });
+  expect(statsFor(up).furnace).toEqual({ size: 1, speed: 0, money: 0, reserve: 0 });
   expect(buyItem(up, w, 'size1').reason).toBe('owned');
   expect(buyItem(up, w, 'speed1').reason).toBe('poor'); // the ladders are independent: speed1 is unlocked, but no sand left
   expect(buyItem(up, w, 'speed2').reason).toBe('locked');
 });
+test('the water tank ladder: tank1..tank4 in order, none to start with, coins AND sand, holds 100 / 200 / 400 / 800', () => {
+  expect(SHOP_ITEMS.filter((i) => i.ladder === 'reserve').map((i) => [i.id, i.price, i.sand, i.stat])).toEqual([['tank1', 100, 15, 'holds 100'], ['tank2', 250, 35, 'holds 200'], ['tank3', 600, 70, 'holds 400'], ['tank4', 1400, 120, 'holds 800']]);
+  expect(furnaceText('reserve', 0)).toBe('none');
+  const up = newUpgrades(), w = { money: 5000 }; up.bank = 400;
+  expect(statsFor(up).furnace.reserve).toBe(0);
+  expect(buyItem(up, w, 'tank2').reason).toBe('locked');
+  for (let i = 1; i <= 4; i++) expect(buyItem(up, w, 'tank' + i)).toEqual({ ok: true });
+  expect(w.money).toBe(5000 - 100 - 250 - 600 - 1400); expect(up.bank).toBe(400 - 15 - 35 - 70 - 120);
+  expect(statsFor(up).furnace.reserve).toBe(4);
+  expect(buyItem(up, w, 'tank4').reason).toBe('owned');
+  expect(up.shop.furnace.size).toBe(0); // independent of the other ladders
+  const poor = newUpgrades(); poor.bank = 14; expect(buyItem(poor, { money: 999 }, 'tank1').reason).toBe('poor');
+});
 test('furnace purchases survive save and load; an old numeric furnace is ignored', () => {
-  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { furnace: { size: 3, speed: 9, money: -1 } } }).shop.furnace).toEqual({ size: 3, speed: 5, money: 0 });
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { furnace: { size: 3, speed: 9, money: -1, reserve: 9 } } }).shop.furnace).toEqual({ size: 3, speed: 5, money: 0, reserve: 4 });
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { furnace: { size: 1, reserve: -2 } } }).shop.furnace.reserve).toBe(0);
+  expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { furnace: { size: 1 } } }).shop.furnace.reserve).toBe(0); // (older saves: no tank)
   expect(sanitizeUpgrades({ bank: 0, levels: { tool: 4 }, shop: { furnace: 2 } }).shop.furnace).toEqual(F0);
-  const hf = new Heightfield(), player = spawnState(hf), up = newUpgrades(); up.shop.furnace = { size: 2, speed: 1, money: 4 };
+  const hf = new Heightfield(), player = spawnState(hf), up = newUpgrades(); up.shop.furnace = { size: 2, speed: 1, money: 4, reserve: 2 };
   const l = deserialize(serialize({ heightfield: hf, player, sand: { pile: 1, carried: 0 }, surv: { water: 50, mugSips: 3 }, upgrades: up, wallet: { money: 0 } }), new Heightfield());
-  expect(l.upgrades.shop.furnace).toEqual({ size: 2, speed: 1, money: 4 }); expect(l.evap.levels).toEqual({ size: 2, speed: 1, money: 4 });
+  expect(l.upgrades.shop.furnace).toEqual({ size: 2, speed: 1, money: 4, reserve: 2 }); expect(l.evap.levels).toEqual({ size: 2, speed: 1, money: 4, reserve: 2 });
 });
 
 test('the giant pump can be bought after the double motor pump', () => {

@@ -1,11 +1,11 @@
 // The shop (design §7.18): things bought with money. Pure rules, no DOM.
 //   Sand tools continue the workbench ladder (Shovel → Sand sack → Bucket → Big sack, in order, after the Toy shovel);
 //   the pump ladder (Hand pump → Foot pump → Motor pump → Double motor pump, Giant pump) needs the sandbag wall for its first step
-//   and each step the one before it; a new pump replaces the old one; the furnace has three ladders (size, speed, money) of 5 steps and the fuel cauldron four (pot size, recipe, can: 3 steps; self-stirring paddle: 1),
+//   and each step the one before it; a new pump replaces the old one; the furnace has three ladders (size, speed, money) of 5 steps and a reserve water tank ladder of 4 and the fuel cauldron four (pot size, recipe, can: 3 steps; self-stirring paddle: 1),
 //   each step bought in order on its own ladder and paid in coins AND sand (the workbench's bank, `up.bank`).
 //   the treasure net has 3 steps (Small net, Fishing net, Big net: how many finds the bag holds, TREASURE.net), each needing the one before.
-// What you own is kept in `up.shop` ({ tool: 0..4, pump: 0..5, net: 0..3, furnace: { size, speed, money } }, see upgrades.js); money is `wallet.money`.
-import { SHOP_PRICES, FURNACE, FURNACE_MAX, TREASURE, PUMPS, FUEL } from '../config.js';
+// What you own is kept in `up.shop` ({ tool: 0..4, pump: 0..5, net: 0..3, furnace: { size, speed, money, reserve } }, see upgrades.js); money is `wallet.money`.
+import { SHOP_PRICES, FURNACE, FURNACE_MAX, RESERVE_MAX, TREASURE, PUMPS, FUEL } from '../config.js';
 import { cauldronStats } from './cauldron.js';
 import { SHOP_TOOLS, BRANCHES } from './upgrades.js';
 import { sellOne, sellAll, bagCounts, bagValue } from './treasure.js';
@@ -22,13 +22,18 @@ export const SHOP_ITEMS = [
 PUMPS.forEach((p, i) => SHOP_ITEMS.push({ id: p.id, group: 'pump', step: i + 1, name: p.name, price: i === 0 ? SHOP_PRICES.pump : p.price, icon: p.look === 'hand' ? 'pump' : p.look, info: null, soon: !!p.soon, pump: p }));
 TREASURE.net.forEach((n, i) => SHOP_ITEMS.push({ id: 'net' + (i + 1), group: 'net', step: i + 1, name: n.name, price: n.price, icon: 'net', stat: `carry ${n.capacity} finds` }));
 // the furnace: ids size1..size5, speed1..speed5, money1..money5 (group 'furnace', `ladder` says which)
-const LADDER_NAME = { size: 'Pot size', speed: 'Fire speed', money: 'Coin rate' };
-const LADDER_STAT = { size: (v) => `tank ${v}`, speed: (v) => `${v} ${v === 1 ? 'sip' : 'sips'} / s`, money: (v) => `${v} ${v === 1 ? 'coin' : 'coins'} a sip` };
+const LADDER_NAME = { size: 'Pot size', speed: 'Fire speed', money: 'Coin rate', reserve: 'Water tank' };
+const LADDER_STAT = { reserve: (v) => (v ? `holds ${v}` : 'none'), size: (v) => `tank ${v}`, speed: (v) => `${v} ${v === 1 ? 'sip' : 'sips'} / s`, money: (v) => `${v} ${v === 1 ? 'coin' : 'coins'} a sip` };
 for (const ladder of ['size', 'speed', 'money']) {
   for (let step = 1; step <= FURNACE_MAX; step++) {
     const [price, sand] = FURNACE.prices[step - 1];
     SHOP_ITEMS.push({ id: ladder + step, group: 'furnace', ladder, step, name: `${LADDER_NAME[ladder]} ${step}`, price, sand, icon: ladder, stat: LADDER_STAT[ladder](FURNACE[ladder][step]) });
   }
+}
+// the reserve water tank (4th furnace ladder, 4 steps, none to start with): ids tank1..tank4, `ladder` is 'reserve'
+for (let step = 1; step <= RESERVE_MAX; step++) {
+  const [price, sand] = FURNACE.reservePrices[step - 1];
+  SHOP_ITEMS.push({ id: 'tank' + step, group: 'furnace', ladder: 'reserve', step, name: `${LADDER_NAME.reserve} ${step}`, price, sand, icon: 'reserve', stat: LADDER_STAT.reserve(FURNACE.reserve[step]) });
 }
 // the fuel cauldron (§7.21): ids pot1..3, recipe1..3, can1..3, paddle1 (group 'cauldron'; `ladder` is size | recipe | can | stir)
 const CA_NAME = { size: 'Bigger pot', recipe: 'Better recipe', can: 'Bigger can', stir: 'Self-stirring paddle' };
@@ -45,7 +50,7 @@ for (const ladder of Object.keys(CA_ID)) {
 }
 /** What a cauldron ladder gives at a level (0 = the start), as the text on a card. */
 export const cauldronText = (ladder, level) => CA_STAT[ladder](cauldronStats({ [ladder]: level }), level);
-/** What the three ladders give at a level, as the text on a card. */
+/** What the four ladders give at a level, as the text on a card. */
 export const furnaceText = (ladder, level) => LADDER_STAT[ladder](FURNACE[ladder][level]);
 export const shopItem = (id) => SHOP_ITEMS.find((i) => i.id === id) || null;
 

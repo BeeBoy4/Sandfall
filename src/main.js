@@ -31,7 +31,7 @@ import { createEvapLabel } from './ui/evapLabel.js';
 import { newEvaporator, tickEvaporator, isBoiling, catchUp, evapStats } from './game/evaporator.js';
 import { createSkillTree } from './ui/skillTree.js';
 import { newUpgrades, statsFor, buy, deposit, carryLimit, hasSack, poolKey } from './game/upgrades.js';
-import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, WALLBENCH_DIR, CLOSET_DIR, CAULDRON_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
+import { WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, WALLBENCH_DIR, CLOSET_DIR, CAULDRON_DIR, EVAP_TANK_DIR, HUT_DOOR_DIR, HUT, hutLocal, insideHut, groundDistance } from './world/landmarks.js';
 import { createHut } from './render/hut.js';
 import { newHut, giveKey, keyOffer, unlock, doorPrompt } from './game/hut.js';
 import { createShopScreen } from './ui/shop.js';
@@ -170,10 +170,10 @@ const pumpStation = createPumpStation(scene, heightfield);
 const cauldronView = createCauldron(scene, heightfield);
 const evaporator = createEvaporator(scene, heightfield);
 /** The furnace ladder you own (shop): the evaporator's rate, coins per sip and tank size, and its look. */
-function syncFurnace() { evap.levels = { ...stats.furnace }; evaporator.setLevels(evap.levels); }
+function syncFurnace() { evap.levels = { ...stats.furnace }; evaporator.setLevels(evap.levels); setObstacleEnabled(EVAP_TANK_DIR, evap.levels.reserve > 0); } // (the reserve tank is solid only once bought)
 furnaceReady = true; syncFurnace(); syncPump(); syncCauldronView();
 const evapLabel = createEvapLabel();
-const _evapPt = new THREE.Vector3(), _hopperPt = new THREE.Vector3(), _pourPt = new THREE.Vector3();
+const _evapPt = new THREE.Vector3(), _hopperPt = new THREE.Vector3(), _tankPt = new THREE.Vector3(), _pourPt = new THREE.Vector3();
 /** Where the water leaves your hand (a point just ahead of and below the camera), for the pour stream. */
 const handPoint = (out) => camera.localToWorld(out.set(0.15, -0.25, -0.9));
 /** Float the tank level over the evaporator (only `show`n when playing near it). */
@@ -187,7 +187,7 @@ function updateEvapLabel(show) {
   evapLabel.update(show, evap.tank, evapStats(evap).tank, sx, sy);
 }
 /** The tank boils all the time, at the workbench too (but not while paused: the frame loop skips it). */
-function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); }
+function tickBoiling(dt) { wallet.money += tickEvaporator(evap, dt); evaporator.update(dt, isBoiling(evap)); const st = evapStats(evap); evaporator.setFill(evap.tank / st.tank, st.reserve ? evap.reserve / st.reserve : 0); }
 let benchNear = false, evapNear = false, hutDoorBlocked = true;
 let benchOpen = false, shopOpen = false;
 const skillTree = createSkillTree({
@@ -410,7 +410,7 @@ function frame(now) {
     const cell = heightfield.cellAt(player.pos);
     adminPanel.update({ pos: player.pos, ground: heightfield.groundHeight(player.pos), grounded: player.grounded, swimming: player.swimming, health: surv.health, cell,
       cellHeight: heightfield.height(cell), cls: classifyPoint(heightfield, player.pos), pile: sand.pile, pileRate: stats.pileRate,
-      carried: sand.carried, water: surv.water, evapTank: evap.tank, evapCap: evapStats(evap).tank, money: Math.floor(wallet.money), fps: window.__stats.fps,
+      carried: sand.carried, water: surv.water, evapTank: evap.tank, evapCap: evapStats(evap).tank, evapReserve: evap.reserve, evapReserveCap: evapStats(evap).reserve, money: Math.floor(wallet.money), fps: window.__stats.fps,
       wall: heightfield.wall, wallLevel: heightfield.wall ? wallLevel(heightfield.wall) : 0, layers: adminLayers, treasure, nearFinds: field.list.length });
   }
   hotbar.setVisible(playing);
@@ -468,7 +468,8 @@ function frame(now) {
     const nearEvap = groundDistance(player.pos, EVAPORATOR_DIR) <= EVAP_RANGE;
     evapNear = nearEvap;
     const nearHopper = groundDistance(player.pos, evaporator.hopperDir(_hopperPt)) <= HOPPER_RANGE; // F pours at the funnel beside the pot
-    evapNear = nearEvap || nearHopper;
+    const nearTank = evap.levels.reserve > 0 && groundDistance(player.pos, evaporator.tankDir(_tankPt)) <= HOPPER_RANGE; // F also pours straight into the reserve tank
+    evapNear = nearEvap || nearHopper || nearTank;
     const nearShop = inHut && groundDistance(player.pos, SHOP_DIR) <= SHOP_RANGE; // the counter is inside the hut
     const nearWallBench = inHut && groundDistance(player.pos, WALLBENCH_DIR) <= WALLBENCH_RANGE; // so are the wall bench, the closet and the trophy shelf (their circles never overlap)
     const nearCloset = inHut && groundDistance(player.pos, CLOSET_DIR) <= CLOSET_RANGE;
@@ -603,9 +604,9 @@ function frame(now) {
       }
     }
     // F at the evaporator: pour the pail in, or dump the carried pump's sack (the mug never holds seawater)
-    if (inp.deposit && nearHopper && !nearBench && !swimming) {
-      if (pailHeld && pourPail(evap, pail).ok) { hands.throwFlick(); evaporator.splash(handPoint(_pourPt)); save(); }
-      else if (pumpHeld && pourPump(evap, pump).ok) { hands.throwFlick(); evaporator.splash(handPoint(_pourPt)); save(); }
+    if (inp.deposit && (nearHopper || nearTank) && !nearBench && !swimming) { // (the funnel first, its overflow goes into the reserve tank; at the tank itself straight into it)
+      if (pailHeld && pourPail(evap, pail, !nearHopper).ok) { hands.throwFlick(); if (nearHopper) evaporator.splash(handPoint(_pourPt)); save(); }
+      else if (pumpHeld && pourPump(evap, pump, !nearHopper).ok) { hands.throwFlick(); if (nearHopper) evaporator.splash(handPoint(_pourPt)); save(); }
       else refuse();
     }
     // F at the cauldron: pour in what the batch still lacks (sand from the pool you hold else the other, a mug sip, seawater from the scoop / the pump you carry)
@@ -661,6 +662,8 @@ function frame(now) {
     let hintText = '';
     if (nearHopper && pailHeld && !pailPourBlock(evap, pail)) hintText = 'F — pour seawater in';
     else if (nearHopper && pumpHeld && !pumpPourBlock(evap, pump)) hintText = 'F — empty the sack';
+    else if (nearTank && pailHeld && !pailPourBlock(evap, pail, true)) hintText = 'F — pour seawater in';
+    else if (nearTank && pumpHeld && !pumpPourBlock(evap, pump, true)) hintText = 'F — empty the sack';
     else if (findNow && !bagFull(treasure, stats.bagMax)) hintText = `E — pick up ${kindOf(findNow.kind).name}`;
     else if (shelfTakeKind && !bagFull(treasure, stats.bagMax)) hintText = `E — take ${kindOf(shelfTakeKind).name}`;
     else if (shelfPutNow) hintText = `E — put ${kindOf(shelfPutNow).name} on the shelf`;

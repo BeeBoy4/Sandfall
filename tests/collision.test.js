@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
 import { blocked, OBSTACLES, HUT_DOOR_ID, setObstacleEnabled, segmentObstacle } from '../src/world/collision.js';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, WALLBENCH_DIR, CLOSET_DIR, HUT_INSIDE, CAULDRON_DIR, POND_DIR, HUT, HUT_DIR, HUT_DOOR_DIR, hutPoint, hutLocal, insideHut, dirFromPole, groundDistance } from '../src/world/landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, SHOP_DIR, SHELF_DIR, WALLBENCH_DIR, CLOSET_DIR, HUT_INSIDE, CAULDRON_DIR, EVAP_TANK_DIR, POND_DIR, HUT, HUT_DIR, HUT_DOOR_DIR, hutPoint, hutLocal, insideHut, dirFromPole, groundDistance } from '../src/world/landmarks.js';
 import { Heightfield } from '../src/world/heightfield.js';
 import { spawnState, stepPlayer } from '../src/player/controller.js';
 import { scoop } from '../src/game/sand.js';
@@ -28,7 +28,7 @@ test('palm and pillar block, open ground does not', () => {
   expect(blocked(dirFromPole(11, 0), 0)).toBe(false);
   const [pm, pphi] = HOURGLASS_PILLARS[0];
   expect(blocked(dirFromPole(pm, pphi), 5)).toBe(true);
-  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 3 + 10); // + workbench + evaporator + fuel cauldron + the hut (5 walls, the counter, the closet, the wall bench, the trophy shelf, the door blocker)
+  expect(OBSTACLES.length).toBe(PALM_SPOTS.length + HOURGLASS_PILLARS.length + 4 + 10); // + workbench + evaporator + fuel cauldron + the evaporator's reserve tank + the hut (5 walls, the counter, the closet, the wall bench, the trophy shelf, the door blocker)
 });
 test('the workbench is solid, on dry land, and clear of palms, pond and spawn', () => {
   expect(blocked(WORKBENCH_DIR, 0)).toBe(true);
@@ -213,4 +213,20 @@ test('walking into the shop counter, the back wall and the back corners never ge
       if (Math.abs(l.x) < HUT.counterHalf) expect(l.z).toBeGreaterThan(HUT.counterZ + 0.5);
     }
   }
+});
+
+test("the evaporator's reserve water tank: solid only once bought, 2 m or more from the pot, clear of the other solids and palms", () => {
+  expect(blocked(EVAP_TANK_DIR, 0)).toBe(false); // not bought: nothing there
+  setObstacleEnabled(EVAP_TANK_DIR, true);
+  expect(blocked(EVAP_TANK_DIR, 0)).toBe(true);
+  expect(groundDistance(EVAP_TANK_DIR, EVAPORATOR_DIR)).toBeGreaterThan(2);
+  expect(groundDistance(EVAP_TANK_DIR, EVAPORATOR_DIR)).toBeLessThan(2.8);
+  for (const o of OBSTACLES) {
+    if (o.dir === EVAP_TANK_DIR || o.dir === EVAPORATOR_DIR) continue;
+    if (o.kind === 'circle') { expect(groundDistance(EVAP_TANK_DIR, o.dir)).toBeGreaterThan(0.7 + o.radius + 0.5); continue; }
+    const t = Math.max(0, Math.min(1, (EVAP_TANK_DIR.dot(o.ab) - o.a.dot(o.ab)) / o.abLen2)); // a wall: the true distance to its line
+    expect(EVAP_TANK_DIR.distanceTo(o.a.clone().addScaledVector(o.ab, t)) * R).toBeGreaterThan(0.7 + o.thick + 0.5);
+  }
+  setObstacleEnabled(EVAP_TANK_DIR, false);
+  expect(blocked(EVAP_TANK_DIR, 0)).toBe(false);
 });

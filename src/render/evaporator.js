@@ -3,10 +3,12 @@
 //   kettle on top and a chimney · 3 a copper boiler with a chimney · 4 an iron boiler with a pressure gauge and a taller chimney ·
 //   5 a steam plant: the iron boiler with a small spinning turbine wheel. The pot / boiler gets bigger with the Size ladder and the flames
 //   with the Speed ladder. Every stage has the same hopper: a wooden funnel on a post beside the pot, piped into it; F pours there.
+// A glass sight gauge stands in front of the pot (its blue water column rises and falls with the pot's level). Once you buy the reserve water
+//   tank, a riveted metal tank on a wooden stand stands behind the pot's left side, piped into it, with its own sight gauge; it is a little bigger with each step.
 // While boiling, white steam puffs rise (a small fixed pool, nothing allocated per frame) and the fire flickers.
 import * as THREE from 'three';
 import { placeOnPlanet } from './place.js';
-import { EVAPORATOR_DIR, EVAPORATOR_SPOT } from '../world/landmarks.js';
+import { EVAPORATOR_DIR, EVAPORATOR_SPOT, EVAP_TANK_LOCAL } from '../world/landmarks.js';
 import { lookStage } from '../game/evaporator.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -14,19 +16,22 @@ const M = {
   brick: lam('#b5593a'), brickDark: lam('#8a3f28'), stone: lam('#8f8b84'), stoneDark: lam('#6f6b66'), metal: lam('#9aa7ae'), metalDark: lam('#4d5a61'),
   iron: lam('#2c3034'), ironLight: lam('#474e54'), copper: lam('#c9743a'), copperDark: lam('#8f4a22'), gold: lam('#d9b04a'), wood: lam('#8a5a30'),
   woodDark: lam('#5e3c1e'), log: lam('#6b4524'), inside: new THREE.MeshBasicMaterial({ color: '#1d0f0a' }), dial: lam('#f4ead2'),
+  brass: lam('#d9a93a'), frame: lam('#f6f1e2'), water: new THREE.MeshBasicMaterial({ color: '#2f93f0' }),
+  glass: new THREE.MeshBasicMaterial({ color: '#f2fbff', transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }),
 };
+const GAUGE_R = 0.06; // the sight tube's radius
 const PUFFS = 8, PUFF_LIFE = 3.2;
 const COAL = new THREE.Color('#5a2410'), HOT = new THREE.Color('#ff8a1f'), HOTTER = new THREE.Color('#ffd25a');
 
 export function createEvaporator(scene, heightfield) {
   const g = new THREE.Group();
-  let body = null, fx = null, stage = -1, sizeLv = -1, speedLv = -1, wheel = null;
+  let body = null, fx = null, stage = -1, sizeLv = -1, speedLv = -1, resLv = -1, wheel = null, potCol = null, resCol = null, fillPot = 0, fillRes = 0;
   const flameMat = new THREE.MeshBasicMaterial({ color: HOTTER.clone(), transparent: true, opacity: 0.95 });
   const fireMat = new THREE.MeshBasicMaterial({ color: COAL.clone() });
   const seaMat = new THREE.MeshLambertMaterial({ color: '#9cc9bd', transparent: true, opacity: 0.9 });
   const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0);
 
-  function build(st, sl, pl) {
+  function build(st, sl, pl, rl) {
     if (body) { g.remove(body); body.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     body = new THREE.Group(); g.add(body);
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); body.add(m); return m; };
@@ -112,6 +117,37 @@ export function createEvaporator(scene, heightfield) {
         steam = [0.5, t + 0.1, -0.3]; top = t + 0.4; hx = 1.25 + (st >= 5 ? 0 : 0);
       }
     }
+    // the sight gauge: a pale board with a glass tube, a blue column inside and brass fittings top and bottom (the column is scaled in setFill)
+    const gauge = (x, y, z, h) => {
+      box(0.28, h + 0.14, 0.03, M.frame, x, y + h / 2, z);
+      add(new THREE.CylinderGeometry(GAUGE_R * 1.6, GAUGE_R * 1.6, h, 8, 1, true), M.glass, x, y + h / 2, z + 0.045).renderOrder = 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(GAUGE_R, GAUGE_R, 1, 8).translate(0, 0.5, 0), M.water); col.position.set(x, y, z + 0.045); col.scale.y = h; col.userData.h = h; body.add(col);
+      for (const dy of [-0.05, h + 0.05]) cyl(GAUGE_R * 2.1, GAUGE_R * 2.1, 0.07, 8, M.brass, x, y + dy, z + 0.045);
+      return col;
+    };
+    if (st <= 1) { box(0.3, 0.05, 0.14, M.woodDark, -0.35, 0.025, 1.1); cyl(0.04, 0.04, 0.18, 6, M.woodDark, -0.35, 0.1, 1.1); } // (a little foot for the free-standing board)
+    potCol = gauge(-0.35 + (st <= 1 ? 0 : -0.2), st <= 1 ? 0.3 : 0.2, st <= 1 ? 1.1 : 0.62, 0.8);
+    resCol = null;
+    if (rl > 0) { // the reserve tank: a riveted cylinder on a wooden stand, piped into the pot, with its own sight gauge facing the front
+      const [tx, tz] = EVAP_TANK_LOCAL, r = 0.34 + 0.07 * rl, h = 0.6 + 0.14 * rl, y0 = 0.3;
+      for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) box(0.1, y0 + 0.02, 0.1, M.woodDark, tx + dx * r * 0.62, (y0 + 0.02) / 2, tz + dz * r * 0.62);
+      box(r * 2.1, 0.06, r * 2.1, M.wood, tx, y0 - 0.01, tz);
+      cyl(r, r, h, 14, M.metal, tx, y0 + h / 2, tz);
+      for (const y of [y0 + 0.1, y0 + h - 0.1]) cyl(r + 0.02, r + 0.02, 0.06, 14, M.metalDark, tx, y, tz);
+      add(new THREE.SphereGeometry(r, 14, 4, 0, Math.PI * 2, 0, Math.PI / 2), M.metal, tx, y0 + h, tz).scale.y = 0.35;
+      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + 0.2; add(new THREE.SphereGeometry(0.02, 4, 3), M.gold, tx + Math.cos(a) * (r + 0.035), y0 + h - 0.1, tz + Math.sin(a) * (r + 0.035)); }
+      cyl(0.05, 0.05, 0.1, 6, M.metalDark, tx, y0 + h + r * 0.35 + 0.05, tz); // filler cap
+      const gz = tz + r + 0.1;
+      box(0.05, 0.22, 0.12, M.brass, tx, y0 + 0.1, gz - 0.04); box(0.05, 0.22, 0.12, M.brass, tx, y0 + h - 0.22, gz - 0.04); // brackets from the tank to the board
+      resCol = gauge(tx, y0 + 0.12, gz, h - 0.24);
+      // the pipe: out of the tank's side along the ground behind the furnace, up a riser and into the pot's back (behind the chimney and the tripod's legs)
+      const potY = st <= 1 ? (st === 0 ? 1.0 : 0.85) + potR * 0.1 : (st === 2 ? 1.02 : 0.87) + 0.3, endX = st <= 1 ? 0.2 : 0, endZ = st <= 1 ? -potR * 0.8 : -(st === 2 ? cR : cR + 0.05) * 0.9;
+      const py0 = y0 + 0.25, rx = 0.4;
+      rod([tx - r * 0.9, py0, tz], [rx, py0, tz], 0.04, M.metalDark);
+      rod([rx, py0, tz], [rx, potY, tz], 0.04, M.metalDark);
+      rod([rx, potY, tz], [endX, potY, endZ], 0.04, M.metalDark);
+      cyl(0.065, 0.065, 0.08, 8, M.brass, rx, py0 + 0.3, tz); // a brass collar on the riser
+    }
     // the hopper: a wooden funnel on a short post beside the pot, piped into it
     const hz = st <= 1 ? 0.35 : 0.55;
     if (st >= 5) hx = 1.1; // (the turbine is on the other side)
@@ -150,16 +186,24 @@ export function createEvaporator(scene, heightfield) {
   g.updateMatrixWorld(true);
   let clock = 0, glow = 0, spin = 0, fireK = 1;
   function setLevels(levels) {
-    const st = lookStage(levels), sl = levels?.size || 0, pl = levels?.speed || 0;
+    const st = lookStage(levels), sl = levels?.size || 0, pl = levels?.speed || 0, rl = levels?.reserve || 0;
     fireK = 0.8 + 0.2 * pl;
-    if (st === stage && sl === sizeLv && pl === speedLv) return;
-    stage = st; sizeLv = sl; speedLv = pl;
-    fx = build(st, sl, pl);
+    if (st === stage && sl === sizeLv && pl === speedLv && rl === resLv) return;
+    stage = st; sizeLv = sl; speedLv = pl; resLv = rl;
+    fx = build(st, sl, pl, rl);
+    applyFill();
     fx.flames.forEach((f, i) => { f.userData.on = i < Math.min(5, 2 + Math.floor(pl / 2)); });
     g.updateMatrixWorld(true);
   }
-  setLevels({ size: 0, speed: 0, money: 0 });
+  function applyFill() {
+    for (const [c, f] of [[potCol, fillPot], [resCol, fillRes]]) if (c) { c.scale.y = Math.max(0.001, c.userData.h * f); c.visible = f > 0.004; }
+  }
+  setLevels({ size: 0, speed: 0, money: 0, reserve: 0 });
   return {
+    /** How full the pot and the reserve tank are (0..1 each): the water columns in their sight gauges. */
+    setFill(pot, reserve) { fillPot = Math.max(0, Math.min(1, pot || 0)); fillRes = Math.max(0, Math.min(1, reserve || 0)); applyFill(); },
+    /** World position above the reserve tank's filler (and the unit direction of the tank's spot): where F pours straight into it. */
+    tankDir(out) { return g.localToWorld(out.set(EVAP_TANK_LOCAL[0], 0.6, EVAP_TANK_LOCAL[1])).normalize(); },
     /** World position above the hopper and pot (for the floating tank level). */
     labelAnchor(out) { return g.localToWorld(out.set(fx.hx * 0.5, fx.top + 0.5, fx.hz * 0.5)); },
     /** Unit direction (from the planet's centre) of the hopper's funnel: where F works. */

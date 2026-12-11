@@ -1,8 +1,8 @@
-// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator, the shop hut (wall segments, the counter, the wall bench, the closet, the trophy
+// Solid things on the island: palm trunks, hourglass pillars, the workbench, the evaporator (and its reserve water tank once bought), the shop hut (wall segments, the counter, the wall bench, the closet, the trophy
 // shelf, a door blocker that is switched off once the hut is unlocked) and the cauldron. Obstacles with a finite `top` (kind 'ring')
 // can be jumped over; none are in use right now.
 import * as THREE from 'three';
-import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, CAULDRON_DIR, HUT, HUT_INSIDE, hutPoint, dirFromPole, groundDistance } from './landmarks.js';
+import { PALM_SPOTS, HOURGLASS_PILLARS, WORKBENCH_DIR, EVAPORATOR_DIR, EVAP_TANK_DIR, CAULDRON_DIR, HUT, HUT_INSIDE, hutPoint, dirFromPole, groundDistance } from './landmarks.js';
 import { PLANET_RADIUS as R } from '../config.js';
 
 export const PLAYER_RADIUS = 0.35;
@@ -15,6 +15,7 @@ export const OBSTACLES = [
   { kind: 'circle', dir: WORKBENCH_DIR, radius: 0.75, top: Infinity },
   { kind: 'circle', dir: EVAPORATOR_DIR, radius: 0.95, top: Infinity },
   { kind: 'circle', dir: CAULDRON_DIR, radius: 0.75, top: Infinity }, // the fuel cauldron on its fire
+  { kind: 'circle', dir: EVAP_TANK_DIR, radius: 0.7, top: -Infinity }, // the reserve water tank beside the furnace (off until bought)
   ...hutObstacles(),
 ];
 

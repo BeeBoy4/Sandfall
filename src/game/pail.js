@@ -2,7 +2,7 @@
 // one scoop (SCOOP_SIPS sips) of seawater into it; F at the evaporator pours it in. The drinking mug never takes seawater. Pure rules.
 import { SCOOP_SIPS } from '../config.js';
 import { drain } from './wall.js';
-import { pourAmount, evapStats } from './evaporator.js';
+import { pourAmount, pourFull } from './evaporator.js';
 
 /** sips: seawater in the pail (0..SCOOP_SIPS). */
 export function newPail() { return { sips: 0 }; }
@@ -23,17 +23,17 @@ export function scoopSeawater(pail, w) {
   return { ok: true, taken };
 }
 
-/** null when F can pour the pail into the evaporator, else 'empty' | 'full'. */
-export function pourBlock(evap, pail) {
+/** null when F can pour the pail into the evaporator (the pot, else its reserve tank; `reserveOnly`: straight into the reserve tank), else 'empty' | 'full'. */
+export function pourBlock(evap, pail, reserveOnly = false) {
   if (pail.sips <= 1e-6) return 'empty';
-  if (evap.tank >= evapStats(evap).tank - 1e-6) return 'full';
+  if (pourFull(evap, reserveOnly)) return 'full';
   return null;
 }
-/** Pour the pail into the tank (only what fits; the rest stays in the pail). */
-export function pourPail(evap, pail) {
-  const why = pourBlock(evap, pail);
+/** Pour the pail into the pot, the overflow into the reserve tank (only what fits; the rest stays in the pail). */
+export function pourPail(evap, pail, reserveOnly = false) {
+  const why = pourBlock(evap, pail, reserveOnly);
   if (why) return { ok: false, reason: why, poured: 0 };
-  const poured = pourAmount(evap, pail.sips);
+  const poured = pourAmount(evap, pail.sips, reserveOnly);
   pail.sips -= poured;
   if (pail.sips < 1e-6) pail.sips = 0;
   return { ok: poured > 0, poured };

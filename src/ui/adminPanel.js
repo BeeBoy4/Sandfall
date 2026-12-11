@@ -26,7 +26,7 @@ export function createAdminPanel() {
         `water    ${f(i.water, 1)}`,
         `health   ${f(i.health, 1)}   ${i.swimming ? 'swimming' : ''}`,
         `wall     ${i.wall ? `water left ${f(i.wall.water, 1)} / ${i.wall.cap}  (level ${f(i.wallLevel, 2)} m)` : 'none placed'}`,
-        `evap     tank ${f(i.evapTank, 1)} / ${i.evapCap}   money ${i.money}`,
+        `evap     tank ${f(i.evapTank, 1)} / ${i.evapCap}   reserve ${f(i.evapReserve ?? 0, 1)} / ${i.evapReserveCap ?? 0}   money ${i.money}`,
         `treasure ${i.treasure ? `${i.nearFinds ?? 0} on the seabed nearby (+${i.treasure.finds.length} loose) \u00b7 took ${i.treasure.collected.size} \u00b7 bag ${i.treasure.bag.length} \u00b7 shelf ${i.treasure.shelf.length}/${KIND_IDS.length}` : '-'}`,
         `fps      ${i.fps}`,
         '',

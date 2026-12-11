@@ -92,7 +92,7 @@ test('shop: ids, prices (coins and sand), order, both deducted', () => {
   for (const id of ['pot1', 'pot2', 'pot3', 'recipe1', 'recipe2', 'recipe3', 'can2', 'can3', 'paddle1']) expect(buyItem(up, w, id).ok).toBe(true);
   expect(up.shop.cauldron).toEqual({ size: 3, recipe: 3, can: 3, stir: 1 });
   expect(w.money).toBe(100000 - (150 + 400 + 1000 + 120 + 300 + 700 + 80 + 200 + 500 + 250)); expect(up.bank).toBe(1000 - (20 + 50 + 100 + 15 + 40 + 80 + 10 + 30 + 60 + 40));
-  expect(up.shop.furnace).toEqual({ size: 0, speed: 0, money: 0 }); // not mixed up with the furnace's 'size'
+  expect(up.shop.furnace).toEqual({ size: 0, speed: 0, money: 0, reserve: 0 }); // not mixed up with the furnace's 'size'
   expect(statsFor(up).cauldron).toMatchObject({ batch: 80, canMax: 80, auto: true, recipe: { sand: 16, drink: 4, sea: 16 } });
 });
 test('shop: either coins or sand short means poor, and nothing is taken', () => {
