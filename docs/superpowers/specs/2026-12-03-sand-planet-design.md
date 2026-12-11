@@ -298,6 +298,17 @@ evaporator that turns the seawater into money comes next (slice B). No tutorial 
   | Giant octagon | 1500 coins | 7 m | 191 | 8 m | tall concrete blocks with a steel band |
 
   A placed wall keeps its own kind, radius and water; buying a better one only affects the next placement. The kind is saved (`wall.kind`); old saves load as sandbag. Each kind has its own slot 4 icon and held piece. The design is in `docs/superpowers/specs/2026-12-10-better-walls-design.md`.
+- **Ladder (the way out of the pit):** every placed wall has one wooden (sandbag, stone) or steel (metal, giant) ladder on the **inner face** of the
+  side whose outward direction points most toward the island (+Y); a side that is island over the ladder's width (no bags there, from the frozen
+  `cols`) is skipped for the next best, so it always stands on a real wall. Nothing is stored: `ladderEdge(w)` works it out from the wall data (so
+  it is the same after a save and load); `ladderSpot(w, hf)` gives its base (the lowest `baseGroundHeight` across its width), top (`WALL_TOP`) and
+  the inward normal. Two rails (0.5 m apart, standing `LADDER_RAIL_TOP` 0.3 m above the wall top as handrails, 0.1 m off the face so it never z-fights
+  with the bags) and a rung every 0.3 m, one instanced mesh per wall rebuilt in `wallView.sync` (so it is there only while the wall stands). Tuning is in
+  `config.js` (`LADDER_*`). **Climbing** (`climbStep` in `player/controller.js`, a few dot products per frame while a wall exists): in the pit within
+  0.6 m of the ladder and facing the wall within 60 degrees, **W** grabs it and climbs straight up at 2 m/s with gravity off (you hang 0.3 m
+  from the face); letting go of W holds you; at the top you step onto the wall top (grounded). **S** on the ladder climbs down and steps off at the
+  bottom; Space, or looking away and moving, lets go. From the wall top at the ladder, facing outward, **S** climbs down it instead of falling.
+  Water inside does not matter: you climb out of it (and the bottom stops at the water). No tutorial text.
 - **Slot 4:** locked until bought. Held, it is your best wall's piece (a burlap sandbag, a stone, a metal plate or a concrete block, per kind; see above) hanging from your fist. While the wall stands in
   the water the slot is dimmed and holding it shows the empty hand.
 - **Placing:** with slot 4 out and no wall placed, a see-through octagon ghost shows on the water, a corner 0.6 m in front
@@ -393,7 +404,7 @@ coins is the next slice; nothing spends them yet. No tutorial text: only a key p
 - **Floating label:** near the evaporator (within `EVAP_RANGE`, hidden in menus) a water-drop icon with "12 / 30" floats above
   it. It shares the generic `createFloatLabel` with the workbench's sand counter.
 - **Menus update live (workbench, wall bench, closet, shop):** each screen's `sync()` runs every frame while it is open and only changes numbers and classes in place (header counters, a card's `poor` look, the `.missing` colour on the price parts / cost), never rebuilding the buttons under the cursor; only a change of owned levels (or the key row) redraws.
-- **F at the hourglass:** within `SCOOP_RANGE` F puts all the sand in the pool you hold (`poolKey`) back onto the pile (`putBack` in `game/sand.js`), limited by the pile's `PILE_MAX` cap (300); a full pile refuses. The workbench, funnel, tank and cauldron keep F where their ranges overlap. Hint `F — put sand back` (with `E — scoop sand · ` in front when you can also scoop).
+- **F at the hourglass:** within `SCOOP_RANGE` F puts all the sand in the pool you hold (`poolKey`) back onto the pile (`putBack` in `game/sand.js`), all of it, even past the pile's `PILE_MAX` cap (300): the cap only stops `tickPile` growing it, so sand put back is never lost or refused. The workbench, funnel, tank and cauldron keep F where their ranges overlap. Hint `F — put sand back` (with `E — scoop sand · ` in front when you can also scoop).
 - **Key prompt:** `F — pour seawater in`, only with the mug out holding seawater, near the evaporator, with room in the tank.
 - **Water gauge (`render/evaporator.js`):** every stage has a vertical glass sight tube on a pale board with brass fittings top and bottom, in front of the pot
   (on a small wooden foot for the cauldron stages, against the brick front from stage 2). Its blue water column is one mesh scaled to `evap.tank / capacity`

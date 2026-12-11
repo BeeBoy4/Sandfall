@@ -1,8 +1,8 @@
 // Drawing the sandbag wall: stacked bags (one InstancedMesh), the translucent placement ghost, the water surface inside the
 // octagon at its current level, and a patch for the ocean sphere so it is not drawn inside the drained part.
 import * as THREE from 'three';
-import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS } from '../config.js';
-import { corners, localToDir, visualLevel, columnOnLand, sideColumns, BAG_LEN } from '../game/wall.js';
+import { PLANET_RADIUS as R, WALL_TOP, WALL_THICKNESS, LADDER_WIDTH, LADDER_RUNG, LADDER_RAIL_TOP } from '../config.js';
+import { corners, localToDir, visualLevel, columnOnLand, sideColumns, BAG_LEN, ladderSpot, ladderEdge } from '../game/wall.js';
 import { oceanPoint } from './ocean.js';
 import { BRANCHES } from '../game/upgrades.js';
 
@@ -108,6 +108,21 @@ export function bagLayout(w, hf) {
   return out;
 }
 
+const RAIL = 0.05; // m: the ladder's rails and rungs are this thick
+/** The ladder's parts: [{ x, y, elev, ang, sx, sy, sz }] in local metres: two rails from the pit floor to a handrail height above the
+ *  wall top, and a rung every LADDER_RUNG m, ending in a top bar. */
+export function ladderParts(w, hf) {
+  const sp = ladderSpot(w, hf), e = ladderEdge(w), out = [];
+  if (sp.top - sp.bottom < 0.3) return out; // the island is the wall here: nothing to climb
+  const ang = Math.atan2(e.ny, e.nx) + Math.PI / 2, sx = -e.ny, sy = e.nx; // along the side
+  const part = (lat, elev, ax, ay, az) => out.push({ x: sp.x + sx * lat, y: sp.y + sy * lat, elev, ang, sx: ax, sy: ay, sz: az });
+  const topEnd = sp.top + LADDER_RAIL_TOP, len = topEnd - sp.bottom;
+  for (const s of [-1, 1]) part(s * LADDER_WIDTH / 2, sp.bottom + len / 2, RAIL, len, RAIL);
+  for (let h = sp.bottom + LADDER_RUNG; h < sp.top + 1e-3; h += LADDER_RUNG) part(0, h, LADDER_WIDTH, RAIL * 0.8, RAIL * 0.8);
+  part(0, topEnd - RAIL, LADDER_WIDTH, RAIL, RAIL); // the bar across the handrails
+  return out;
+}
+
 export function createWallView(scene, ocean, hf) {
   // --- the ocean sphere: don't draw it inside the octagon while some water has been pumped out ---
   const uni = { uWallC: { value: new THREE.Vector3() }, uWallT1: { value: new THREE.Vector3() }, uWallT2: { value: new THREE.Vector3() },
@@ -146,7 +161,10 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
     return out.setHSL(0.105 + 0.015 * rnd(), 0.4 + 0.1 * rnd(), 0.46 + 0.12 * rnd() - dark);
   }
   const waterMat = mat.clone(); waterMat.side = THREE.DoubleSide; waterMat.onBeforeCompile = () => {}; waterMat.customProgramCacheKey = () => 'wall-water';
-  let placed = null; // { group, bags, disc, wall }
+  // the ladder: wood for sandbag and stone walls, steel for metal and giant ones (one instanced box per rail or rung)
+  const ladderGeo = new THREE.BoxGeometry(1, 1, 1);
+  const ladderMat = { wood: new THREE.MeshLambertMaterial({ color: '#8a6234', flatShading: true }), steel: new THREE.MeshLambertMaterial({ color: '#8f989e', flatShading: true }) };
+  let placed = null; // { group, bags, disc, ladder, wall }
   const col = new THREE.Color(), mm = new THREE.Matrix4(), rnd = mulberry(7);
 
   /** The water inside: an octagonal sheet that follows the real (faceted) ocean mesh exactly, so at full water it is the very
@@ -186,7 +204,7 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
   }
   function dispose() {
     if (!placed) return;
-    scene.remove(placed.group); placed.bags.dispose(); placed.disc.geometry.dispose();
+    scene.remove(placed.group); placed.bags.dispose(); placed.disc.geometry.dispose(); placed.ladder.dispose();
     placed = null;
   }
   function setWater(w) {
@@ -215,8 +233,11 @@ uniform vec3 uWallC; uniform vec3 uWallT1; uniform vec3 uWallT2; uniform vec4 uW
     bags.frustumCulled = false;
     const disc = new THREE.Mesh(discGeometry(w), waterMat);
     disc.renderOrder = 1; disc.frustumCulled = false; disc.visible = false;
-    const group = new THREE.Group(); group.add(bags, disc); scene.add(group);
-    placed = { group, bags, disc, wall: w };
+    const parts = ladderParts(w, hf), ladder = new THREE.InstancedMesh(ladderGeo, ladderMat[kind === 'metal' || kind === 'giant' ? 'steel' : 'wood'], parts.length);
+    parts.forEach((p, i) => ladder.setMatrixAt(i, placeBox(mm, w, p.x, p.y, p.elev, p.ang, p.sx, p.sy, p.sz)));
+    ladder.instanceMatrix.needsUpdate = true; ladder.frustumCulled = false; ladder.count = parts.length;
+    const group = new THREE.Group(); group.add(bags, disc, ladder); scene.add(group);
+    placed = { group, bags, disc, ladder, wall: w };
     uni.uWallC.value.set(w.c.x, w.c.y, w.c.z); uni.uWallT1.value.set(w.t1.x, w.t1.y, w.t1.z); uni.uWallT2.value.set(w.t2.x, w.t2.y, w.t2.z);
     uni.uWallP.value.set(1, w.rot, w.apothem - 0.1, 0);
     setWater(w);

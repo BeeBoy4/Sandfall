@@ -7,7 +7,7 @@
 // The heightfield asks `onBand` / `inside` / `level` (see Heightfield.setWall) so the wall top is walkable ground and
 // the drained part of the seabed is dry. groundHeight is hot, so every test starts with one dot-product reject.
 import { cellToDir } from '../world/cubeSphere.js';
-import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH, WALL_DRY_MARGIN, WALL_DRY_SHARE } from '../config.js';
+import { PLANET_RADIUS as R, GRID_N, WALL_RADIUS, WALL_WATER, WALL_DEPTH_REF, WALL_TOP, WALL_THICKNESS, WALL_AHEAD, WALL_TOUCH, WALL_DRY_MARGIN, WALL_DRY_SHARE, LADDER_REACH, LADDER_WIDTH, LADDER_OFFSET, LADDER_FACE_COS } from '../config.js';
 
 export { WALL_TOP };
 /** The kinds of wall, weakest to strongest. */
@@ -217,6 +217,66 @@ export function drain(w, amount) {
   w.water -= take;
   if (w.water < 1e-6) w.water = 0;
   return take;
+}
+
+/** Is side k bagged (a wall, not island) along the ladder's width? Judged on the frozen bag columns (w.cols); without them: yes. */
+export function sideBagged(w, k) {
+  if (!w.cols) return true;
+  const { n, step, ext } = sideColumns(w, k), half = (n * step - 2 * ext) / 2, s = w.cols[k];
+  for (let i = 0; i < n; i++) if (Math.abs(-ext + (i + 0.5) * step - half) <= step / 2 + LADDER_WIDTH / 2 && s[i] === '0') return false;
+  return true;
+}
+/** The wall's ladder (design §7.16): on the inner face of the side whose outward direction points most toward the island (the
+ *  north pole, +Y). A side that is island over the ladder's width (no wall there, so no pit to climb out of) is skipped, taking the
+ *  next best one. Worked out from the wall data alone (the frozen bag columns are saved), so it is the same after a save and load.
+ *  Cached on the wall. { k, nx, ny: the side's outward normal (local), x, y: the middle of its inner face (local metres),
+ *  out, in, along: world unit vectors (plain {x,y,z} tangents at the wall's centre) outward, into the pit and along the side }. */
+export function ladderEdge(w) {
+  if (w._ladderEdge && w._ladderCols === w.cols) return w._ladderEdge;
+  let k = -1, best = -Infinity, any = 0, anyBest = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const v = w.t1.y * w.nx[i] + w.t2.y * w.ny[i];
+    if (v > anyBest + 1e-9) { anyBest = v; any = i; }
+    if (v > best + 1e-9 && sideBagged(w, i)) { best = v; k = i; }
+  }
+  if (k < 0) k = any;
+  const nx = w.nx[k], ny = w.ny[k], r = w.apothem - HALF;
+  const out = { x: w.t1.x * nx + w.t2.x * ny, y: w.t1.y * nx + w.t2.y * ny, z: w.t1.z * nx + w.t2.z * ny };
+  const along = { x: -w.t1.x * ny + w.t2.x * nx, y: -w.t1.y * ny + w.t2.y * nx, z: -w.t1.z * ny + w.t2.z * nx };
+  w._ladderCols = w.cols;
+  return (w._ladderEdge = { k, nx, ny, x: nx * r, y: ny * r, out, in: { x: -out.x, y: -out.y, z: -out.z }, along });
+}
+/** Where the ladder is: its base on the pit floor (the lowest base ground along its width) and its top at WALL_TOP.
+ *  { k, x, y (local metres, on the ladder's plane), dir (unit direction of the ladder), bottom, top (m above sea), normal (the
+ *  inward unit tangent), along (unit tangent along the side) }. */
+export function ladderSpot(w, hf) {
+  const e = ladderEdge(w), d = w.apothem - HALF - LADDER_OFFSET;
+  const px = e.nx * d, py = e.ny * d, sx = -e.ny, sy = e.nx;
+  let bottom = Infinity;
+  for (const s of [-LADDER_WIDTH / 2, 0, LADDER_WIDTH / 2]) bottom = Math.min(bottom, hf.baseGroundHeight(localToDir(w, px + sx * s, py + sy * s, _d)));
+  return { k: e.k, x: px, y: py, dir: localToDir(w, px, py, { x: 0, y: 0, z: 0 }), bottom, top: WALL_TOP, normal: e.in, along: e.along };
+}
+
+/** Where a position (world metres) and a forward vector stand against the ladder's side: depth = metres into the pit from the
+ *  inner face (negative on the wall top), lat = metres off the ladder's middle along the face, face = cosine of the angle between
+ *  your forward and the wall (1 = looking straight at the ladder). null when you are nowhere near the wall. Allocation-free besides the result. */
+export function ladderRel(w, pos, fwd) {
+  const l = Math.hypot(pos.x, pos.y, pos.z);
+  if ((pos.x * w.c.x + pos.y * w.c.y + pos.z * w.c.z) / l < w.cosMin) return null;
+  const e = ladderEdge(w), k = R / l;
+  const ox = (pos.x * w.t1.x + pos.y * w.t1.y + pos.z * w.t1.z) * k, oy = (pos.x * w.t2.x + pos.y * w.t2.y + pos.z * w.t2.z) * k;
+  return { depth: w.apothem - HALF - (ox * e.nx + oy * e.ny), lat: -ox * e.ny + oy * e.nx, face: fwd.x * e.out.x + fwd.y * e.out.y + fwd.z * e.out.z };
+}
+/** Can you grab the ladder from the pit here: in the pit within LADDER_REACH of the wall, at the ladder, facing it (within 60 degrees)?
+ *  Returns the ladderRel or null. */
+export function nearLadder(w, pos, fwd) {
+  const r = ladderRel(w, pos, fwd);
+  return r && r.depth >= 0 && r.depth <= LADDER_REACH && Math.abs(r.lat) <= LADDER_WIDTH * 0.9 && r.face >= LADDER_FACE_COS ? r : null;
+}
+/** The world direction of the point `depth` metres into the pit from the inner face and `lat` along it (for placing a climber). */
+export function ladderPoint(w, depth, lat, out = { x: 0, y: 0, z: 0 }) {
+  const e = ladderEdge(w), r = w.apothem - HALF - depth;
+  return localToDir(w, e.nx * r - e.ny * lat, e.ny * r + e.nx * lat, out);
 }
 
 /** The grid cells inside the octagon (judged by where each cell's centre is), sampled every 0.3 m. Cached on the wall (it never

@@ -71,7 +71,7 @@ export function createHourglass(scene, groundH) {
       }
       pg.attributes.position.needsUpdate = true;
       // the pile: nothing when empty, a small mound for a little sand, up to a big heap when full
-      const f = Math.max(0, pileAmount / PILE_MAX);
+      const f = Math.max(0, Math.min(1, pileAmount / PILE_MAX));
       pile.visible = pileAmount >= 0.05;
       const r = 0.35 + 3.65 * Math.sqrt(f), h = 0.08 + 2.5 * f + 0.25 * Math.min(1, pileAmount / 4);
       pile.scale.set(r, h, r); pile.position.y = h / 2 - 0.02;

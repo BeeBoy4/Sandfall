@@ -603,7 +603,7 @@ function frame(now) {
         hands.throwFlick(); save();
       }
     }
-    // F at the hourglass: put the sand you're holding back onto the pile (the pile's cap applies; the bench, funnel, tank and cauldron keep F where they overlap)
+    // F at the hourglass: put all the sand you're holding back onto the pile (it may go over the cap; the bench, funnel, tank and cauldron keep F where they overlap)
     if (inp.deposit && nearGlass && !nearBench && !nearHopper && !nearTank && !nearCauldron && !swimming && holdsSand(held(inv))) {
       if (putBack(sand, player.pos, poolNow()) > 0) { hands.throwFlick(); save(); } else refuse();
     }
@@ -686,7 +686,7 @@ function frame(now) {
       else if (handHeld && !pumpBlock(pump, wall)) hintText = `Hold click — pump · ${hintText}`;
     }
     else if (wallPickupNow) hintText = 'E — pick up the wall';
-    else if (nearGlass && holdsSand(held(inv)) && poolAmount() > 0 && sand.pile < PILE_MAX) hintText = poolAmount() < carryLimit(stats, held(inv)) && sand.pile >= 1 ? 'E — scoop sand · F — put sand back' : 'F — put sand back';
+    else if (nearGlass && holdsSand(held(inv)) && poolAmount() > 0) hintText = poolAmount() < carryLimit(stats, held(inv)) && sand.pile >= 1 ? 'E — scoop sand · F — put sand back' : 'F — put sand back';
     else if (nearGlass && poolAmount() < carryLimit(stats, held(inv)) && !mugOut && sand.pile >= 1) hintText = 'E — scoop sand';
     else if (atPond && mugOut && (surv.mugSips < stats.mugSips || surv.water < WATER_MAX - 1)) hintText = 'E — fill your mug';
     hud.update({ surv, hintText: swimming ? '' : hintText, swimming, money: wallet.money, showMoney: evap.used });

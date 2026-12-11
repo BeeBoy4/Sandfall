@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { moveBlocked, obstacleNormal, OBSTACLES } from '../world/collision.js';
 import { PLANET_RADIUS, EYE_HEIGHT, WALK_SPEED, SPRINT_SPEED, SPAWN_OFFSET, MAX_DT, JUMP_SPEED, GRAVITY,
-  SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT, SHALLOW_DEPTH, SHALLOW_SPEED } from '../config.js';
+  SWIM_SPEED, SWIM_SPRINT, SWIM_EYE_HEIGHT, SHALLOW_DEPTH, SHALLOW_SPEED, WALL_TOP, WALL_THICKNESS, LADDER_SPEED, LADDER_HOLD, LADDER_FACE_COS } from '../config.js';
+import { ladderRel, nearLadder, ladderPoint, level } from '../game/wall.js';
 
 const R = PLANET_RADIUS;
 const PITCH_LIMIT = 1.45;
@@ -10,6 +11,7 @@ const SHALLOW_REENTRY = 0.15; // swimming back into water this much shallower th
 const SINK_SPEED = 4; // m/s you sink to the floor after landing in shallow water
 const STEP_DOWN = 0.8; // a drop bigger than this (off the wall into the drained pit) is a fall, not a slope
 const _up = new THREE.Vector3(), _right = new THREE.Vector3(), _move = new THREE.Vector3();
+const _ld = { x: 0, y: 0, z: 0 };
 const _cand = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 /** Player standing SPAWN_OFFSET metres from the pole, facing away from it (+Z). */
@@ -104,6 +106,41 @@ function waterMove(state, delta, hf, obstacles) {
   return true;
 }
 
+/** The wall's ladder (design §7.16). From the pit, close to it and facing it within 60 degrees, W climbs straight up at LADDER_SPEED with
+ *  gravity off; at the top you step onto the wall top. W released holds you; S climbs down (at the bottom you step off); looking away
+ *  and moving, or Space, lets go. From the wall top at the ladder, facing outward, S takes you down the ladder. Returns true when this
+ *  frame was spent on the ladder (the normal walking and falling are skipped). */
+function climbStep(state, input, dt, hf) {
+  const w = hf.wall, mz = Math.max(-1, Math.min(1, input.moveZ || 0));
+  const r = ladderRel(w, state.pos, state.forward);
+  if (!r) { state.climbing = false; return false; }
+  let e = state.pos.length() - R;
+  if (!state.climbing) {
+    if (mz === 0 || input.jump) return false;
+    const up = mz > 0 && nearLadder(w, state.pos, state.forward);
+    const down = mz < 0 && r.depth < 0 && r.depth > -0.5 && Math.abs(r.lat) < 0.45 && r.face >= LADDER_FACE_COS && e > WALL_TOP - 0.25;
+    if (!(up && e < WALL_TOP - 0.1) && !down) return false;
+    state.climbing = true; state.swimming = false; state.inWater = null; state.grounded = false; state.vy = 0;
+    if (down) e = WALL_TOP - 0.05;
+    ladderPoint(w, LADDER_HOLD, Math.max(-0.3, Math.min(0.3, r.lat)), _ld);
+    state.pos.set(_ld.x, _ld.y, _ld.z).multiplyScalar(R + e);
+    return true;
+  }
+  const len = Math.hypot(input.moveX || 0, mz);
+  if (input.jump || Math.abs(r.lat) > 0.7 || r.depth < 0 || r.depth > 1 || (len > 0 && r.face < LADDER_FACE_COS)) { state.climbing = false; state.grounded = false; state.vy = 0; return false; }
+  e += mz * LADDER_SPEED * dt;
+  if (e >= WALL_TOP) { // over the top: step onto the wall top
+    state.climbing = false; state.vy = 0;
+    ladderPoint(w, -WALL_THICKNESS / 2, Math.max(-0.3, Math.min(0.3, r.lat)), _ld);
+    state.pos.set(_ld.x, _ld.y, _ld.z).multiplyScalar(R + hf.groundHeight(_ld)); state.grounded = true; state.lastSafe.copy(state.pos);
+    return true;
+  }
+  const floor = hf.walkable(state.pos) ? hf.groundHeight(state.pos) : Math.max(hf.groundHeight(state.pos), level(w));
+  if (e <= floor + 0.02 && mz < 0) { state.climbing = false; state.grounded = false; state.vy = 0; e = Math.max(e, floor); } // bottom: step off (the normal fall lands you)
+  state.pos.setLength(R + e);
+  return state.climbing;
+}
+
 export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   dt = Math.min(dt, MAX_DT);
   _up.copy(state.pos).normalize();
@@ -112,6 +149,7 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
 
   _right.crossVectors(state.forward, _up).normalize();
   _move.set(0, 0, 0).addScaledVector(state.forward, input.moveZ || 0).addScaledVector(_right, input.moveX || 0);
+  if (hf.wall && climbStep(state, input, dt, hf)) return settleForward(state);
   const len = _move.length();
   // `swimming` is the deep case; `inWater` is 'swim' | 'shallow' | null (kept in step with it)
   if (state.swimming) state.inWater = 'swim'; else if (state.inWater === 'swim') state.inWater = null;
@@ -175,7 +213,11 @@ export function stepPlayer(state, input, dt, hf, obstacles = OBSTACLES) {
   state.pos.setLength(R + e);
   if (state.grounded && !state.inWater && hf.walkable(state.pos)) state.lastSafe.copy(state.pos);
 
-  // Keep forward tangent to the new surface (parallel transport).
+  return settleForward(state);
+}
+
+/** Keep forward tangent to the new surface (parallel transport). */
+function settleForward(state) {
   _up.copy(state.pos).normalize();
   state.forward.addScaledVector(_up, -state.forward.dot(_up));
   if (state.forward.lengthSq() < 1e-8) state.forward.copy(_right).cross(_up);

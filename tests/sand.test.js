@@ -246,10 +246,10 @@ test('putBack: moves the held sand onto the pile near the hourglass, from the po
   expect(putBack(s, atAngle(0.001))).toBe(2); expect(s.pile).toBe(14); expect(s.carried).toBe(0);
   expect(putBack(s, atAngle(0.001))).toBe(0); // nothing held
 });
-test('putBack: out of reach nothing happens, and the pile cap is respected', () => {
+test('putBack: out of reach nothing happens; at the cap it all still goes back (the pile just stops growing)', () => {
   const s = newSandState(); s.pile = 5; s.carried = 3;
   expect(putBack(s, atAngle(0.5))).toBe(0); expect(s.pile).toBe(5); expect(s.carried).toBe(3);
   s.pile = PILE_MAX - 1; s.carried = 3;
-  expect(putBack(s, atAngle(0.001))).toBe(1); expect(s.pile).toBe(PILE_MAX); expect(s.carried).toBe(2);
-  expect(putBack(s, atAngle(0.001))).toBe(0); expect(s.carried).toBe(2);
+  expect(putBack(s, atAngle(0.001))).toBe(3); expect(s.pile).toBe(PILE_MAX + 2); expect(s.carried).toBe(0);
+  tickPile(s, 10); expect(s.pile).toBe(PILE_MAX + 2); // over the cap: no growth, nothing lost
 });

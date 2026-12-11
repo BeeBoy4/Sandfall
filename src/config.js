@@ -62,6 +62,14 @@ export const WALL_DRY_MARGIN = 0.02; // m: once the water surface drawn inside i
 export const WALL_DRY_SHARE = 0.03; // share of the inside: once at most this much of it is still under water (a puddle too small to see), the wall counts as drained
 export const WALL_DRY_CHECK = 0.2; // s between those checks while the wall holds water
 export const WALL_PICKUP_RANGE = 3; // E picks the wall up from this close to its outline
+export const LADDER_SPEED = 2; // m/s you climb a wall's ladder (up or down)
+export const LADDER_REACH = 0.6; // m: from the wall's inner face, how close you must be (in the pit) to grab the ladder
+export const LADDER_WIDTH = 0.5; // m between the two rails
+export const LADDER_RUNG = 0.3; // m between rungs
+export const LADDER_RAIL_TOP = 0.3; // m the rails stand above the wall top (handrails)
+export const LADDER_OFFSET = 0.1; // m the ladder stands off the wall's inner face, into the pit (clear of the bags' bumps)
+export const LADDER_HOLD = 0.3; // m from the inner face where you hang on the ladder
+export const LADDER_FACE_COS = 0.5; // you must face the wall within 60 degrees (cos) to climb
 // Evaporator and money (money loop, slice B)
 export const EVAP_TANK = 30; // sips the boiling tank holds
 export const EVAP_RATE = 0.5; // sips boiled per second
