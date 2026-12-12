@@ -200,3 +200,6 @@ export const TREASURE = {
   net: [{ name: 'Small net', capacity: 3, price: 30 }, { name: 'Fishing net', capacity: 6, price: 80 }, { name: 'Big net', capacity: 10, price: 160 }],
   shelfRange: 1.35, // metres from the spot in front of the trophy shelf (inside the hut): E there puts your new finds on display
 };
+
+// the suction swirl at a pump hose's intake end (design §7.20): a turning spiral ring on the water with a few hopping droplets
+export const SWIRL = { radius: 0.35, spin: 2.4, fade: 0.4, drops: 4 }; // radius m, spin rad/s, fade s (in and out), droplets per swirl

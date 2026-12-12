@@ -9,6 +9,7 @@
 // The pump's frame: +y up, +x along the wall (the spout side), +z out of the enclosure. Nothing is allocated per frame.
 import * as THREE from 'three';
 import { PLANET_RADIUS as R, PUMPS } from '../config.js';
+import { createSwirl } from './swirl.js';
 import { visualLevel } from '../game/wall.js';
 import { pumpDir, pumpFootHeight } from '../game/pump.js';
 
@@ -297,6 +298,7 @@ export function createPumpStation(scene, hf) {
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), REAL.dark); strainer.add(cap); cap.position.y = 0.075;
     return { hose, strainer };
   });
+  const swirls = [0, 1].map(() => createSwirl(root, { kind: 'water' })), _sw = new THREE.Vector3(), _su = new THREE.Vector3(); // one suction swirl per hose end
 
   // --- the ghost ---
   const ghostMat = new THREE.MeshBasicMaterial({ color: '#7ee08a', transparent: true, opacity: 0.45, depthWrite: false });
@@ -439,7 +441,7 @@ export function createPumpStation(scene, hf) {
     /** Every frame: wall (for the water level), how full the sack is (sips) and its size, whether the handle / pedal is being worked
      *  (`pumping`), whether a motor runs, and a motor's fuel (0..1 of its hopper). */
     update(dt, { w, sackSips = 0, sackMax = 20, pumping = false, running = false, fuel = 0 }) {
-      if (!placed || !w) { pumpingNow = false; return; }
+      if (!placed || !w) { pumpingNow = false; for (const s of swirls) s.update(dt, false); return; }
       clock += dt;
       const model = models[kind], on = isMotorLook() ? running : pumping;
       pumpingNow = pumping;
@@ -466,6 +468,12 @@ export function createPumpStation(scene, hf) {
       }
       // the hose follows the inner water level
       const lv = visualLevel(w);
+      // the suction swirl sits on the water at each hose's strainer end (only while pumping and where there is water)
+      const nHose = kind === 'motor2' ? 2 : 1, swirlOn = on && w.water > 1e-6;
+      for (let k = 0; k < 2; k++) {
+        if (k < nHose) { _su.copy(hoses[k].strainer.position).normalize(); _sw.copy(_su).multiplyScalar(R + lv + 0.015); swirls[k].setAt(_sw, _su); }
+        swirls[k].update(dt, swirlOn && k < nHose);
+      }
       if (!(Math.abs(lv - hoseLevel) < 0.003)) { hoseLevel = lv; buildHose(); }
       else if ((hoseCheck += dt) > 0.5) { hoseCheck = 0; if (Math.abs(hoseSignature() - hoseGround) > 0.01) buildHose(); } // sand thrown under it
     },

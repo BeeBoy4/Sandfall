@@ -488,6 +488,7 @@ model and icons: hand / foot / motor / motor2) and, for motors, `fuel`: the size
   `· burns fuel · tank N`; each has its own drawn icon. A new pump replaces the old one where it is: if the old one stands on the wall it is swapped in
   place (same spot, `setPumpStep` keeps the sack's water, clamped to the new sack; fuel is kept only by motors), if you carry it the carried
   one becomes the new one. Slot 5 stays: the pump while you carry it; once it stands, your free hand (for every pump; a placed motor needs none). **The fuel can has its own slot 6** (see below and §7.21; the slot icon shows the kind you own).
+- **Suction swirl:** while a pump pumps (a motor: while it runs) and the wall holds water, a turning spiral ring with a few hopping droplets sits on the water at each intake hose end (the double pump has two; `render/swirl.js`, `SWIRL` in `config.js`). It fades out over `SWIRL.fade` s when pumping stops and is not drawn on a dry wall.
 - **Footprint:** the same rule as the hand pump (the whole footprint on the wall top, `pumpSpot(..., spec)`), with the reach `back` / `fwd`
   of each `PUMPS` entry (hand 0.9 / 0.6, foot 0.9 / 0.65, motor 0.85 / 0.7 m).
 - **Foot pump:** hold click within `PUMP_RANGE` with slot 5 out (hint `Hold click - pump · E - pick up the pump`). Model

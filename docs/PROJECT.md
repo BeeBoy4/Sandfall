@@ -199,6 +199,7 @@ long, ending with a boss fight and filling the last patch of ocean. Style: brigh
 | `render/evaporator.js` | The evaporator in six look stages (cauldron on a campfire up to a steam plant), hopper, sight gauge, the reserve water tank, glowing fire and the steam puffs |
 | `render/hut.js` | The shop hut: one merged vertex-coloured mesh (walls, roof, awning, counter, shelves), the medallion, the door, and the chains and padlock with the unlock animation |
 | `render/keyModel.js` | The brass Hut key model (in your hand and in the unlock animation) |
+| `render/swirl.js` | A reusable suction swirl (spiral ring + hopping droplets / grains), `swirlState` fade helper; used at the pump hose ends |
 | `render/pumpStation.js` | The placed pumps: hand (cast iron, lever), foot (pedal, bellows), motor (engine, flywheel, amber fuel tank, smoke), canvas water sack, hose into the water, gush, ghost |
 | `render/treasureModels.js` | The eight small low-poly treasure models (one merged mesh each) and their silhouettes |
 | `render/treasure.js` | Finds lying on the seabed: bobbing models that fade in as the water leaves, the blinking glint on the model's middle, the admin-only rarity glows |
