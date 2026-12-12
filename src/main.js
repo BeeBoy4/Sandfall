@@ -396,7 +396,7 @@ function updateHotbar() {
 let last = performance.now(), fpsAcc = 0, fpsN = 0;
 window.__stats = { fps: 0, drawCalls: 0, chunksVisible: 0 };
 function frame(now) {
-  const dt = Math.min((now - last) / 1000, MAX_DT);
+  const dt = Math.max(0, Math.min((now - last) / 1000, MAX_DT)); // the first frame stamp can be older than the boot time
   last = now;
   const inp = input.sample();
   if (window.__debug.queue.length) Object.assign(inp, window.__debug.queue.shift());

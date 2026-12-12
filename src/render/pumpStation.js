@@ -472,6 +472,7 @@ export function createPumpStation(scene, hf) {
       const nHose = kind === 'motor2' ? 2 : 1, swirlOn = on && w.water > 1e-6;
       for (let k = 0; k < 2; k++) {
         if (k < nHose) { _su.copy(hoses[k].strainer.position).normalize(); _sw.copy(_su).multiplyScalar(R + lv + 0.015); swirls[k].setAt(_sw, _su); }
+        swirls[k].setStrength(isMotorLook() ? 1.35 : 1);
         swirls[k].update(dt, swirlOn && k < nHose);
       }
       if (!(Math.abs(lv - hoseLevel) < 0.003)) { hoseLevel = lv; buildHose(); }

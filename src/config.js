@@ -202,4 +202,4 @@ export const TREASURE = {
 };
 
 // the suction swirl at a pump hose's intake end (design §7.20): a turning spiral ring on the water with a few hopping droplets
-export const SWIRL = { radius: 0.35, spin: 2.4, fade: 0.4, drops: 4 }; // radius m, spin rad/s, fade s (in and out), droplets per swirl
+export const SWIRL = { radius: 0.35, spin: 2.4, fade: 0.4, drops: 8, inner: 0.55, innerSpin: 1.8, ripple: 1.2, alpha: 0.6 }; // radius m, spin rad/s, fade s (in and out), foam flecks per swirl, inner layer size (x radius), inner layer spin (x spin), ripple period s, spiral arm opacity
