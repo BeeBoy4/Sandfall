@@ -1,0 +1,248 @@
+# The hangar, the wheelbarrow and the big machine — design
+
+Date: 2026-12-11. Status: approved by the designer (2026-12-12).
+Builds on the main design (`2026-12-03-sand-planet-design.md`, §7.3 sand tools: wheelbarrow … the big machine).
+
+## Why
+
+Carrying sand is now the bottleneck. Deep walls (stone, metal, giant octagon) drain into pits that need hundreds of sand to fill,
+and the best hand tool carries 30. The designer wants the late game to be about **machines**: a wheelbarrow first, then the
+**big machine** that sucks sand from the hourglass pile and drops it where you want with a crane grab. The machine should feel
+like it grows with you: it starts as a small Unimog-like truck and ends as a huge tracked machine.
+
+The designer's reference pictures are for mood only:
+- a truck with a red loader crane behind the cab (the crane and grab);
+- a giant yellow crawler (the tracks and the late-game size);
+- a hose sucking water with a swirl (the suction animation);
+- a green Unimog (the first, small size).
+
+The machine is our own design, not a copy of any of them.
+
+## Goals
+
+- A **hangar** on the far side of the island from the shop hut. It is locked until you buy its **key in the shop**
+  (2500 coins + 500 banked sand) and use the key at its door, like the hut's key and padlock.
+- Inside the hangar you buy the **wheelbarrow** and the **big machine**, and the machine's upgrades. These are not sold in the shop.
+- The **wheelbarrow** is a big hand tool that carries a lot of sand at once.
+- The **big machine**:
+  - You drive it.
+  - At the hourglass, a hose on its side sucks the pile onto its bed.
+  - The sand comes off the bed **only through the crane grab**: you aim, click, and the grab carries a load from the bed and drops it there.
+  - It grows through three looks as you upgrade it.
+- A **suction animation** for every hose: a swirl where the hose end meets the water (or the sand). It goes on the existing pumps first.
+
+## Non-goals (for this project)
+
+- The sand cannon and the sand truck from §7.3. The big machine takes their place for now.
+- A real physics engine: no wheels with suspension, no tipping over, no weight.
+- Swimming or floating vehicles.
+- A third-person camera anywhere in the game.
+
+## Anti-goals (failure even if it works)
+
+- **Breaking the frame rate.** `scripts/perf-check.mjs` must still PASS. The machine and its animations must stay cheap: one
+  model per look, reused meshes, no per-frame geometry rebuilds.
+- **Making the walls, pumps and shop pointless.** The machine carries sand; it doesn't make sand. The hourglass is still the only
+  sand source (§7.1), and the depth rule still holds.
+- **Tutorial text.** Only short key prompts and labels, like the existing ones (`E — get in`, `Click — drop sand`).
+
+## Approaches (chosen by the designer: A, A, A)
+
+1. **How the machine drives.**
+   - **A (chosen):** simple arcade driving. The machine moves on the planet with the same kind of movement and collision code as the
+     player, as one big body with a heading. W/S drive forward and back, and A/D turn on the spot like tracks. It is cheap, fits the
+     sphere, and has no new library.
+   - B: a physics engine. Rejected: heavy, slow, and full of edge cases on a sphere.
+2. **Where you see from.**
+   - **A (chosen):** first person from the cab, higher up than on foot, with the crane in view. You aim the grab by looking where you
+     want to drop.
+   - B: third person behind the machine. Rejected: harder aiming, and it would be the only outside view in the game.
+3. **How the machine grows.**
+   - **A (chosen):** three looks, like the furnace's look stages:
+     - small, Unimog-like: cab, short bed, small crane;
+     - medium: bigger bed, a longer crane, the first tracks;
+     - giant tracked machine: high cab with a railing, long crane, wide tracks.
+
+     It also scales up a little within a look.
+   - B: one model that just scales. Rejected: it loses the "small truck becomes a giant" feeling.
+
+## Decided parts of the how
+
+### Order of work (designer: "Tökéletes")
+
+Four phases, each playable on its own:
+1. **Suction animation** for the existing pumps (hand, foot, motor, double motor, giant).
+2. **The hangar, its key and the wheelbarrow.**
+3. **The big machine's base:** buy, get in and out, drive, suck sand at the hourglass, drop it with the crane grab, bed and grab
+   upgrades, and the three looks.
+4. **The rest of the machine:** the seawater tank, the treasure bag, the fresh water tank, and their upgrades.
+
+### Phase 1: the suction animation
+
+- While a pump is pumping, a swirl turns on the water surface where its intake hose ends. A double pump has two hoses, so two swirls.
+  - The swirl is a flat spiral ring that turns and slowly pulses, with a few small droplets.
+  - It sits at the wall's current water level, so it goes down with the water.
+- It fades out when pumping stops, and it isn't there when the wall is dry.
+- The same swirl component is used later by the machine's hose. On sand, it is sand-coloured with a few sand grains instead of
+  droplets.
+- It should be cheap: one mesh and one small sprite group per hose, animated by rotation and scale. No new textures beyond one small
+  canvas texture.
+
+### Phase 2: the hangar, the key and the wheelbarrow
+
+**The hangar:**
+- A large metal hangar on the far side of the island from the shop hut (opposite direction from the pole). It stands on land near
+  the shore, so a machine can drive out of it into the shallows.
+- It has a big front door (roller door or two sliding doors), chained and padlocked until it is unlocked.
+- It is solid (collision walls like the hut's).
+- Inside there is a counter or board where E opens the **hangar menu**.
+- Once the machine is bought, the hangar is where it parks the first time.
+
+**The key:**
+- A new card in the shop: **Hangar key**, 2500 coins + 500 banked sand.
+- You carry it like the hut key and use it at the hangar's padlock (`E — unlock`); it is used up.
+- Reuse the hut's lock rules (`game/hut.js`) in a general form, or as a second lock object.
+- It is saved, and old saves have it locked.
+
+**The hangar menu:** a skill-tree-style menu, like the wall bench or closet, with coins and live updates (the live `sync()`
+added for the other menus). It sells:
+- the **Wheelbarrow** (it needs the shop's Big sack first);
+- the **Big machine**;
+- after the machine, its upgrade ladders (phase 3: bed, grab; phase 4: seawater tank, treasure bag, fresh water).
+
+**The wheelbarrow:**
+- The next step of the sand-tool ladder after the Big sack. It replaces the bucket as the slot-3 tool.
+- It carries **60 sand**.
+- You walk at **80% speed** while it's out.
+- E at the hourglass fills it.
+- Click tips the whole load out in front of you, in a bigger circle than the bucket (the same `canBuildAt` depth rule).
+- F at the workbench pays its load in, like the other tools.
+- Its look is a classic one-wheel barrow pushed by both hands; the load shows as a sand heap whose height follows the fill.
+- Price: **1500 coins**.
+
+### Phase 3: the big machine's base
+
+**Buying and parking:**
+- Bought in the hangar for **15 000 coins** (the builder may tune this).
+- It appears parked in front of the hangar.
+- Its position, heading, bed load and fuel are saved.
+
+**Getting in and out:**
+- E near its cab door gets you in (`E — get in`), and E again gets you out next to the door.
+- While you're in:
+  - the hotbar is replaced by a small machine bar: bed load, grab size and fuel;
+  - your thirst still runs;
+  - you can't throw, scoop or use items.
+
+**Driving:**
+- W/S drive and A/D turn on the spot, with a top speed a bit faster than sprinting on foot.
+- It drives on land and in shallow water up to about **1.5 m** deep. Deeper water stops it, like the edge of a wall.
+- It collides with the island's solid things. It can't enter the hut; it can enter its own hangar.
+- When parked, it is a solid obstacle for the player.
+
+**The view:** first person from the cab, eye height about 2.5 m in the small look and higher in the bigger ones. The crane is visible
+to one side.
+
+**Fuel (designer: the same fuel as the pumps, a big tank, low use, upgradable in the hangar):**
+- It burns the same cauldron fuel as the motor pumps, but **slowly: 1 fuel per 30 s** of driving or sucking sand.
+- **Every grab costs fuel too (designer's ask):** 1 fuel per 10 grabs (0.1 fuel each), on top of the driving time. A grab is
+  refused with an empty tank.
+- Standing still without driving, sucking or grabbing burns nothing.
+- **Fuel tank ladder** (in the hangar): **100 → 200 → 400 → 800 fuel**. The 100-fuel tank comes with the machine, so even the first
+  tank lasts about 50 minutes of work. The three larger steps are hangar upgrades and count toward the machine's look like the
+  other ladders.
+- **Refuelling with the machine's own hose (designer's ask):** park next to the fuel cauldron and **hold E** (`E — suck fuel`). The
+  same side hose swings over the cauldron and sucks its ready fuel into the machine's tank (about 5 fuel/s), with the phase-1
+  swirl in the cauldron (a dark, oily version). It stops when the tank is full or the cauldron has no ready fuel.
+- The jerrycan still works too: F at the machine pours the can in.
+- With no fuel it can't drive or work, and the hint says so.
+
+**Rules settled after the builder check (designer: "jó"):**
+- The sand on the bed belongs to the machine: passing out or drowning doesn't empty it.
+- Quitting while in the machine resumes standing next to it. The machine keeps its spot, bed and fuel.
+- Bed sand only leaves through the grab; it can't be banked at the workbench.
+- The wheelbarrow tips its whole 60 in one click, in a big circle (about 4 m).
+- The grab drop reuses the hand-throw rules (`canBuildAt` at the aim point, all or nothing). Its radius grows with the grab size,
+  about 3 m at 20 and 5 m at 100.
+- Collision is one circle per look (about 1.5 / 2.2 / 3.2 m). The hangar door is wide enough for the giant look.
+
+**The hourglass pile grows with the machine (designer: option A):**
+- Once you own the machine, the pile's cap (`PILE_MAX`, 300 today) becomes the **larger of 300 and the machine's bed size**
+  (600 / 1200 / 2400 with the bed upgrades).
+- The hourglass still runs at its own speed (the crack ladder), so no extra sand is made. The pile just keeps growing while you do
+  other things instead of stopping at 300, and a big bed can be filled in one go.
+- The pile model is already drawn for 0..`PILE_MAX`. Above 300 it keeps the full-size look, or grows a little more if it still looks
+  right; that's the builder's call.
+
+**Sucking sand at the hourglass:**
+- Park next to the hourglass (within reach) and **hold E** (`E — suck sand`).
+- The side hose swings to the pile and sucks sand onto the bed at a steady rate (about 15 sand/s), until the bed is full or the pile
+  is empty.
+- The swirl from phase 1 shows on the pile (sand version).
+
+**The crane grab** (the only way sand leaves the bed):
+- You look where you want the sand and **click**. The crane swings out, opens over the bed, closes on a load (the grab size, or what
+  is left), swings to the aim point, and opens to drop it.
+- One grab takes about 1 s, which limits how fast it works.
+- The drop is a thrown-sand drop at the aim point, with a radius that grows with the grab size. It follows the same `canBuildAt` rules
+  as hand throwing: only shallow water, land at the beach height cap, or inside your drained wall. A red ring and a refusal shake
+  mean you can't drop there.
+- The reach (how far from the machine it can drop) grows with the look: about 6 m, 9 m, then 13 m.
+
+**Upgrades (in the hangar):**
+
+| Ladder | Steps |
+|---|---|
+| Bed | 300 → 600 → 1200 → 2400 sand |
+| Grab | 20 → 35 → 60 → 100 sand per grab |
+| Fuel tank | 100 → 200 → 400 → 800 fuel |
+
+- **The look** is the average of the owned machine ladders, in the same style as the furnace's `lookStage`:
+  - low → the Unimog-like look;
+  - middle → the medium look;
+  - top → the giant crawler.
+- Prices are coins only, steep, and set in config. Suggested: bed 2000 / 6000 / 15000, grab 2000 / 6000 / 15000. The builder may
+  balance them.
+
+### Phase 4: the rest of the machine
+
+**The seawater tank:**
+- A flat tank under the bed.
+- With the side hose in water (parked in the sea, or at your placed wall), hold E to suck seawater in.
+- At your wall it drains the wall like a pump, at a fast rate.
+- Parked at the furnace, F empties it into the furnace (and its reserve tank).
+- Ladder: none → 200 → 400 → 800 sips.
+
+**The treasure bag:**
+- A big box or bag on the back.
+- Out of the cab, F at the back of the machine moves the finds you carry into it, and E at the back takes them out again.
+- Its finds also count in the shop's "Sell all" when the machine is parked within about 20 m of the shop hut.
+- Ladder: none → 10 → 20 → 40 finds.
+
+**The fresh water tank:**
+- A tank on the back for drinking water.
+- Parked at the pond, hold E to suck fresh water in.
+- In the cab you drink from it automatically when thirsty.
+- Out of the cab, E at the back refills your mug.
+- Ladder: none → 20 → 40 → 80 sips.
+
+The phase-4 ladders also count toward the machine's look.
+
+## Left to the builder
+
+- Exact models, colours and proportions of the hangar, the wheelbarrow and the three machine looks. Keep them in the game's low-poly
+  style, original, with no brand marks.
+- Exact prices of the machine upgrades, the fuel burn rate, the turn speed and the camera height per look, within the numbers above.
+- How the phase-1 swirl is drawn, within the cheapness rule.
+- Where exactly the hangar stands, as long as it's opposite the hut, on land, near the shore and clear of the pond and paths.
+- Whether to generalise the hut lock code or add a second lock.
+- The machine bar's layout.
+
+## Constraints and checks
+
+- Vite 5, Three.js 0.160, plain ES modules, Vitest; no new runtime dependencies.
+- Pure rules in `src/game/*` with tests; rendering in `src/render/*`; tuning in `src/config.js` / `src/game/upgrades.js`.
+- Saves stay backward compatible: old saves load with no hangar key, no machine and no wheelbarrow.
+- Every phase passes the project checks: `npx vitest run`, `npx vite build`, `node scripts/perf-check.mjs` → PASS, and Playwright
+  screenshots looked at before sign-off.
+- Docs: update the main spec, README (controls) and docs/PROJECT.md as each phase lands.
